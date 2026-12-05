@@ -125,7 +125,8 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
     else:
         srsearch = f"{SEARCH_FILTERS[lang]} {query}"
     props = ["pageprops"]
-    props.append("categories" if lang == "de" or verse_filter else "")  # (de: authors; others: verse check)
+    # (de: authors; the phase 2 wikis: to spot title pages of whole works; others: verse check)
+    props.append("categories" if lang == "de" or verse_filter or lang in PHASE2_LANGS else "")
     props.append("links" if lang != "de" else "")
     props.append("templates" if verse_filter else "")
     # French and English poems usually live as subpages of a book whose pages
@@ -156,6 +157,8 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
                     and not _PROSE_RE.search(fold(p["title"])):
                 books.append(p["title"])
             continue
+        if lang in PHASE2_LANGS and p["title"] in cats:
+            continue  # a work with a category of its own name: its title page, not a poem
         if verse_filter and not _looks_like_verse(lang, p["title"], cats, bool(p.get("templates"))):
             continue
         hits.append({

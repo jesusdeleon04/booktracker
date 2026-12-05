@@ -222,6 +222,23 @@ def test_new_wikis_need_the_language_confirmed_and_colombia(client, monkeypatch)
     assert client.get(f"/api/poetry/poems/{pid}?j=ve").get_json()["data"]["lines"] is None
 
 
+def test_a_work_s_title_page_is_not_offered_as_a_poem(monkeypatch):
+    asked = {}
+
+    def query(lang, params, ttl=0):
+        asked.update(params)
+
+        def page(title, category):
+            return {"title": title, "index": len(title), "categories": [{"title": "Categoria:" + category}],
+                    "links": [{"title": "Autor:Alguien"}]}
+
+        return {"query": {"pages": [page("Mar y cel", "Mar y cel"), page("La mar", "Poesia amorosa")]}}
+
+    monkeypatch.setattr(catalog.wikisource, "_query", query)
+    hits, _, _ = catalog.wikisource.search("ca", "mar")
+    assert "categories" in asked["prop"] and [h["pageTitle"] for h in hits] == ["La mar"]
+
+
 # ── forms (estimates) ───────────────────────────────────────────────────────
 
 SONNET = """En tanto que de rosa y azucena
