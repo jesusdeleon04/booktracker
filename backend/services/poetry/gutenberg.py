@@ -15,7 +15,7 @@ from collections import OrderedDict
 
 from .. import http_client
 from ..http_client import SourceUnavailable
-from . import gutenberg_parser
+from . import curated, gutenberg_parser
 from .gutenberg_parser import Restricted
 from .wikidata import fold
 
@@ -48,7 +48,7 @@ def catalog():
         _catalog = {}
         for row in data["books"]:
             book = dict(zip(data["columns"], row))
-            book["countries"] = countries.get(book.get("qid"), [])
+            book["countries"] = countries.get(book.get("qid")) or curated.countries_of(book.get("qid"))
             _catalog[book["id"]] = book
     return _catalog
 
