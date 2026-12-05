@@ -79,7 +79,7 @@ class RecConfig:
 
     # ── variety (MMR) ───────────────────────────────────────────────────
     mmr_lambda: float = 0.75  # 1 = relevance only, 0 = diversity only
-    mmr_pool: int = 60
+    mmr_pool: int = 24  # best candidates that compete for a shelf; wider trades precision for spread
 
     # ── exploration (Thompson sampling) ─────────────────────────────────
     bandit_prior: tuple = (1.0, 1.0)
@@ -99,6 +99,7 @@ class RecConfig:
     poem_author_queries: int = 1
     poem_shelf_size: int = 8
     poem_max_per_author: int = 2
+    poem_theme_penalty: float = 0.08  # per poem of the same theme already on the shelf
 
     # ── vectors ─────────────────────────────────────────────────────────
     hash_dims: int = 256

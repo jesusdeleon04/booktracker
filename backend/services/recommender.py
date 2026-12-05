@@ -457,7 +457,7 @@ def _rank(pool, taste, scorer, lead_fn=None, max_per_author=2, size=SECTION_SIZE
         scored.append((s, b, comps))
     scored.sort(key=lambda x: -x[0])
 
-    picked = mmr_select(scored[: max(CONFIG.mmr_pool, size * 4)], size * 2 if group_fn else size,
+    picked = mmr_select(scored[: max(CONFIG.mmr_pool, size * 2)], size * 2 if group_fn else size,
                         max_per_author=max_per_author, genre_penalty=genre_penalty, lam=CONFIG.mmr_lambda)
     if group_fn:
         # Round-robin across groups (e.g. one adjacent genre after another).

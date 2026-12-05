@@ -154,10 +154,11 @@ def _rank(candidates, taste, exclude, size):
         poet = max(0.0, taste.poet_w.get(author, 0.0)) / top_poet
         free = 1.0 if (item.get("rights") or {}).get("allowsFullText") else 0.0
         score = 0.45 * theme_fit + 0.25 * similar + 0.2 * poet + 0.1 * free
-        book_like = {"title": item["title"], "authors": [author], "genres": [], "vector": vector}
+        subject = c["via"][0] if c.get("via") else (c["themes"] or ["_"])[0]  # repeated subjects count against
+        book_like = {"title": item["title"], "authors": [author], "genres": [subject], "vector": vector}
         scored.append((score, book_like, c))
     scored.sort(key=lambda x: (-x[0], x[2]["item"]["id"]))
-    picked = mmr_select(scored, size, max_per_author=CONFIG.poem_max_per_author, genre_penalty=0.0,
+    picked = mmr_select(scored, size, max_per_author=CONFIG.poem_max_per_author, genre_penalty=CONFIG.poem_theme_penalty,
                         lam=CONFIG.mmr_lambda)
     return [(c, score) for _, score, _, c in picked]
 

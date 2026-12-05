@@ -140,12 +140,46 @@ Se consultan **Open Library** y **Google Books** en paralelo y se fusionan los r
 
 ### Cómo recomienda
 
-1. **Perfil de gustos** (`taste.py`). Combina pesos por género, tema, materia y autor que salen de los géneros, preferencias, propósitos y autores del onboarding; de la biblioteca, según estado y calificación (un 5★ atrae mucho, un 1–2★ aleja y «Quiero leer» cuenta como intención), y de los gestos del mazo y de «No me interesa».
-2. **Candidatos reales**. Cada estantería traduce su intención a consultas reales a las APIs: géneros principales, temas recurrentes, las materias de un libro ancla, la obra de un autor, géneros vecinos o géneros lejanos. Nunca se inventan títulos.
-3. **Puntuación**. Afinidad de género y de tema, similitud del coseno entre las materias y palabras clave del libro y tu perfil, afinidad de autor, encaje con tus preferencias (extensión, época, ritmo, foco, complejidad) y calidad (lectores y valoraciones), menos las señales negativas. Como los **temas son transversales**, si lees filosofía existencialista y psicología, puede recomendarte ciencia ficción o novela que trate la conciencia o el absurdo.
-4. **Diversidad y explicación**. Se limitan las repeticiones por autor y género, y cada recomendación lleva sus razones («Comparte existencialismo con *El extranjero*, que calificaste con 5★»).
+1. **Un solo perfil de lector** (`taste.py`). Libros y poemas comparten los mismos temas transversales y el mismo espacio vectorial: un poema melancólico guardado pesa en Descubrir, y una novela existencialista con 5★ pesa en las sugerencias de poesía. Parte del onboarding, la biblioteca (estado y valoración), los gestos del mazo, «No me interesa» y tu actividad.
+2. **El tiempo cuenta**. Todo decae de forma exponencial y salen dos perfiles: el **gusto de fondo** (vida media de 180 días; lo valorado nunca desaparece) y el **interés del momento** (vida media de 3 días, con un extra para la última media hora). La puntuación mezcla ambos; el momento pesa como mucho un 35 % y solo si hay actividad reciente.
+3. **Candidatos reales**. Cada estantería traduce su intención a consultas reales a las APIs. Nunca se inventan títulos. Los candidatos se guardan en caché; el **orden se recalcula en cada petición**, así que un gesto se nota al momento.
+4. **Puntuación**. Género, tema, materias, similitud semántica, autor, preferencias y calidad, menos las señales negativas y un pequeño descuento a lo que se te enseñó varias veces y no abriste. `score_book(candidato, gustos)` sigue siendo una función pura.
+5. **Variedad**. Reordenación MMR (*Maximal Marginal Relevance*) con los límites de siempre por autor y género.
+6. **Exploración**. *Thompson sampling* sobre lo que abres y lo que ignoras decide el orden de las estanterías (la primera siempre es «Pensando en ti»), cuánto «Lejos de lo habitual» ves y qué géneros lejanos se consultan. Con pocos datos se mantiene el orden editorial. La semilla es lector + día + «Otras ideas», así que no salta durante la sesión.
+7. **Explicación**. Cada sugerencia dice su porqué con datos reales («Comparte soledad con «Rima LIII», el poema que guardaste», «Lo has estado buscando estos días»).
 
-El puntuador es una función pura `score_book(candidato, gustos)`, así que puede sustituirse por un modelo aprendido o por embeddings sin tocar la API ni la interfaz.
+En `/poesia`, **«Poemas para ti»** y **«Porque guardaste…»** salen de búsquedas reales en Wikisource (y PoetryDB si lees en inglés). Se ordenan por tema, autor y título, sin abrir cada poema, para respetar los límites de Wikimedia. El poema del día sigue siendo el mismo para todos.
+
+### Gestos y privacidad
+
+- El navegador envía los gestos en lotes (`POST /api/events`) cada 15 s, cada 20 eventos o al ocultar la página; si falla, reintenta en silencio. Lo que el servidor ya sabe (terminar, valorar, compartir, «Escribir una reflexión») lo anota él.
+- Se guardan en `reader_events` (historial) y `reader_items` (título, autor, temas y vector de cada ítem), siempre por usuario. **No se guarda el texto de las notas ni el de los poemas.** Retención: un año y 5.000 filas.
+- Perfil → **«Aprender de mi actividad»** lo apaga. Exportar, importar y «Borrar todos mis datos» incluyen el historial.
+- **Entre amigos** (solo multiusuario, desactivado por defecto, en «Tu ficha»): los libros bien valorados de quienes lo activan pueden subir candidatos, sin nombres. Hacen falta 3 amigos aportando y 2 coincidiendo en el libro.
+- Migración: `supabase/migrations/20261205120000_reader_signals.sql`. **Atención:** al arrancar, la app crea las tablas y columnas que falten en la base a la que apunte `DATABASE_URL`.
+
+### Similitud semántica
+
+Por defecto los vectores son **léxicos**: Python puro, sin red ni modelo (temas y géneros con vocabulario es/en/fr/de, más raíces de palabras). Opcionalmente, `BOOKTRACKER_EMBEDDINGS=onnx` y `pip install -r backend/requirements-embeddings.txt` usan `multilingual-e5-small` cuantizado; se calcula en segundo plano y, si falta, se vuelve al léxico.
+
+Medido en Windows con un hilo (orientativo):
+
+| Proceso | RAM pico |
+| --- | --- |
+| App (léxico) | 69 MB |
+| App con un lector intensivo (70 libros, 5.000 eventos) | 98 MB |
+| FastEmbed + e5-small int8, **sin contar la app** | 535 MB, carga 1 s, 30–40 ms por texto |
+| FastEmbed + MiniLM multilingüe, sin contar la app | 667 MB, carga 1,7 s, 75–100 ms por texto |
+
+El plan gratis de Render tiene 512 MB y 0,1 CPU: **ningún modelo cabe**, así que allí debe quedarse el léxico.
+
+### Ajustes
+
+Todo está en `backend/services/rec_config.py`: `event_weights`, `background_half_life_days`, `moment_half_life_days`, `moment_mix_max`, `mmr_lambda`, `mmr_pool`, `bandit_min_observations`, `explore_share_min/max`, `score_weights`, `collab_min_friends`, `retention_days`…
+
+### Evaluación
+
+`python backend/scripts/evaluate_recs.py` compara el sistema anterior (cargado desde git) con el nuevo usando lectores sintéticos. Comprueba que los mecanismos hacen lo que dicen; no demuestra que a personas reales les guste más.
 
 ### Persistencia y autenticación
 
