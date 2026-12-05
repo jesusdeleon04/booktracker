@@ -30,7 +30,10 @@ _SKIP_SECTION = re.compile(
 _IMPRINT = re.compile(r"\b(libreria|imprenta|editorial|editor|ediciones|tipografia|livraria|typographia|editeur|"
                       r"imprimerie|tipografico|editore|verlag|publishers?|printed)\b")
 _ROMAN = re.compile(r"^[IVXLC]+\.?$")
-_JUNK = "style, script, .pagenum, .linenum, .footnote, .footnotes, .fnanchor, sup, table, figure, .figcenter, " \
+_CANTO = re.compile(r"^[IVXLC]{1,7}(\.?\s*[-—–]\s*\S.{0,50}|\.?)$")
+# Prose set in a narrow column breaks after articles and prepositions far more often than verse does.
+_DANGLING = re.compile(r"\b(el|la|los|las|un|una|de|del|al|a|en|con|por|para|que|y|su|sus|se|lo)$", re.I)
+_JUNK = "style, script, .pagenum, .linenum, .footnote, .footnotes, .fnanchor, sup, figure, .figcenter, " \
         ".figcentertop, img, .pg-boilerplate, #pg-header, #pg-footer, .transnote, .tnote"
 _STANZA = {"stanza", "estrofa", "strophe", "strofa"}
 _CONTAINER = {"poem", "poetry", "poetry-container", "versos", "verse", "poesia", "gedicht"}
@@ -52,7 +55,7 @@ def _classes(el):
     return {c.lower() for c in el.get("class") or []}
 
 
-_INDENT_CLASS = re.compile(r"(?:i|indent)(\d{1,2})")
+_INDENT_CLASS = re.compile(r"(?:i|indent|vind)(\d{1,2})")
 
 
 def _is_line(el):
@@ -122,7 +125,9 @@ def _stanza_lines(el):
 
 def _looks_like_verse(lines):
     lengths = [len(l.strip()) for l in lines if l.strip()]
-    return len(lengths) >= 2 and max(lengths) <= 62 and sum(lengths) / len(lengths) <= 50
+    dangling = sum(1 for l in lines if _DANGLING.search(l.strip()))
+    return (len(lengths) >= 2 and max(lengths) <= 62 and sum(lengths) / len(lengths) <= 50
+            and dangling <= max(1, len(lengths) * 0.12))
 
 
 def _title_text(text):
@@ -210,6 +215,9 @@ def parse_html(html):
     facts = header_facts((header or body).get_text("\n"))
     for el in body.select(_JUNK):
         el.decompose()
+    for table in body.find_all("table"):
+        if not table.decomposed and not table.select_one(".stanza, .verse, .poem, .poetry, .estrofa"):
+            table.decompose()
     marked = len(body.select(".stanza, .estrofa, .poetry, .poem")) >= 3
     out = _Collector()
 
@@ -240,6 +248,8 @@ def parse_html(html):
                 text = " ".join(child.get_text(" ", strip=True).split())
                 if text and len(text) <= 60 and any(_TITLEISH.search(c) for c in classes):
                     out.heading(7, _title_text(text))  # a centred line used as the poem's title or number
+                elif not marked and _CANTO.match(text):
+                    out.heading(7, text.strip(" ."))  # «I - Cantor y gaucho.»
                 elif not marked:
                     raw = child.get_text().split("\n") if not child.find("br") else _split_br(child)
                     lines = _keep(raw)

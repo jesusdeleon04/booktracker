@@ -72,6 +72,18 @@ def test_unmarked_books_and_plain_text_drop_numbers_header_and_licence(name, par
     assert not any(l.strip().isdigit() or "gutenberg" in l.lower() or "licence" in l for l in lines)
 
 
+def test_poems_inside_tables_cantos_in_plain_paragraphs_and_narrow_prose():
+    fable = """<body><table><tr><td><div class="stanza"><div class="vind2">Allá, en tiempo de entonces,</div>
+    <div class="verse">y en tierras muy remotas,</div></div></td></tr></table>
+    <table><tr><td>Índice ..... 3</td></tr></table></body>"""
+    assert gutenberg_parser.parse_html(fable)[0][0]["lines"] == ["  Allá, en tiempo de entonces,", "y en tierras muy remotas,"]
+    cantos = ("<body><p>I - Cantor y Gaucho.</p><p>Aquí me pongo a cantar<br>al compás de la vigüela,</p>"
+              "<p>II</p><p>Ninguno me hable de penas<br>porque yo penando vivo,</p></body>")
+    assert [p["title"] for p in gutenberg_parser.parse_html(cantos)[0]] == ["I - Cantor y Gaucho", "II · Ninguno me hable de penas"]
+    prose = "<body><p>la mitad del viaje de la<br>vida me encontré en una selva de<br>sombras, por haberme apartado del<br>camino que llevaba a la</p></body>"
+    assert gutenberg_parser.parse_html(prose)[0] == []
+
+
 def test_header_facts_and_copyrighted_books():
     facts = gutenberg_parser.header_facts("Title: X\nOriginal publication: Madrid: Revista, 1928\n")
     assert facts == {"year": 1928, "translator": None}
@@ -91,6 +103,7 @@ def test_catalog_rules_keep_doubtful_books_out():
     assert verdicts[72665][0][3] == "Q41408" and verdicts[68525][0][2] == "Antonio Machado"
     assert verdicts[47650][0] is not None  # an illustrator doesn't matter: images are dropped
     assert verdicts[57303][0][7] == "Manuel Aranda y Sanjuan"  # a translator who died in 1900
+    assert 57303 in build.NOT_VERSE and 57303 not in gutenberg.catalog()  # but it is a prose translation
     assert verdicts[68131] == (None, "editor o prologuista protegido o sin fechas")
     assert verdicts[16201] == (None, "sin fecha de muerte")
     assert build.free_in_colombia(1945) and not build.free_in_colombia(1946)
@@ -98,7 +111,7 @@ def test_catalog_rules_keep_doubtful_books_out():
 
 def test_every_shipped_book_is_free_in_colombia():
     books = gutenberg.catalog()
-    assert len(books) > 1000 and sum(1 for b in books.values() if b["lang"] == "es") >= 30
+    assert len(books) > 1000 and sum(1 for b in books.values() if b["lang"] == "es") >= 25
     for b in books.values():
         facts = dict(author_death=b["death"], translator_name=b["translator"], translator_death=b["translatorDeath"],
                      is_translation=bool(b["translator"]), source_declares_pd=True)

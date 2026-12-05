@@ -42,6 +42,9 @@ VERSE_TITLE = {
 }
 # Known books of verse the catalog doesn't mark as such (the parser still only keeps verse).
 EXTRA_BOOKS = {47650, 51711, 52894, 53867, 70984, 72665, 75703}
+# Found by reading them: not books of verse, or prose that looks like verse. Left out.
+NOT_VERSE = {36573: "novela", 63525: "ensayo", 67092: "traducción en prosa", 14795: "teatro",
+             57303: "traducción en prosa", 46201: "traducción en prosa", 49063: "traducción en prosa"}
 # Roles that add protected material or edit the text itself.
 EDITING_ROLES = {"Editor", "Annotator", "Commentator", "Compiler", "Author of introduction, etc.", "Contributor"}
 
@@ -138,6 +141,9 @@ def main(catalog_csv, authors_csv, countries_csv=None):
                      or VERSE_SUBJECT.search(row["Subjects"] + " " + row["Bookshelves"])
                      or (row["LoCC"].startswith("P") and re.search(VERSE_TITLE[lang], row["Title"], re.I)))
             if not verse:
+                continue
+            if int(row["Text#"]) in NOT_VERSE:
+                excluded[lang]["no es poesía (revisado)"] += 1
                 continue
             entry, reason = judge(row, wikidata)
             if entry:
