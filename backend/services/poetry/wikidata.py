@@ -17,8 +17,9 @@ WRITER_OCCUPATIONS = {
     POET, "Q36180", "Q214917", "Q6625963", "Q333634", "Q4964182", "Q11774202", "Q1930187", "Q482980",
     "Q18844224", "Q4853732", "Q1622272",
 }
-WIKISOURCE_LANGS = ("es", "en", "fr", "de")
-LANGUAGE_QIDS = {"Q1321": "es", "Q1860": "en", "Q150": "fr", "Q188": "de", "Q652": "it", "Q5146": "pt", "Q397": "la"}
+WIKISOURCE_LANGS = ("es", "en", "fr", "de", "pt", "it", "ca", "la")
+LANGUAGE_QIDS = {"Q1321": "es", "Q1860": "en", "Q150": "fr", "Q188": "de", "Q652": "it", "Q5146": "pt", "Q397": "la",
+                 "Q7026": "ca", "Q9307": "gl", "Q8752": "eu"}
 
 
 def fold(s):
@@ -155,6 +156,8 @@ def _card(qid, e):
                        if sitelinks.get(f"{lang}wikisource")},
         "wikipedia": {lang: (sitelinks.get(f"{lang}wiki") or {}).get("title") for lang in ("es", "en")
                       if sitelinks.get(f"{lang}wiki")},
+        # Biblioteca Virtual Miguel de Cervantes: the author's page there, as a link only.
+        "bvmcId": _string(c, "P2799"),
         "_claims": c,
     }
 

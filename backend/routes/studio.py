@@ -91,7 +91,7 @@ def _clean_inspiration(value):
         return None
     poem_id = str(value.get("poemId") or "")[:300]
     url = str(value.get("url") or "")[:600]
-    if not re.fullmatch(r"(ws|pdb)\.[a-z]{2}\.[A-Za-z0-9_-]+", poem_id) or not url.startswith("https://"):
+    if not re.fullmatch(r"(ws|pdb|pg)\.[a-z]{2}\.[A-Za-z0-9_-]+", poem_id) or not url.startswith("https://"):
         return None
     return json.dumps({
         "poemId": poem_id,

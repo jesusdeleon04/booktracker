@@ -27,6 +27,7 @@ _session.headers.update({"User-Agent": config.USER_AGENT, "Accept": "application
 _HOST_LIMITS = {
     "openlibrary.org": threading.BoundedSemaphore(5),
     "www.googleapis.com": threading.BoundedSemaphore(6),
+    "gutenberg.pglaf.org": threading.BoundedSemaphore(2),  # a volunteer mirror: be gentle
 }
 _DEFAULT_LIMIT = threading.BoundedSemaphore(4)
 # Wikimedia counts every wiki as one client and asks for at most 3 parallel
@@ -80,7 +81,7 @@ def _key(url):
     return hashlib.sha1(url.encode("utf-8")).hexdigest()
 
 
-def _cache_get(url, ttl):
+def _cache_get(url, ttl, memory=True):
     k = _key(url)
     now = time.time()
     with _memory_lock:
@@ -98,7 +99,8 @@ def _cache_get(url, ttl):
         return MISS
     status, body, ts = row
     value = json.loads(body) if status == 200 else None
-    _remember(k, value, ts)
+    if memory:
+        _remember(k, value, ts)
     return value
 
 
@@ -110,10 +112,11 @@ def _remember(k, value, ts):
             _memory.popitem(last=False)
 
 
-def _cache_put(url, status, value):
+def _cache_put(url, status, value, memory=True):
     k = _key(url)
     ts = time.time()
-    _remember(k, value, ts)
+    if memory:
+        _remember(k, value, ts)
     try:
         conn = _conn()
         conn.execute(
@@ -166,13 +169,34 @@ def get_json(base, params=None, ttl=3 * 24 * 3600, timeout=10, cache_key_exclude
     params = dict(params or {})
     public_params = {k: v for k, v in params.items() if k not in cache_key_exclude}
     url = build_url(base, params)
-    cache_url = build_url(base, public_params)
+    return _get(url, build_url(base, public_params), ttl, timeout, _json_body)
 
-    cached = _cache_get(cache_url, ttl)
+
+def get_text(url, ttl=30 * 24 * 3600, timeout=30, max_bytes=8_000_000):
+    """GET a text document (a whole book). Same cache, limits and breaker as
+    `get_json`; kept on disk only, never in the in-memory cache."""
+    def decode(res):
+        if len(res.content) > max_bytes:
+            return None
+        res.encoding = "utf-8"
+        return res.text
+
+    return _get(url, url, ttl, timeout, decode, memory=False)
+
+
+def _json_body(res):
+    try:
+        return res.json()
+    except ValueError:
+        return None
+
+
+def _get(url, cache_url, ttl, timeout, decode, memory=True):
+    cached = _cache_get(cache_url, ttl, memory)
     if cached is not MISS:
         return cached
 
-    host = urlparse(base).netloc
+    host = urlparse(url).netloc
     if breaker_status(host):
         raise SourceUnavailable(host)
 
@@ -192,11 +216,8 @@ def get_json(base, params=None, ttl=3 * 24 * 3600, timeout=10, cache_key_exclude
             time.sleep(0.4 * (attempt + 1))
             continue
         if res.status_code == 200:
-            try:
-                data = res.json()
-            except ValueError:
-                data = None
-            _cache_put(cache_url, 200, data)
+            data = decode(res)
+            _cache_put(cache_url, 200, data, memory)
             return data
         if res.status_code == 404:
             _cache_put(cache_url, 404, None)

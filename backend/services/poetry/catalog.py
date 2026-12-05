@@ -16,7 +16,7 @@ import config
 
 from .. import http_client
 from ..http_client import SourceUnavailable
-from . import curated, poetrydb, rights, wikidata, wikisource
+from . import curated, forms, gutenberg, index, poetrydb, rights, wikidata, wikisource
 from .wikidata import fold
 
 
@@ -35,8 +35,16 @@ SOURCE_INFO = {
         "home": "https://poetrydb.org",
         "note": "Base de datos abierta de poesía clásica en inglés, con textos procedentes del Proyecto Gutenberg.",
     },
+    "gutenberg": {
+        "name": "Project Gutenberg",
+        "home": "https://www.gutenberg.org",
+        "note": "Libros digitalizados por voluntarios. Su licencia dice: «" + gutenberg.NOTICE + "»",
+    },
 }
-LANG_NAMES = {"es": "español", "en": "inglés", "fr": "francés", "de": "alemán"}
+LANG_NAMES = {"es": "español", "en": "inglés", "fr": "francés", "de": "alemán", "pt": "portugués", "it": "italiano",
+              "ca": "catalán", "la": "latín", "gl": "gallego"}
+_PREFIX = {"wikisource": "ws", "poetrydb": "pdb", "gutenberg": "pg"}
+_SOURCE_OF = {v: k for k, v in _PREFIX.items()}
 _PDB_BY_QID = {}
 for _name, _qid in curated.POETRYDB_AUTHORS.items():
     _PDB_BY_QID.setdefault(_qid, _name)
@@ -47,11 +55,11 @@ for _name, _qid in curated.POETRYDB_AUTHORS.items():
 
 def make_id(source, lang, key):
     b = base64.urlsafe_b64encode(key.encode("utf-8")).decode("ascii").rstrip("=")
-    return f"{'ws' if source == 'wikisource' else 'pdb'}.{lang}.{b}"
+    return f"{_PREFIX[source]}.{lang}.{b}"
 
 
 def parse_id(pid):
-    m = re.fullmatch(r"(ws|pdb)\.([a-z]{2})\.([A-Za-z0-9_-]+)", pid or "")
+    m = re.fullmatch(r"(ws|pdb|pg)\.([a-z]{2})\.([A-Za-z0-9_-]+)", pid or "")
     if not m:
         raise NotFound("Identificador de poema no válido.")
     raw = m.group(3) + "=" * (-len(m.group(3)) % 4)
@@ -59,7 +67,9 @@ def parse_id(pid):
         key = base64.urlsafe_b64decode(raw).decode("utf-8")
     except (ValueError, UnicodeDecodeError):
         raise NotFound("Identificador de poema no válido.")
-    source = "wikisource" if m.group(1) == "ws" else "poetrydb"
+    source = _SOURCE_OF[m.group(1)]
+    if source == "gutenberg" and not re.fullmatch(r"\d{1,7}\n\d{1,4}", key):
+        raise NotFound("Identificador de poema no válido.")
     if source == "wikisource" and m.group(2) not in wikisource.LANGS:
         raise NotFound("Idioma de Wikisource no admitido.")
     return source, m.group(2), key
@@ -117,6 +127,18 @@ def _classify(jurisdiction, **kw):
     r = rights.classify(jurisdiction=jurisdiction, **kw)
     r["universal"] = all(rights.classify(jurisdiction=j, **kw)["allowsFullText"] for j in rights.JURISDICTIONS)
     return r
+
+
+def _gate(lang, author_card, jurisdiction, result, **facts):
+    """Extra caution for the wikis added in phase 2 (see wikisource.PHASE2_LANGS)."""
+    if lang not in wikisource.PHASE2_LANGS or not result["allowsFullText"]:
+        return result
+    if not facts.get("is_translation") and lang not in ((author_card or {}).get("writesIn") or []):
+        return {**result, "status": "unknown", "label": rights.STATUS_LABELS["unknown"], "allowsFullText": False,
+                "universal": False, "explanation": "No consta que su autor escribiera en este idioma: podría ser una "
+                "traducción sin identificar. Mostramos solo la referencia y el enlace."}
+    colombia = rights.classify(jurisdiction="co", **facts)
+    return result if colombia["allowsFullText"] else {**colombia, "universal": False}
 
 
 def _is_translation(page_lang, author_card, record=None):
@@ -191,8 +213,9 @@ def _ws_summaries(hits, jurisdiction, errors, require_author_page=None, known=No
             summary["title"] = wikisource.strip_author(h["title"], a.get("name"))
             translation = _is_translation(h["lang"], a)
             summary["author"] = _public_person(a) if a.get("qid") else {"name": a["name"]}
-            r = _classify(jurisdiction, author_name=a["name"], author_death=a.get("deathYear"),
-                          is_translation=translation, source_declares_pd=True)
+            facts = dict(author_name=a["name"], author_death=a.get("deathYear"), is_translation=translation,
+                         source_declares_pd=True)
+            r = _gate(h["lang"], a, jurisdiction, _classify(jurisdiction, **facts), **facts)
             r["provisional"] = True
             summary["isTranslation"] = translation
         else:
@@ -411,6 +434,21 @@ _poem_memo = {}
 _poem_lock = threading.Lock()
 
 
+def _remember(rec, lines, countries=None):
+    """Add an opened poem to the local index (text only when free everywhere)."""
+    if rec["rights"]["status"] == "unknown" or not rec.get("author"):
+        return
+    source = rec["source"]
+    index.add([index.entry(
+        pid=rec["id"], source=source["key"], source_name=source["name"], lang=rec["lang"], title=rec["title"],
+        lines=lines, author=rec["author"], translator=rec.get("translator"),
+        universal=bool(rec["rights"].get("universal")), is_translation=rec.get("isTranslation"),
+        pub_year=rec.get("year"), license=rec["rights"].get("license") if rec["rights"]["status"] == "open_license" else None,
+        license_url=rec["rights"].get("licenseUrl"), collection=rec.get("collection"),
+        countries=countries or curated.countries_of((rec["author"] or {}).get("qid")),
+        co_only=source["key"] == "gutenberg" or rec["lang"] in wikisource.PHASE2_LANGS)])
+
+
 def _attribution(rec):
     parts = [f"«{rec['title']}»"]
     if rec.get("author"):
@@ -428,10 +466,161 @@ def _attribution(rec):
     return line
 
 
+# ── Project Gutenberg: books of verse ─────────────────────────────────────
+
+
+def _book_rights(book, jurisdiction, pub_year=None):
+    """Rights of a catalogued book for a reader: free there AND free in Colombia."""
+    facts = dict(author_name=book["author"], author_death=book["death"], translator_name=book["translator"],
+                 translator_death=book["translatorDeath"], is_translation=bool(book["translator"]),
+                 pub_year=pub_year, source_declares_pd=True)
+    result = _classify(jurisdiction, **facts)
+    colombia = rights.classify(jurisdiction="co", **facts)
+    if not colombia["allowsFullText"]:
+        return {**colombia, "universal": False}
+    return result
+
+
+def _book_author(book):
+    return {"qid": book["qid"], "name": book["author"], "birthYear": book["birth"], "deathYear": book["death"]}
+
+
+def _book_card(book, jurisdiction):
+    r = _book_rights(book, jurisdiction)
+    return {
+        "id": book["id"], "title": book["title"], "author": _book_author(book), "lang": book["lang"],
+        "langName": LANG_NAMES.get(book["lang"], book["lang"]), "translator": book["translator"],
+        "countries": book["countries"], "url": gutenberg.landing_url(book["id"]),
+        "rights": {k: r.get(k) for k in ("status", "label", "allowsFullText", "explanation", "until")},
+    }
+
+
+def books(q="", lang=None, qid=None, jurisdiction="intl", offset=0, limit=24):
+    found = gutenberg.find(q, lang, qid)
+    return {"books": [_book_card(b, jurisdiction) for b in found[offset : offset + limit]], "total": len(found),
+            "next": offset + limit if offset + limit < len(found) else None,
+            "languages": sorted({b["lang"] for b in gutenberg.catalog().values()})}
+
+
+def _poem_pid(book, position):
+    return make_id("gutenberg", book["lang"], f"{book['id']}\n{position}")
+
+
+def _open_book(book_id):
+    book = gutenberg.catalog().get(book_id)
+    if not book:
+        raise NotFound("Este libro no está en nuestro catálogo.")
+    try:
+        found = gutenberg.read(book_id)
+    except gutenberg.Restricted as exc:
+        raise NotFound(str(exc))
+    if not found or not found[0]:
+        raise NotFound("No hemos podido separar los poemas de este libro.")
+    return book, found[0], found[1]
+
+
+def _index_book(book, poems, facts):
+    universal = _book_rights(book, "intl", facts.get("year")).get("universal", False)
+    translator = {"name": book["translator"], "deathYear": book["translatorDeath"]} if book["translator"] else None
+    index.add([
+        index.entry(pid=_poem_pid(book, n), source="gutenberg", source_name="Project Gutenberg", lang=book["lang"],
+                    title=p["title"], lines=p["lines"], author=_book_author(book), translator=translator,
+                    universal=universal, is_translation=bool(translator), pub_year=facts.get("year"),
+                    collection=book["title"], countries=book["countries"], co_only=True)
+        for n, p in enumerate(poems)
+    ])
+
+
+def book(book_id, jurisdiction="intl"):
+    """A book with its table of contents."""
+    entry, poems, facts = _open_book(book_id)
+    r = _book_rights(entry, jurisdiction, facts.get("year"))
+    _index_book(entry, poems, facts)
+    toc = []
+    for n, p in enumerate(poems):
+        verses = [l.strip() for l in p["lines"] if l.strip()]
+        toc.append({"id": _poem_pid(entry, n), "title": p["title"], "section": p["section"], "linecount": len(verses),
+                    "firstLine": verses[0] if r["allowsFullText"] else None})
+    return {**_book_card(entry, jurisdiction), "year": facts.get("year"), "poems": toc,
+            "rights": {k: r.get(k) for k in ("status", "label", "allowsFullText", "explanation", "until")}}
+
+
+def _gutenberg_poem(lang, key, pid, jurisdiction):
+    book_id, position = (int(x) for x in key.split("\n"))
+    entry, poems, facts = _open_book(book_id)
+    if entry["lang"] != lang or position >= len(poems):
+        raise NotFound("Este poema no está en el libro.")
+    poem = poems[position]
+    translator = {"name": entry["translator"], "deathYear": entry["translatorDeath"]} if entry["translator"] else None
+    return {
+        "id": pid, "ref": {"source": "gutenberg", "sourceId": pid}, "title": poem["title"], "altTitle": None,
+        "subtitle": None, "lang": lang, "langName": LANG_NAMES.get(lang, lang), "collection": entry["title"],
+        "year": facts.get("year"), "publisher": None, "author": _book_author(entry), "translator": translator,
+        "isTranslation": bool(translator), "wikidata": None,
+        "source": {**SOURCE_INFO["gutenberg"], "key": "gutenberg", "pageUrl": gutenberg.landing_url(book_id),
+                   "licenseUrl": gutenberg.LICENSE_URL},
+        "book": {"id": book_id, "title": entry["title"], "index": position, "total": len(poems),
+                 "prev": _poem_pid(entry, position - 1) if position else None,
+                 "next": _poem_pid(entry, position + 1) if position + 1 < len(poems) else None},
+        "_lines": list(poem["lines"]),
+    }, _book_rights(entry, jurisdiction, facts.get("year")), entry
+
+
+# ── the local index and the editorial anthologies ─────────────────────────
+
+
+def _index_summary(row, r):
+    allowed = r["allowsFullText"]
+    return {
+        "id": row["id"], "source": row["source"], "sourceName": row["source_name"], "lang": row["lang"],
+        "title": row["title"], "collection": row["collection"], "linecount": row["linecount"],
+        "author": {"qid": row["author_qid"], "name": row["author"], "birthYear": row["birth"],
+                   "deathYear": row["death"]},
+        "preview": _preview(row["text"].splitlines()) if allowed and row["text"] else None,
+        "form": row["form"],
+        "rights": {k: r.get(k) for k in ("status", "label", "allowsFullText", "explanation", "until")},
+    }
+
+
+def search_index(q="", *, lang=None, form=None, era=None, country=None, authors=None, jurisdiction="intl",
+                 offset=0, limit=12):
+    """Poems the app already knows, without touching the network."""
+    years = curated.ERAS[era]["range"] if era in curated.ERAS else None
+    rows, total = index.search(q, lang=lang, form=form if form in forms.FORMS else None, years=years,
+                               country=country, authors=authors, jurisdiction=jurisdiction, offset=offset, limit=limit)
+    return {"items": [_index_summary(row, r) for row, r in rows], "total": total,
+            "next": offset + limit if offset + limit < total else None, "errors": [],
+            "countries": index.countries()}
+
+
+def anthologies():
+    return [{k: a[k] for k in ("key", "title", "subtitle")} for a in curated.ANTHOLOGIES]
+
+
+def anthology(key, jurisdiction="intl"):
+    spec = next((a for a in curated.ANTHOLOGIES if a["key"] == key), None)
+    if not spec:
+        raise NotFound("Esa colección no existe.")
+    errors = []
+    cards = poets(spec["poets"], jurisdiction, errors)
+    qids = {curated.POETS[k][0] for k in spec["poets"] if k in curated.POETS}
+    shelf = [_book_card(b, jurisdiction) for b in gutenberg.find() if b["qid"] in qids]
+    found = search_index(form=spec.get("form"), authors=qids, jurisdiction=jurisdiction, limit=24)
+    return {**{k: spec[k] for k in ("key", "title", "subtitle")}, "form": spec.get("form"), "poets": cards,
+            "books": shelf, "poems": found["items"], "poemTotal": found["total"], "errors": errors}
+
+
+# ── single poem ─────────────────────────────────────────────────────────────
+
+
 def get_poem(pid, jurisdiction="intl"):
     source, lang, key = parse_id(pid)
     errors = []
-    if source == "wikisource":
+    countries = None
+    if source == "gutenberg":
+        rec, r, entry = _gutenberg_poem(lang, key, pid, jurisdiction)
+        countries = entry["countries"]
+    elif source == "wikisource":
         page = wikisource.fetch(lang, key)
         if not page:
             raise NotFound("Esta página de Wikisource no contiene un poema en verso que podamos mostrar.")
@@ -449,13 +638,15 @@ def get_poem(pid, jurisdiction="intl"):
         translator = None
         if page["translatorPage"] or page["translatorName"]:
             translator = _public_person(t_card) if t_card else {"name": page["translatorName"]}
-        r = _classify(
-            jurisdiction,
+        facts = dict(
             author_name=(author or {}).get("name", ""), author_death=(author or {}).get("deathYear"),
             translator_name=(translator or {}).get("name"), translator_death=(translator or {}).get("deathYear"),
             is_translation=translation, pub_year=page["year"], source_declares_pd=True,
-            source_max_term=page["sourceMaxTerm"], license_name=page["license"], license_url=page["licenseUrl"],
+            source_max_term=page["sourceMaxTerm"],
         )
+        if lang not in wikisource.PHASE2_LANGS:  # a site-wide licence footer must not skip the date checks there
+            facts.update(license_name=page["license"], license_url=page["licenseUrl"])
+        r = _gate(lang, a_card, jurisdiction, _classify(jurisdiction, **facts), **facts)
         if not author:
             r.update(status="unknown", label=rights.STATUS_LABELS["unknown"], allowsFullText=False, universal=False,
                      explanation="La fuente no identifica la autoría de este texto. Mostramos solo la referencia.")
@@ -534,6 +725,8 @@ def get_poem(pid, jurisdiction="intl"):
     rec["lines"] = lines if r["allowsFullText"] else None
     rec["attribution"] = _attribution(rec)
     rec["errors"] = errors
+    rec["form"] = forms.detect(lines, rec["lang"]) if r["allowsFullText"] else None
+    _remember(rec, lines, countries)
     return rec
 
 
@@ -561,20 +754,25 @@ def author(qid, jurisdiction="intl"):
         errors.append({"source": "wikidata", "message": "El catálogo de obras de Wikidata no responde ahora mismo."})
     key = card.get("key")
     poetrydb_name = _PDB_BY_QID.get(qid)
+    own_books = [_book_card(b, jurisdiction) for b in gutenberg.find(qid=qid)]
     return {
         **{k: card.get(k) for k in ("qid", "key", "name", "description", "birthYear", "deathYear", "image",
                                     "movements", "countries", "notableWorks", "isPoet", "writesIn")},
         "bio": bio,
         "rights": author_rights(card, jurisdiction),
         "works": works,
+        "books": own_books,
         "curatedMovements": [{"key": m, "label": curated.MOVEMENTS[m]["label"]} for m in (curated.POETS[key][4] if key else [])],
         "sources": {
             "wikisource": [l for l in wikisource.LANGS if card["wikisource"].get(l)],
             "poetrydb": bool(poetrydb_name),
+            "gutenberg": bool(own_books),
         },
         "links": {
             "wikidata": f"https://www.wikidata.org/wiki/{qid}",
             "wikipedia": (bio or {}).get("url"),
+            # A reference only: that library blocks automated queries and states no open licence.
+            "cervantes": curated.bvmc_url(card.get("bvmcId")),
             "wikisource": {l: wikisource.page_url(l, t) for l, t in card["wikisource"].items()},
         },
         "errors": errors,
@@ -747,6 +945,7 @@ def meta():
         "movements": [{"key": k, "label": v["label"]} for k, v in curated.MOVEMENTS.items()],
         "eras": [{"key": k, "label": v["label"]} for k, v in curated.ERAS.items()],
         "sources": [{"key": k, **v} for k, v in SOURCE_INFO.items()],
+        "forms": [{"key": k, "label": v} for k, v in forms.FORMS.items()],
         "wikimediaIdentified": bool(config.CONTACT),
         "statusLabels": rights.STATUS_LABELS,
     }

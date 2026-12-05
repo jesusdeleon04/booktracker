@@ -157,6 +157,17 @@ POETS = {
 
 BY_QID = {v[0]: k for k, v in POETS.items()}
 
+# Countries (Wikidata P27) of curated poets, by QID. Filled from a verified lookup.
+COUNTRIES = {}
+
+
+def countries_of(qid):
+    return COUNTRIES.get(qid, [])
+
+
+def bvmc_url(person_id):
+    return f"https://data.cervantesvirtual.com/person/{person_id}" if person_id and person_id.isdigit() else None
+
 FEATURED = ["neruda", "baudelaire", "rilke", "borges", "dickinson", "shakespeare", "becquer", "lorca", "dario",
             "sor-juana", "whitman", "pessoa"]
 
@@ -234,12 +245,45 @@ THEMES = {
     "luna": {"label": "La luna", "terms": {"es": "luna", "en": "moon", "fr": "lune", "de": "Mond"}},
 }
 
+# Search terms for the Wikisource languages added later.
+_MORE_TERMS = {
+    "amor": ("amor", "amore", "amor", "amor"), "muerte": ("morte", "morte", "mort", "mors"),
+    "naturaleza": ("natureza", "natura", "natura", "natura"), "mar": ("mar", "mare", "mar", "mare"),
+    "noche": ("noite", "notte", "nit", "nox"), "tiempo": ("tempo", "tempo", "temps", "tempus"),
+    "soledad": ("solidão", "solitudine", "soledat", "solitudo"),
+    "melancolia": ("melancolia", "malinconia", "malenconia", "tristitia"),
+    "espiritualidad": ("Deus", "Dio", "Déu", "Deus"), "guerra": ("guerra", "guerra", "guerra", "bellum"),
+    "libertad": ("liberdade", "libertà", "llibertat", "libertas"), "suenos": ("sonho", "sogno", "somni", "somnium"),
+    "primavera": ("primavera", "primavera", "primavera", "ver"), "luna": ("lua", "luna", "lluna", "luna"),
+}
+for _theme, _words in _MORE_TERMS.items():
+    THEMES[_theme]["terms"].update(zip(("pt", "it", "ca", "la"), _words))
+
 LANGUAGES = {
     "es": {"label": "Español", "adjective": "en español"},
     "en": {"label": "Inglés", "adjective": "en inglés"},
     "fr": {"label": "Francés", "adjective": "en francés"},
     "de": {"label": "Alemán", "adjective": "en alemán"},
+    "pt": {"label": "Portugués", "adjective": "en portugués"},
+    "it": {"label": "Italiano", "adjective": "en italiano"},
+    "ca": {"label": "Catalán", "adjective": "en catalán"},
+    "la": {"label": "Latín", "adjective": "en latín"},
+    "gl": {"label": "Gallego", "adjective": "en gallego"},
 }
+
+# Editorial anthologies: poets we know, their books and what the index already holds.
+ANTHOLOGIES = [
+    {"key": "poesia-colombiana", "title": "Poesía colombiana", "subtitle": "De Isaacs y Silva a las voces del siglo XX.",
+     "poets": next(s["poets"] for s in SECTIONS if s["key"] == "colombiana")},
+    {"key": "sonetos-siglo-de-oro", "title": "Sonetos del Siglo de Oro", "form": "soneto",
+     "subtitle": "Catorce versos de Garcilaso a sor Juana. La forma es una estimación.",
+     "poets": MOVEMENTS["siglo-de-oro"]["poets"]},
+    {"key": "modernismo", "title": "Poetas del modernismo", "subtitle": "La renovación hispánica, de Martí a Machado.",
+     "poets": MOVEMENTS["modernismo"]["poets"]},
+    {"key": "otras-lenguas", "title": "En catalán, gallego y euskera",
+     "subtitle": "Voces en las lenguas cooficiales.",
+     "poets": [k for k, v in POETS.items() if v[2] in ("ca", "gl", "eu")] or ["rosalia"]},
+]
 
 # Poets whose work is free in every jurisdiction the app supports (died ≤ 1925)
 # and whose poems Spanish Wikisource hosts: the pool for the Spanish daily poem.

@@ -1,5 +1,5 @@
 """
-Wikisource (es, en, fr, de): free poetry with its original layout.
+Wikisource (es, en, fr, de, pt, it, ca, la): free poetry with its original layout.
 
 Wikisource only hosts public-domain or freely licensed texts, but every page is
 still checked by our own rights engine. Poems are extracted from the rendered
@@ -17,18 +17,24 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .. import http_client
 
-LANGS = ("es", "en", "fr", "de")
+LANGS = ("es", "en", "fr", "de", "pt", "it", "ca", "la")
+# Added in phase 2: a text must also be free in Colombia, and the author must be
+# known to write in the page's language (otherwise it may be a translation).
+PHASE2_LANGS = ("pt", "it", "ca", "la")
 WEEK = 7 * 24 * 3600
 MONTH = 30 * 24 * 3600
 
 # Author namespace per wiki (German Wikisource keeps authors in the main namespace).
-AUTHOR_NS = {"es": (106, "Autor:"), "en": (102, "Author:"), "fr": (102, "Auteur:")}
+AUTHOR_NS = {"es": (106, "Autor:"), "en": (102, "Author:"), "fr": (102, "Auteur:"), "pt": (102, "Autor:"),
+             "it": (102, "Autore:"), "ca": (106, "Autor:"), "la": (102, "Scriptor:")}
 _EN_EXCLUDE = '-incategory:"Versions pages" -incategory:"Disambiguation pages"'
 SEARCH_FILTERS = {
     "es": "hastemplate:Poema",
     "en": f"incategory:Poems|Sonnets {_EN_EXCLUDE}",
     "fr": "",
     "de": "incategory:Gedicht",
+    # Pages written with the <poem> tag, which is what we can extract.
+    "pt": 'insource:"poem"', "it": 'insource:"poem"', "ca": 'insource:"poem"', "la": 'insource:"poem"',
 }
 _DE_NON_AUTHOR_CATS = {"Fertig", "Werke", "Gedicht", "Korrigiert", "Unkorrigiert", "Unvollständig", "Neuhochdeutsch",
                        "Deutsche Philologie", "Deutschland", "Österreich", "Schweiz", "Lyrik", "Ballade", "Sonett",
@@ -39,7 +45,8 @@ _POEM_CATEGORY_RE = re.compile(
     r"\b(poema|poemas|poesia|poesias|soneto|sonetos|rima|rimas|romance|romances|oda|odas|elegia|elegias|egloga|"
     r"eglogas|cancion|canciones|coplas|decimas|letrillas?|epigramas?|madrigal(es)?|silvas?|redondillas|liras|"
     r"villancicos?|cantares|himnos?|fabulas|poem|poems|poetry|sonnets?|odes?|ballads?|hymns?|elegies|lyrics|verse|"
-    r"gedichte?|lyrik|balladen?|sonette?|lieder|poemes|poesie|poesies)\b"
+    r"gedichte?|lyrik|balladen?|sonette?|lieder|poemes|poesie|poesies|sonetto|sonetti|rime|cantigas?|"
+    r"carmen|carmina|elegi|hendecasyllabi|cancons?)\b"
 )
 
 _STRIP = [
@@ -106,6 +113,8 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
     # Spanish poem pages often lack the Poema template (transcluded scans), so an
     # author's list is filtered afterwards by its verse categories instead.
     verse_filter = lang in ("es", "en", "fr") and bool(author_page)
+    if author_page and lang in PHASE2_LANGS:
+        query = f"{SEARCH_FILTERS[lang]} {query}".strip()  # their verse pages, by the tag they use
     if author_page:
         if lang == "de":
             srsearch = f'incategory:Gedicht incategory:"{author_page}" {query}'
