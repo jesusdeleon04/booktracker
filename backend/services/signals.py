@@ -5,12 +5,19 @@ Two entry points: `record_client` for the batches the browser sends, and
 `record_book` / `record_poem` for what the server already knows (a book was
 finished, a poem became a reflection). Nothing is written when the reader has
 switched "Aprender de mi actividad" off. Nothing here commits unless said so.
+
+Retention (the promise in Privacy.jsx): activity older than a year is deleted
+for every account, active or not, except what mirrors the reader's collection
+(saved and favourite poems). `purge_if_due` runs at start-up and once a day;
+what has expired but isn't purged yet is never read or exported.
 """
 import base64
 import hashlib
+import threading
 import uuid
 from datetime import datetime, timedelta
 
+from sqlalchemy import exists, or_
 from sqlalchemy.exc import SQLAlchemyError
 
 from models import ReaderEvent, ReaderItem, ReaderProfile, db
@@ -161,7 +168,8 @@ def record_client(user_id, events, now=None):
         if item_type == "topic" and not _valid_topic(key):
             continue
         at = _parse_at(ev.get("at"), now) if ev.get("at") else now
-        if at < now - timedelta(days=CONFIG.retention_days) or (since and at < since):
+        expired = at < now - timedelta(days=CONFIG.retention_days) and kind not in _ONCE
+        if expired or (since and at < since):
             continue
         if kind in _RETRACT:
             ReaderEvent.query.filter(ReaderEvent.user_id == user_id, ReaderEvent.item_key == key,
@@ -215,10 +223,45 @@ def forget_book(user_id, book):
                                  ReaderEvent.kind.in_(_STATE_KINDS)).delete(synchronize_session=False)
 
 
+def _kept(now):
+    """SQL condition: still within retention, or part of the reader's collection."""
+    return or_(ReaderEvent.created_at >= now - timedelta(days=CONFIG.retention_days),
+               ReaderEvent.kind.in_(tuple(_ONCE)))
+
+
+def purge_expired(now=None):
+    """Delete every account's expired activity and the item cards nothing refers to. Commits."""
+    now = now or datetime.utcnow()
+    removed = ReaderEvent.query.filter(~_kept(now)).delete(synchronize_session=False)
+    referenced = exists().where(ReaderEvent.user_id == ReaderItem.user_id, ReaderEvent.item_key == ReaderItem.item_key)
+    ReaderItem.query.filter(~referenced).delete(synchronize_session=False)
+    db.session.commit()
+    return removed
+
+
+_purged_on = None
+_purge_lock = threading.Lock()
+
+
+def purge_if_due(now=None, force=False):
+    """At most one purge a day per process (`force` at start-up). Never breaks the caller."""
+    global _purged_on
+    now = now or datetime.utcnow()
+    with _purge_lock:
+        if _purged_on == now.date() and not force:
+            return False
+        _purged_on = now.date()
+    try:
+        purge_expired(now)
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        print(f"[signals] no se pudo limpiar la actividad antigua: {exc}")
+        return False
+    return True
+
+
 def _prune(user_id, now):
-    ReaderEvent.query.filter(ReaderEvent.user_id == user_id,
-                             ReaderEvent.created_at < now - timedelta(days=CONFIG.retention_days),
-                             ~ReaderEvent.kind.in_(tuple(_ONCE))).delete(synchronize_session=False)
+    ReaderEvent.query.filter(ReaderEvent.user_id == user_id, ~_kept(now)).delete(synchronize_session=False)
     extra = ReaderEvent.query.filter_by(user_id=user_id).count() - CONFIG.retention_rows
     if extra <= 0:
         return
@@ -233,11 +276,15 @@ def _prune(user_id, now):
 # ── reading back ────────────────────────────────────────────────────────────
 
 
-def event_dicts(user_id):
+def _live_events(user_id, now=None):
+    return ReaderEvent.query.filter(ReaderEvent.user_id == user_id, _kept(now or datetime.utcnow()))
+
+
+def event_dicts(user_id, now=None):
     """Events joined with their item, as `build_taste` expects them."""
     items = {r.item_key: r for r in ReaderItem.query.filter_by(user_id=user_id).all()}
     out = []
-    for e in ReaderEvent.query.filter_by(user_id=user_id).order_by(ReaderEvent.created_at.asc()).all():
+    for e in _live_events(user_id, now).order_by(ReaderEvent.created_at.asc()).all():
         it = items.get(e.item_key)
         out.append({
             "itemKey": e.item_key, "itemType": e.item_type, "kind": e.kind, "value": e.value, "shelf": e.shelf,
@@ -251,15 +298,17 @@ def event_dicts(user_id):
     return out
 
 
-def export_signals(user_id):
+def export_signals(user_id, now=None):
     events = [{"clientId": e.client_id, "itemType": e.item_type, "itemKey": e.item_key, "kind": e.kind,
                "value": e.value, "shelf": e.shelf, "createdAt": e.created_at.isoformat() + "Z"}
-              for e in ReaderEvent.query.filter_by(user_id=user_id).order_by(ReaderEvent.id).all()]
+              for e in _live_events(user_id, now).order_by(ReaderEvent.id).all()]
+    live = {e["itemKey"] for e in events}
     items = [{"itemKey": r.item_key, "itemType": r.item_type, "title": r.title, "authors": r.authors or [],
               "genres": r.genres or [], "themes": r.themes or [], "terms": r.terms or [],
               "vector": base64.b64encode(r.vector).decode("ascii") if r.vector else None,
               "vectorModel": r.vector_model}
-             for r in ReaderItem.query.filter_by(user_id=user_id).order_by(ReaderItem.id).all()]
+             for r in ReaderItem.query.filter_by(user_id=user_id).order_by(ReaderItem.id).all()
+             if r.item_key in live]
     return events, items
 
 

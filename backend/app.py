@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException  # noqa: E402
 
 import config  # noqa: E402
 from models import db  # noqa: E402
+from services import signals as activity  # noqa: E402
 from routes import discover, letters, library, poetry, profile, publications, signals, social, studio  # noqa: E402
 
 
@@ -83,6 +84,14 @@ def create_app(database_url=None):
         db.create_all()
         _add_missing_columns()
         _lock_down_postgres()
+        activity.purge_if_due(force=True)  # activity older than a year (see Privacy.jsx)
+
+    @app.before_request
+    def _purge_old_activity():
+        from flask import request
+
+        if request.path.startswith("/api/"):
+            activity.purge_if_due()  # once a day; a no-op otherwise
 
     @app.get("/api/config")
     def _public_config():

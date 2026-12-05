@@ -348,6 +348,88 @@ def test_gestures_reorder_cached_candidates_at_once(app, client, monkeypatch):
     recommender._pools.clear()
 
 
+# ─── retention ───────────────────────────────────────────────────────────────
+
+
+def _old_activity(app):
+    """Two accounts that never send anything again, with activity from two years ago."""
+    from models import ReaderEvent, ReaderItem, User, db
+
+    past = datetime.utcnow() - timedelta(days=CONFIG.retention_days + 30)
+    recent = datetime.utcnow() - timedelta(days=CONFIG.retention_days - 30)
+    with app.app_context():
+        for uid in (101, 102):
+            db.session.add(User(id=uid, handle=f"u{uid}"))
+        db.session.flush()
+        rows = [(101, "ol:viejo", "open", past), (101, "ws.es.guardado", "save", past),
+                (101, "ws.es.guardado", "open", past), (101, "ol:reciente", "open", recent),
+                (102, "ol:viejo", "finish", past)]
+        for n, (uid, key, kind, at) in enumerate(rows):
+            db.session.add(ReaderEvent(user_id=uid, client_id=str(n), item_type="book", item_key=key, kind=kind,
+                                       created_at=at))
+        for uid, key in {(r[0], r[1]) for r in rows}:
+            db.session.add(ReaderItem(user_id=uid, item_key=key, item_type="book", title=key))
+        db.session.commit()
+
+
+def _left(app):
+    from models import ReaderEvent, ReaderItem
+
+    with app.app_context():
+        return (sorted((e.user_id, e.item_key, e.kind) for e in ReaderEvent.query),
+                sorted((r.user_id, r.item_key) for r in ReaderItem.query))
+
+
+KEPT = ([(101, "ol:reciente", "open"), (101, "ws.es.guardado", "save")],
+        [(101, "ol:reciente"), (101, "ws.es.guardado")])
+
+
+def test_expired_activity_is_deleted_even_for_inactive_accounts(app):
+    from services import signals
+
+    _old_activity(app)
+    with app.app_context():
+        assert signals.purge_expired() == 3
+    assert _left(app) == KEPT
+
+
+def test_expired_activity_is_not_read_or_exported_before_the_purge(app):
+    from services import signals
+
+    _old_activity(app)
+    with app.app_context():
+        assert [e["itemKey"] for e in signals.event_dicts(102)] == []
+        events, items = signals.export_signals(101)
+    assert sorted(e["kind"] for e in events) == ["open", "save"]
+    assert sorted(i["itemKey"] for i in items) == ["ol:reciente", "ws.es.guardado"]
+
+
+def test_the_purge_runs_at_start_up_and_once_a_day(app, client, monkeypatch):
+    from services import signals
+
+    _old_activity(app)
+    monkeypatch.setattr(signals, "_purged_on", None)
+    client.get("/api/meta")  # first request of the day
+    assert _left(app) == KEPT
+    with app.app_context():
+        assert signals.purge_if_due() is False  # already done today
+        assert signals.purge_if_due(datetime.utcnow() + timedelta(days=1)) is True
+    path = app.config["SQLALCHEMY_DATABASE_URI"]
+    other = _app()
+    _old_activity(other)
+    from app import create_app
+
+    create_app(other.config["SQLALCHEMY_DATABASE_URI"])  # a restart
+    assert _left(other) == KEPT and path != other.config["SQLALCHEMY_DATABASE_URI"]
+
+
+def test_an_old_poem_in_the_collection_is_still_accepted(app, client):
+    old = (datetime.utcnow() - timedelta(days=800)).isoformat() + "Z"
+    assert client.post("/api/events", json={"events": [{**POEM, "at": old}]}).get_json()["data"]["stored"] == 1
+    stale = {"id": "s", "type": "book", "kind": "open", "key": "ol:1", "at": old}
+    assert client.post("/api/events", json={"events": [stale]}).get_json()["data"]["stored"] == 0
+
+
 # ─── accounts and friends ────────────────────────────────────────────────────
 
 UIDS = {name: f"{i}" * 8 + "-0000-0000-0000-000000000000" for i, name in enumerate(["me", "ana", "bea", "cris"], 1)}
