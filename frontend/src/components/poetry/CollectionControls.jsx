@@ -48,7 +48,7 @@ export function SaveControl({ rec }) {
         <button className="btn btn-primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <BookmarkPlus size={16} /> Guardar
         </button>
-        <Popover open={open} onClose={() => setOpen(false)} className="w-72 p-2">
+        <Popover open={open} onClose={() => setOpen(false)} align="right" className="w-72 p-2">
           <p className="px-3 pt-2 pb-1 text-xs text-ink-3">¿En qué categoría?</p>
           {categories.map((c) => (
             <button key={c.id} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2" onClick={() => doSave(c.id)} disabled={busy}>
