@@ -239,6 +239,8 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
     rec.attribution,
     `Estado de derechos: ${r.label}${r.jurisdictionLabel ? ` (${r.jurisdictionLabel})` : ''}. ${r.explanation || ''}`,
     r.license ? `Licencia: ${r.license}${r.licenseUrl ? ` — ${r.licenseUrl}` : ''}` : null,
+    // Some sources ask for their notice to travel with the text (Project Gutenberg).
+    rec.source?.licenseUrl ? `${rec.source.note} ${rec.source.licenseUrl}` : null,
     `Edición generada con BookTracker el ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
   ].filter(Boolean)
   const cs = 7.4

@@ -846,6 +846,7 @@ def explore(jurisdiction="intl"):
                       for k, v in curated.MOVEMENTS.items()],
         "eras": [{"key": k, "label": v["label"]} for k, v in curated.ERAS.items()],
         "languages": [{"key": k, "label": v["label"]} for k, v in curated.LANGUAGES.items()],
+        "anthologies": anthologies(),
         "errors": errors,
     }
 

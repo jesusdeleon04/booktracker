@@ -30,6 +30,9 @@ const PoemView = lazy(() => import('./pages/poetry/PoemView'))
 const PoetAuthor = lazy(() => import('./pages/poetry/PoetAuthor'))
 const PoetList = lazy(() => import('./pages/poetry/PoetList'))
 const PoetryCollection = lazy(() => import('./pages/poetry/PoetryCollection'))
+const PoetryBooks = lazy(() => import('./pages/poetry/PoetryBooks'))
+const PoetryBook = lazy(() => import('./pages/poetry/PoetryBook'))
+const PoetryAnthology = lazy(() => import('./pages/poetry/PoetryAnthology'))
 const Tertulia = lazy(() => import('./pages/social/Tertulia'))
 const Correspondence = lazy(() => import('./pages/social/Correspondence'))
 const LetterView = lazy(() => import('./pages/social/LetterView'))
@@ -153,6 +156,9 @@ export default function App() {
           <Route path="poesia/autor/:qid" element={<PoetAuthor />} />
           <Route path="poesia/poetas" element={<PoetList />} />
           <Route path="poesia/coleccion" element={<PoetryCollection />} />
+          <Route path="poesia/libros" element={<PoetryBooks />} />
+          <Route path="poesia/libro/:id" element={<PoetryBook />} />
+          <Route path="poesia/antologia/:key" element={<PoetryAnthology />} />
           {cfg.authRequired && (
             <Route path="tertulia" element={<Tertulia />}>
               <Route index element={<Correspondence />} />

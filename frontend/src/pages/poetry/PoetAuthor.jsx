@@ -6,6 +6,7 @@ import { Spinner } from '../../components/ui/Bits'
 import { JurisdictionSelect, PoemCard, Portrait, RightsBadge, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
 import { LANGS, lifespan, poetryApi } from '../../lib/poetry'
 import { usePoetry } from '../../store/usePoetry'
+import { BookCard } from './PoetryBooks'
 
 function PoemsFrom({ qid, source, lang, savedPids }) {
   const [j] = useJurisdiction()
@@ -178,7 +179,19 @@ export default function PoetAuthor() {
             )
           )}
           {!protectedWork && !tabs.length && (
-            <p className="mb-10 text-ink-2">Ninguna de nuestras fuentes de texto libre (Wikisource, PoetryDB) tiene poemas de este autor. Puedes consultar sus obras como referencias.</p>
+            <p className="mb-10 text-ink-2">No hay poemas sueltos de este autor en Wikisource ni en PoetryDB. Puedes consultar sus obras como referencias.</p>
+          )}
+
+          {a.books?.length > 0 && (
+            <section className="mb-10">
+              <h2 className="mb-1 font-display text-2xl">Poemarios completos</h2>
+              <p className="mb-4 text-sm text-ink-3">De Project Gutenberg, para leer poema a poema.</p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {a.books.slice(0, 12).map((b) => (
+                  <BookCard key={b.id} book={b} />
+                ))}
+              </div>
+            </section>
           )}
 
           {a.works?.length > 0 && (
@@ -223,6 +236,13 @@ export default function PoetAuthor() {
                 <li>
                   <a className="inline-flex items-center gap-1 hover:text-dusk" href={a.links.wikipedia} target="_blank" rel="noreferrer">
                     Wikipedia <ExternalLink size={12} />
+                  </a>
+                </li>
+              )}
+              {a.links.cervantes && (
+                <li>
+                  <a className="inline-flex items-center gap-1 hover:text-dusk" href={a.links.cervantes} target="_blank" rel="noreferrer">
+                    Biblioteca Virtual Cervantes <ExternalLink size={12} />
                   </a>
                 </li>
               )}

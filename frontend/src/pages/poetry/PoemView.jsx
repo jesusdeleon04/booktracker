@@ -1,13 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowLeft, Copy, Download, ExternalLink, Focus, Gift, Printer, RefreshCw, Settings2, Type, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Copy, Download, ExternalLink, Focus, Gift, Printer, RefreshCw, Settings2, Type, X } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { Popover } from '../../components/studio/StudioBits'
 import { JurisdictionSelect, PoemText, Portrait, RightsBadge, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
 import { NotesPanel, SaveControl } from '../../components/poetry/CollectionControls'
 import WriteFromPoem from '../../components/poetry/WriteFromPoem'
-import { FONTS, PAPERS, READER_DEFAULTS, WIDTHS, authorPath, getReaderPrefs, lifespan, poetryApi, pubLine, quotation, saveReaderPrefs } from '../../lib/poetry'
+import { FONTS, FORMS, PAPERS, READER_DEFAULTS, WIDTHS, authorPath, bookPath, poemPath, getReaderPrefs, lifespan, poetryApi, pubLine, quotation, saveReaderPrefs } from '../../lib/poetry'
 import { usePoetry } from '../../store/usePoetry'
 import { useStore } from '../../store/useStore'
 import { useDwell, useReadToEnd } from '../../hooks/useSignals'
@@ -365,6 +365,12 @@ export default function PoemView() {
 
       {free ? <Sheet rec={rec} prefs={prefs} /> : <ReferenceCard rec={rec} />}
       <div ref={endRef} className="h-px" aria-hidden="true" />
+      {rec.form && (
+        <p className="mt-3 text-center text-xs text-ink-3">
+          Forma estimada: {FORMS[rec.form]?.toLowerCase()} (por el número de versos y la métrica; puede fallar).
+        </p>
+      )}
+      {rec.book && <BookNav book={rec.book} />}
 
       <div className="mx-auto mt-10 grid max-w-5xl gap-6 lg:grid-cols-2">
         <section className="rounded-3xl border border-line bg-surface/60 p-5">
@@ -421,10 +427,37 @@ export default function PoemView() {
   )
 }
 
+function BookNav({ book }) {
+  return (
+    <nav className="no-print mx-auto mt-6 flex max-w-2xl items-center justify-between gap-2" aria-label="Poemas del libro">
+      {book.prev ? (
+        <Link className="btn btn-sm" to={poemPath(book.prev)}>
+          <ArrowLeft size={14} /> Anterior
+        </Link>
+      ) : (
+        <span className="w-24" />
+      )}
+      <Link className="min-w-0 text-center text-sm text-ink-2 hover:text-ink" to={bookPath(book.id)}>
+        <span className="block truncate font-serif italic">{book.title}</span>
+        <span className="font-mono text-[11px] text-ink-3">
+          {book.index + 1} de {book.total} · índice
+        </span>
+      </Link>
+      {book.next ? (
+        <Link className="btn btn-sm" to={poemPath(book.next)}>
+          Siguiente <ArrowRight size={14} />
+        </Link>
+      ) : (
+        <span className="w-24" />
+      )}
+    </nav>
+  )
+}
+
 function offlineRecord(saved) {
   return {
     id: saved.pid,
-    ref: { source: saved.source || (saved.pid.startsWith('pdb.') ? 'poetrydb' : 'wikisource'), sourceId: saved.pid },
+    ref: { source: saved.source || (saved.pid.startsWith('pdb.') ? 'poetrydb' : saved.pid.startsWith('pg.') ? 'gutenberg' : 'wikisource'), sourceId: saved.pid },
     title: saved.title,
     lang: saved.language,
     langName: saved.language,

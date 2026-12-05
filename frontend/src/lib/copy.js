@@ -182,6 +182,8 @@ export const poetry = {
   sub: 'Algunos versos encuentran su lugar mucho después de haber sido escritos.',
   forYouSub: 'Salen de Wikisource y PoetryDB, según tus libros y los poemas que guardas.',
   becauseSub: 'Cerca de ese poema, por tema o por autor.',
+  booksSub: 'Libros digitalizados por Project Gutenberg, de autores cuya obra es libre en Colombia. El texto se trae al abrir cada libro.',
+  anthologiesSub: 'Reunidas a partir de poetas y libros de las fuentes.',
   collection: { title: ['Lo que has', 'guardado'], emptyTitle: 'Tu antología personal empieza aquí' },
 }
 
