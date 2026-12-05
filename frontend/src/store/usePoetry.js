@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { cloud, guest, cloudAvailable } from '../lib/poetryCloud'
 import { auth as authCopy } from '../lib/copy'
-import { backfillPoems, trackPoem } from '../lib/signals'
+import { syncCollection, trackPoem } from '../lib/signals'
 import { useStore } from './useStore'
 
 let initialised = false
@@ -46,7 +46,7 @@ export const usePoetry = create((set, get) => ({
     try {
       const { categories, items } = await get().adapter().load()
       set({ categories, items, status: 'ready' })
-      backfillPoems(items, categories)
+      syncCollection(items, categories)
     } catch (err) {
       set({ status: 'error', error: err.message })
     }

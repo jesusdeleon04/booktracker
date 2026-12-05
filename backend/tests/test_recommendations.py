@@ -430,6 +430,42 @@ def test_an_old_poem_in_the_collection_is_still_accepted(app, client):
     assert client.post("/api/events", json={"events": [stale]}).get_json()["data"]["stored"] == 0
 
 
+def _save(key, at=None, kind="save"):
+    ev = {**POEM, "id": key + kind, "key": key, "kind": kind}
+    return {**ev, "at": at.isoformat() + "Z"} if at else ev
+
+
+def test_removing_an_old_poem_deletes_it_even_with_learning_off(app, client):
+    old = datetime.utcnow() - timedelta(days=800)
+    client.post("/api/events", json={"events": [_save("ws.es.viejo", old)]})
+    client.patch("/api/profile", json={"learnFromActivity": False})
+    client.post("/api/events", json={"events": [{"type": "poem", "kind": "unsave", "key": "ws.es.viejo"}]})
+    assert _rows(app)[0] == []
+
+
+def test_old_saves_no_longer_in_the_collection_are_deleted(app, client):
+    old = datetime.utcnow() - timedelta(days=800)
+    client.post("/api/events", json={"events": [
+        _save("ws.es.sigue", old), _save("ws.es.quitado", old), _save("ws.es.sigue", old, "favorite")]})
+    res = client.post("/api/events/collection", json={"saved": ["ws.es.sigue"], "favorites": []})
+    assert res.get_json()["data"]["removed"] == 2
+    events, items = _rows(app)
+    assert [(k, key) for k, key, _ in events] == [("save", "ws.es.sigue")]
+    assert list(items) == ["ws.es.sigue"]
+    assert client.post("/api/events/collection", json={}).status_code == 400  # a missing list is not "empty"
+    client.post("/api/events/collection", json={"saved": [], "favorites": []})
+    assert _rows(app) == ([], {})
+
+
+def test_collection_sync_only_touches_its_own_account(accounts):
+    _, client = accounts
+    for name in ("ana", "bea"):
+        client.post("/api/events", json={"events": [POEM]}, headers=_h(name))
+    assert client.post("/api/events/collection", json={"saved": [], "favorites": []}).status_code == 401
+    client.post("/api/events/collection", json={"saved": [], "favorites": []}, headers=_h("ana"))
+    assert len(client.get("/api/export", headers=_h("bea")).get_json()["data"]["events"]) == 1
+
+
 # ─── accounts and friends ────────────────────────────────────────────────────
 
 UIDS = {name: f"{i}" * 8 + "-0000-0000-0000-000000000000" for i, name in enumerate(["me", "ana", "bea", "cris"], 1)}

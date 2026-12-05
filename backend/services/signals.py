@@ -8,7 +8,9 @@ switched "Aprender de mi actividad" off. Nothing here commits unless said so.
 
 Retention (the promise in Privacy.jsx): activity older than a year is deleted
 for every account, active or not, except what mirrors the reader's collection
-(saved and favourite poems). `purge_if_due` runs at start-up and once a day;
+(saved and favourite poems). Removing a poem from the collection deletes that
+too, even with learning off (`unsave`, or `sync_collection` for removals that
+never reached us). `purge_if_due` runs at start-up and once a day;
 what has expired but isn't purged yet is never read or exported.
 """
 import base64
@@ -150,8 +152,7 @@ def _parse_at(raw, now):
 def record_client(user_id, events, now=None):
     """Store a batch from the browser. Returns how many events were new."""
     profile = ReaderProfile.query.filter_by(user_id=user_id).first()
-    if profile is not None and profile.learn_from_activity is False:
-        return 0
+    learning = profile is None or profile.learn_from_activity is not False
     now = now or datetime.utcnow()
     since = profile.signals_since if profile else None
     stored, cache = 0, {}
@@ -162,6 +163,12 @@ def record_client(user_id, events, now=None):
         key = str(ev.get("key") or "")[:700]
         if not key or item_type not in CLIENT_KINDS or kind not in CLIENT_KINDS[item_type]:
             continue
+        if kind in _RETRACT:  # forgetting is always allowed, learning or not
+            ReaderEvent.query.filter(ReaderEvent.user_id == user_id, ReaderEvent.item_key == key,
+                                     ReaderEvent.kind.in_(_RETRACT[kind])).delete(synchronize_session=False)
+            continue
+        if not learning:
+            continue
         if item_type == "topic" and key.startswith("poemtheme:"):  # the poetry section's own themes
             themes = POEM_THEME_TO_THEMES.get(key[10:])
             key = f"theme:{themes[0]}" if themes else ""
@@ -170,10 +177,6 @@ def record_client(user_id, events, now=None):
         at = _parse_at(ev.get("at"), now) if ev.get("at") else now
         expired = at < now - timedelta(days=CONFIG.retention_days) and kind not in _ONCE
         if expired or (since and at < since):
-            continue
-        if kind in _RETRACT:
-            ReaderEvent.query.filter(ReaderEvent.user_id == user_id, ReaderEvent.item_key == key,
-                                     ReaderEvent.kind.in_(_RETRACT[kind])).delete(synchronize_session=False)
             continue
         try:
             value = max(0.0, min(float(ev.get("value")), 3600.0))
@@ -186,6 +189,29 @@ def record_client(user_id, events, now=None):
                        client_id=str(ev.get("id") or "") or None, at=at)
     _prune(user_id, now)
     return stored
+
+
+def sync_collection(user_id, saved, favorites):
+    """The reader's collection as it is now: what is no longer in it stops being kept.
+    Only deletes. Returns how many events went away. Doesn't commit."""
+    removed = 0
+    for kind, keys in (("save", saved), ("favorite", favorites)):
+        current = {str(k)[:700] for k in keys}
+        gone = [e.id for e in ReaderEvent.query.filter_by(user_id=user_id, kind=kind).all()
+                if e.item_key not in current]
+        if gone:
+            removed += ReaderEvent.query.filter(ReaderEvent.id.in_(gone)).delete(synchronize_session=False)
+    if removed:
+        _drop_orphan_items(user_id)
+    return removed
+
+
+def _drop_orphan_items(user_id=None):
+    referenced = exists().where(ReaderEvent.user_id == ReaderItem.user_id, ReaderEvent.item_key == ReaderItem.item_key)
+    q = ReaderItem.query.filter(~referenced)
+    if user_id is not None:
+        q = q.filter(ReaderItem.user_id == user_id)
+    q.delete(synchronize_session=False)
 
 
 def _valid_topic(key):
@@ -233,8 +259,7 @@ def purge_expired(now=None):
     """Delete every account's expired activity and the item cards nothing refers to. Commits."""
     now = now or datetime.utcnow()
     removed = ReaderEvent.query.filter(~_kept(now)).delete(synchronize_session=False)
-    referenced = exists().where(ReaderEvent.user_id == ReaderItem.user_id, ReaderEvent.item_key == ReaderItem.item_key)
-    ReaderItem.query.filter(~referenced).delete(synchronize_session=False)
+    _drop_orphan_items()
     db.session.commit()
     return removed
 

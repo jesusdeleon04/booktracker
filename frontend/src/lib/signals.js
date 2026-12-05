@@ -13,7 +13,8 @@ let queue = []
 let sending = null
 let timer = null
 const seenCards = new Set()
-let backfilled = false
+let syncedCollection = null
+const RETRACTIONS = new Set(['unsave', 'unfavorite']) // always sent: forgetting is not learning
 
 const storageKey = () => `bt-signals-queue:${owner}`
 const newId = () => globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
@@ -49,13 +50,13 @@ export function configureSignals({ client, accountId, learn }) {
 export function setLearning(learn) {
   enabled = learn !== false
   if (!enabled) {
-    queue = []
+    queue = queue.filter((e) => RETRACTIONS.has(e.kind))
     persist()
   }
 }
 
 export function track(event) {
-  if (!enabled) return
+  if (!enabled && !RETRACTIONS.has(event.kind)) return
   queue.push({ id: newId(), at: new Date().toISOString(), ...event })
   persist()
   if (queue.length >= settings.batchSize) flushSignals()
@@ -148,10 +149,28 @@ export function trackSeen(key, send) {
   send()
 }
 
-/** Tell the server (once per visit) about the poems already in the collection. */
-export function backfillPoems(items, categories) {
-  if (backfilled || !items.length) return
-  backfilled = true
+/**
+ * Tell the server what the collection holds now, so that what was removed stops
+ * being kept (however it was removed), then what it holds (idempotent there).
+ * Call it only after a collection has loaded successfully: empty means empty.
+ */
+export async function syncCollection(items, categories) {
+  const saved = items.map((i) => i.pid)
+  const favorites = items.filter((i) => i.isFavorite).map((i) => i.pid)
+  const signature = JSON.stringify([saved, favorites])
+  if (signature === syncedCollection) return
+  syncedCollection = signature
+  try {
+    const res = await fetch('/api/events/collection', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ saved, favorites }),
+    })
+    if (!res.ok) throw new Error(String(res.status))
+  } catch {
+    syncedCollection = null // try again with the next load
+    return
+  }
   const names = Object.fromEntries(categories.map((c) => [c.id, c.name]))
   for (const it of items) {
     const extra = { category: names[it.categoryId], at: it.savedAt }

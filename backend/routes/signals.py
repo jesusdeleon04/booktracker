@@ -33,6 +33,20 @@ def events():
     return ok({"stored": 0})
 
 
+@bp.post("/api/events/collection")
+def collection():
+    """{saved: [poem ids], favorites: [poem ids]}: the whole collection as it is now."""
+    data = request.get_json(silent=True) or {}
+    saved, favorites = data.get("saved"), data.get("favorites")
+    if not isinstance(saved, list) or not isinstance(favorites, list):
+        return fail("Falta la colección.")
+    if len(saved) > 20000:
+        return fail("La colección es demasiado grande.", 413)
+    removed = signals.sync_collection(current_user().id, saved, favorites)
+    db.session.commit()
+    return ok({"removed": removed})
+
+
 @bp.get("/api/recommend/poems")
 def poems():
     j = (request.args.get("j") or "intl").strip().lower()
