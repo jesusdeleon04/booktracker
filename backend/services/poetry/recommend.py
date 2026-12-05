@@ -48,9 +48,15 @@ def _search(source, lang, jurisdiction, errors, theme=None, author=None):
     return items
 
 
-def _candidates(queries, lang, jurisdiction, errors):
-    """queries: [("theme"|"author", value)]. Returns {poem id: candidate}."""
+def _contract(text):
+    """Spanish contractions after joining a theme label: «de el tiempo» -> «del tiempo»."""
+    return text.replace(" de el ", " del ").replace(" a el ", " al ")
+
+
+def _candidates(queries, lang, jurisdiction, errors, interests=None):
+    """queries: [("theme"|"author", value)]; interests: poetry theme -> the reader's theme that asked for it."""
     out = {}
+    interests = interests or {}
     for kind, value in queries:
         if kind == "theme":
             found = _search("wikisource", lang, jurisdiction, errors, theme=value)
@@ -59,7 +65,9 @@ def _candidates(queries, lang, jurisdiction, errors):
         else:
             found = _search("wikisource", lang, jurisdiction, errors, author=value)
         for item in found:
-            c = out.setdefault(item["id"], {"item": item, "themes": []})
+            c = out.setdefault(item["id"], {"item": item, "themes": [], "via": None})
+            if kind == "theme" and interests.get(value):
+                c["via"] = (value, interests[value])
             for theme in POEM_THEME_TO_THEMES.get(value, []) if kind == "theme" else []:
                 if theme not in c["themes"]:
                     c["themes"].append(theme)
@@ -85,12 +93,14 @@ def _poet_queries(taste, limit):
     return [("author", q) for q in qids[:limit]]
 
 
-def _theme_queries(themes, limit):
+def _theme_queries(themes, limit, interests=None):
     keys = []
     for theme in themes:
         for key in THEME_TO_POEM_THEMES.get(theme, []):
             if key not in keys:
                 keys.append(key)
+                if interests is not None:
+                    interests[key] = theme
                 break  # one poetry theme per interest, so interests stay varied
         if len(keys) >= limit:
             break
@@ -115,6 +125,14 @@ def _reason(c, taste):
     liked = [theme_label(t).lower() for t in c["themes"] if weights.get(t, 0) > 0][:2]
     if liked:
         return f"Habla de {_join(liked)}, {'un tema que' if len(liked) == 1 else 'temas que'} te acompaña{'' if len(liked) == 1 else 'n'}."
+    if c.get("via"):
+        found, interest = c["via"]
+        label = theme_label(POEM_THEME_TO_THEMES[found][0]).lower()
+        near = theme_label(interest).lower()
+        if label != near:
+            book = next((b for b in taste.positive_books if interest in (b["themes"] or [])), None)
+            source = f"«{book['title']}»" if book else "lo que lees"
+            return f"Habla de {label}, cerca de {near} en {source}."
     return "Quizá te interese."
 
 
@@ -130,6 +148,8 @@ def _rank(candidates, taste, exclude, size):
         item, author = c["item"], _author_of(c["item"])
         vector = embeddings.lexical(item["title"], c["themes"])
         theme_fit = max([max(0.0, weights.get(t, 0.0)) / top_theme for t in c["themes"]] or [0.0])
+        if c.get("via"):  # found through a neighbouring theme: counts, a bit less than a direct match
+            theme_fit = max(theme_fit, 0.8 * max(0.0, weights.get(c["via"][1], 0.0)) / top_theme)
         similar = max(0.0, embeddings.similarity(vector, centre)) if centre else 0.0
         poet = max(0.0, taste.poet_w.get(author, 0.0)) / top_poet
         free = 1.0 if (item.get("rights") or {}).get("allowsFullText") else 0.0
@@ -143,7 +163,7 @@ def _rank(candidates, taste, exclude, size):
 
 
 def _public(c, reason):
-    return {**c["item"], "themes": c["themes"], "reasons": [reason]}
+    return {**c["item"], "themes": c["themes"], "reasons": [_contract(reason)]}
 
 
 def for_you(taste, jurisdiction="intl"):
@@ -151,11 +171,13 @@ def for_you(taste, jurisdiction="intl"):
     errors = []
     out = {"forYou": {"title": "Poemas para ti", "items": []}, "because": None, "errors": errors}
     kept = {a["key"] for a in taste.poem_anchors}
-    queries = _theme_queries(taste.top_themes(6), CONFIG.poem_theme_queries)
+    interests = {}
+    queries = _theme_queries(taste.top_themes(6), CONFIG.poem_theme_queries, interests)
     queries += _poet_queries(taste, CONFIG.poem_author_queries)
     shown = set()
     if queries:
-        ranked = _rank(_candidates(queries, lang, jurisdiction, errors), taste, kept, CONFIG.poem_shelf_size)
+        ranked = _rank(_candidates(queries, lang, jurisdiction, errors, interests), taste, kept,
+                       CONFIG.poem_shelf_size)
         out["forYou"]["items"] = [_public(c, _reason(c, taste)) for c, _ in ranked]
         shown = {c["item"]["id"] for c, _ in ranked}
 

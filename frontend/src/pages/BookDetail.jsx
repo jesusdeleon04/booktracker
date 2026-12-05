@@ -17,6 +17,8 @@ import { STATUS, daysBetween, formatDate, languageNote, todayISO } from '../lib/
 import NotFound from './NotFound'
 import { books as copy } from '../lib/copy'
 import ShareBookButton from '../components/social/ShareBookButton'
+import { useDwell } from '../hooks/useSignals'
+import { bookKey, trackBook } from '../lib/signals'
 
 
 function MetaItem({ label, children }) {
@@ -90,6 +92,11 @@ export default function BookDetail() {
   const [refreshing, setRefreshing] = useState(false)
   const [similar, setSimilar] = useState(null)
   const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => {
+    if (book) trackBook(book, 'open')
+  }, [book?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useDwell(book ? bookKey(book) : null, (seconds) => book && trackBook(book, 'dwell', { value: seconds }))
 
   useEffect(() => {
     if (!book) return

@@ -138,6 +138,10 @@ export const books = {
     title: ['Tu manera de', 'leer'],
     genresHead: ['Géneros favoritos', 'Lo que más te llama'],
     basedOn: (signals, n) => `A partir de ${signals} señales y ${n} ${n === 1 ? 'libro' : 'libros'} de tu biblioteca`,
+    learning: {
+      label: 'Aprender de mi actividad',
+      hint: 'Lo que abres, lees, guardas y buscas ajusta las sugerencias. Si lo apagas, no se anota nada nuevo y no se usa lo anotado.',
+    },
   },
 }
 
@@ -149,7 +153,7 @@ export const discover = {
   kicker: 'Entre lectores',
   profileKicker: (archetype) => `Según tu perfil · ${archetype}`,
   title: ['Quizá', 'te interese'],
-  subWithSignals: 'Salen de catálogos reales y cada uno trae su porqué: tus géneros, tus temas, tus autores y lo que has valorado.',
+  subWithSignals: 'Salen de catálogos reales y cada uno trae su porqué: tus géneros, tus autores, lo que has valorado y lo que lees estos días.',
   subNoSignals: 'Cuando añadas libros o completes tu perfil, estas sugerencias empezarán a parecerse a ti.',
   topPick: 'el que más encaja contigo',
   another: 'Otras ideas',
@@ -176,6 +180,8 @@ export const poetry = {
   kicker: 'Biblioteca de poesía',
   title: ['Versos para', 'leer despacio'],
   sub: 'Algunos versos encuentran su lugar mucho después de haber sido escritos.',
+  forYouSub: 'Salen de Wikisource y PoetryDB, según tus libros y los poemas que guardas.',
+  becauseSub: 'Cerca de ese poema, por tema o por autor.',
   collection: { title: ['Lo que has', 'guardado'], emptyTitle: 'Tu antología personal empieza aquí' },
 }
 

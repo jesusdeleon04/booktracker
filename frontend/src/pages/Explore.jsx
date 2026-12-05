@@ -6,6 +6,7 @@ import { api } from '../lib/api'
 import RecCard, { RecCardSkeleton } from '../components/book/RecCard'
 import { EmptyState, Spinner } from '../components/ui/Bits'
 import NotFound from './NotFound'
+import { trackTopic } from '../lib/signals'
 
 const KIND_LABEL = { genre: 'Género', mood: 'Estado de ánimo', theme: 'Tema' }
 
@@ -32,6 +33,7 @@ export default function Explore() {
     setItems(null)
     setPage(1)
     setError(null)
+    if (kind === 'genre' || kind === 'theme') trackTopic(`${kind}:${key}`)
     api
       .explore(kind, key, 1)
       .then((d) => alive && setItems(d.items))

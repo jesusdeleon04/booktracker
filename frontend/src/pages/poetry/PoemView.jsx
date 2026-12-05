@@ -10,6 +10,8 @@ import WriteFromPoem from '../../components/poetry/WriteFromPoem'
 import { FONTS, PAPERS, READER_DEFAULTS, WIDTHS, authorPath, getReaderPrefs, lifespan, poetryApi, pubLine, quotation, saveReaderPrefs } from '../../lib/poetry'
 import { usePoetry } from '../../store/usePoetry'
 import { useStore } from '../../store/useStore'
+import { useDwell, useReadToEnd } from '../../hooks/useSignals'
+import { trackPoem } from '../../lib/signals'
 
 const ShareDialog = lazy(() => import('../../components/social/ShareDialog'))
 
@@ -275,6 +277,14 @@ export default function PoemView() {
   const rec = state.rec
   const free = Boolean(rec?.lines && rec.rights.allowsFullText)
 
+  const readKey = rec && rec.id === id ? id : null
+  useEffect(() => {
+    if (readKey) trackPoem(readKey, rec, 'open')
+  }, [readKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useDwell(readKey, (seconds) => trackPoem(readKey, null, 'dwell', { value: seconds }))
+  // A zero-height mark right after the sheet: reaching it means reaching the last verse.
+  const endRef = useReadToEnd(free && !focus ? readKey : null, rec?.wordCount, () => trackPoem(readKey, rec, 'read_end'))
+
   const copy = async (text, what) => {
     try {
       await navigator.clipboard.writeText(text)
@@ -354,6 +364,7 @@ export default function PoemView() {
       <SourceErrors errors={rec.errors} />
 
       {free ? <Sheet rec={rec} prefs={prefs} /> : <ReferenceCard rec={rec} />}
+      <div ref={endRef} className="h-px" aria-hidden="true" />
 
       <div className="mx-auto mt-10 grid max-w-5xl gap-6 lg:grid-cols-2">
         <section className="rounded-3xl border border-line bg-surface/60 p-5">

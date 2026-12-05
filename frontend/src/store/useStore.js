@@ -1,8 +1,12 @@
 import { create } from 'zustand'
 import { api, ApiError } from '../lib/api'
 import { buildLibraryIndex, findInIndex } from '../lib/match'
+import { supabase } from '../lib/supabase'
+import { configureSignals, flushSignals, setLearning } from '../lib/signals'
 
 let toastId = 0
+let refreshTimer = null
+let refreshRun = 0
 
 function applyTheme(theme) {
   const t = theme === 'paper' ? 'paper' : 'ink'
@@ -48,6 +52,8 @@ export const useStore = create((set, get) => ({
       ])
       const genreMap = Object.fromEntries(meta.genres.map((g) => [g.key, g]))
       applyTheme(profileData.profile.theme)
+      const session = supabase ? (await supabase.auth.getSession().catch(() => null))?.data?.session : null
+      configureSignals({ client: meta.signals, accountId: session?.user?.id, learn: profileData.profile.learnFromActivity })
       set({
         meta,
         genreMap,
@@ -97,6 +103,7 @@ export const useStore = create((set, get) => ({
       const book = await api.post('/books', { book: item, ...personal })
       get()._setBooks([book, ...get().books])
       if (book.shelfIds?.length) get().reloadLists()
+      get().refreshShelves()
       return { book }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -116,6 +123,8 @@ export const useStore = create((set, get) => ({
     try {
       const book = await api.patch(`/books/${id}`, patch)
       get()._setBooks(get().books.map((b) => (b.id === id ? book : b)))
+      // Only gestures that say something strong move the shelves.
+      if ('rating' in patch || 'status' in patch) get().refreshShelves()
       return book
     } catch (err) {
       get()._setBooks(prev)
@@ -132,6 +141,7 @@ export const useStore = create((set, get) => ({
     try {
       await api.del(`/books/${id}`)
       get().reloadLists()
+      get().refreshShelves()
       get().toast(`«${book.title}» eliminado de tu biblioteca.`, {
         action: {
           label: 'Deshacer',
@@ -249,7 +259,9 @@ export const useStore = create((set, get) => ({
     try {
       const data = await api.patch('/profile', patch)
       if (patch.theme) applyTheme(patch.theme)
+      setLearning(data.profile.learnFromActivity)
       set((s) => ({ profile: data.profile, insights: data.insights, libraryVersion: s.libraryVersion + 1 }))
+      get().refreshShelves()
       if (!quiet) get().toast('Perfil actualizado. Tus recomendaciones se ajustarán.', { tone: 'success' })
       return data
     } catch (err) {
@@ -296,11 +308,38 @@ export const useStore = create((set, get) => ({
         })
         return { discover: { ...s.discover, sections } }
       })
+      get().refreshShelves()
       return true
     } catch (err) {
       get().toast(err.message, { tone: 'error' })
       return false
     }
+  },
+  /** Re-rank the shelves already on screen, quietly: no skeletons, same shelf order. */
+  refreshShelves: () => {
+    clearTimeout(refreshTimer)
+    refreshTimer = setTimeout(async () => {
+      const run = ++refreshRun
+      const { discover, libraryVersion } = get()
+      if (!discover.plan) return
+      try {
+        await flushSignals()
+        const data = await api.discoverPlan(discover.seed || 0)
+        if (run !== refreshRun) return
+        const fresh = new Map(data.sections.map((s) => [s.key, s]))
+        const plan = get().discover.plan.filter((s) => fresh.has(s.key)).map((s) => fresh.get(s.key))
+        data.sections.forEach((s, i) => !plan.some((p) => p.key === s.key) && plan.splice(i, 0, s))
+        get().setDiscover({ plan, signals: data.signals, version: libraryVersion })
+        for (const { key } of plan) {
+          if (!get().discover.sections[key] || get().discover.sections[key].loading) continue
+          const section = await api.section(key, discover.seed || 0)
+          if (run !== refreshRun) return
+          get().setSection(key, { ...section, loading: false })
+        }
+      } catch {
+        /* the shelves stay as they were */
+      }
+    }, 800)
   },
   setDiscover: (patch) => set((s) => ({ discover: { ...s.discover, ...patch } })),
   setSection: (key, data) =>

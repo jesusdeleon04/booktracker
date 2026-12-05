@@ -13,9 +13,10 @@ export default function Privacy() {
         <ul className="list-disc space-y-1.5 pl-6">
           <li>Al iniciar sesión con Google: tu correo electrónico y tu nombre, solo para identificar tu cuenta. No accedemos a tu Gmail, contactos ni Drive.</li>
           <li>Lo que tú creas en la app: libros, listas, reseñas, tu perfil lector, tus escritos y portadas del Estudio y tu colección de poesía.</li>
+          <li>Tu actividad de lectura: qué fichas y poemas abres y cuánto tiempo, qué sugerencias aparecen en pantalla, qué géneros y temas exploras, y cuándo guardas, terminas o compartes algo. Solo sirve para ajustar tus sugerencias. No guardamos lo que escribes en tus notas ni el texto de los poemas en este historial, y se borra pasado un año (salvo lo que guardas en tu colección). Puedes apagarlo en tu perfil con «Aprender de mi actividad».</li>
         </ul>
         <h2 className="font-display text-2xl text-ink">Quién puede verlos</h2>
-        <p>Solo tú. Cada cuenta tiene sus propios datos y ninguna otra persona puede consultarlos. No vendemos ni compartimos tus datos, y no usamos publicidad.</p>
+        <p>Solo tú, salvo lo que decidas compartir en la Tertulia. Si activas que tus lecturas orienten las sugerencias de tus amigos, los libros que valoras bien pueden subir en las suyas sin tu nombre; viene desactivado. No vendemos tus datos ni usamos publicidad.</p>
         <h2 className="font-display text-2xl text-ink">Dónde se guardan</h2>
         <p>En Supabase (base de datos y autenticación). Para mostrar libros y poemas consultamos servicios públicos como Open Library, Wikisource, Wikidata y PoetryDB, a los que no enviamos tus datos personales.</p>
         <h2 className="font-display text-2xl text-ink">Cómo borrar tus datos</h2>

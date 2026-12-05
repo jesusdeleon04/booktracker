@@ -17,7 +17,7 @@ from models import ReaderEvent, ReaderItem, ReaderProfile, db
 
 from . import embeddings
 from .rec_config import CONFIG
-from .taxonomy import GENRE_BY_KEY, THEME_BY_KEY, detect_themes, poem_themes
+from .taxonomy import GENRE_BY_KEY, POEM_THEME_TO_THEMES, THEME_BY_KEY, detect_themes, poem_themes
 from .text import fold, subject_terms
 
 # What a browser may send. The rest is derived by the server from real changes.
@@ -155,6 +155,9 @@ def record_client(user_id, events, now=None):
         key = str(ev.get("key") or "")[:700]
         if not key or item_type not in CLIENT_KINDS or kind not in CLIENT_KINDS[item_type]:
             continue
+        if item_type == "topic" and key.startswith("poemtheme:"):  # the poetry section's own themes
+            themes = POEM_THEME_TO_THEMES.get(key[10:])
+            key = f"theme:{themes[0]}" if themes else ""
         if item_type == "topic" and not _valid_topic(key):
             continue
         at = _parse_at(ev.get("at"), now) if ev.get("at") else now

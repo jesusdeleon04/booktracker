@@ -11,15 +11,23 @@ import { useDiscoverPlan } from '../hooks/useDiscover'
 import { useQuickAdd } from '../components/book/RecCard'
 import { authorsLine } from '../lib/format'
 import { discover as copy } from '../lib/copy'
+import { bookKey, trackBook, trackSeen } from '../lib/signals'
 
 function Slide({ entry, active, onNext }) {
-  const { item, section } = entry
+  const { item, section, shelf } = entry
   const openPreview = useStore((s) => s.openPreview)
   const inLibrary = useStore((s) => s.findInLibrary(item))
   const feedback = useStore((s) => s.feedback)
   const genreMap = useStore((s) => s.genreMap)
   const quickAdd = useQuickAdd()
   const [done, setDone] = useState(null)
+  const open = () => openPreview(item, { reasons: item.reasons, shelf })
+
+  useEffect(() => {
+    if (!active) return
+    const timer = setTimeout(() => trackSeen(`${shelf}|${bookKey(item)}`, () => trackBook(item, 'impression', { shelf })), 1000)
+    return () => clearTimeout(timer)
+  }, [active, item, shelf])
 
   const act = async (kind) => {
     if (kind === 'want' || kind === 'read') {
@@ -49,7 +57,7 @@ function Slide({ entry, active, onNext }) {
           animate={active ? { y: [0, -8, 0], rotate: [-1.5, -0.5, -1.5] } : { y: 0 }}
           transition={{ repeat: Infinity, duration: 6, ease: 'easeInOut' }}
         >
-          <button onClick={() => openPreview(item, { reasons: item.reasons })} aria-label="Ver ficha" className="block w-full">
+          <button onClick={open} aria-label="Ver ficha" className="block w-full">
             <Cover book={item} eager={active} />
           </button>
         </motion.div>
@@ -86,7 +94,7 @@ function Slide({ entry, active, onNext }) {
         ].map((a) => (
           <button
             key={a.k}
-            onClick={() => (a.k === 'info' ? openPreview(item, { reasons: item.reasons }) : act(a.k))}
+            onClick={() => (a.k === 'info' ? open() : act(a.k))}
             disabled={(!!inLibrary || !!done) && a.k !== 'info'}
             className="group flex flex-col items-center gap-1 disabled:opacity-60"
             aria-label={a.label}
@@ -135,7 +143,7 @@ export default function Feed() {
     const seen = new Set()
     const out = []
     // Interleave shelves for variety: 2 from each shelf in turn.
-    const queues = plan.map((s) => ({ title: s.title, items: [...(sections[s.key]?.items || [])] }))
+    const queues = plan.map((s) => ({ key: s.key, title: s.title, items: [...(sections[s.key]?.items || [])] }))
     let added = true
     while (added) {
       added = false
@@ -144,7 +152,7 @@ export default function Feed() {
           const item = q.items.shift()
           if (!seen.has(item.id)) {
             seen.add(item.id)
-            out.push({ item, section: q.title })
+            out.push({ item, section: q.title, shelf: q.key })
             added = true
           }
         }

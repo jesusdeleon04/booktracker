@@ -278,7 +278,8 @@ def _activity_reasons(book, taste):
             others = taste.recent_opens.get((facet, key), set()) - {book.get("id")}
             if len(others) >= CONFIG.recent_opens_for_reason:
                 label = genre_label(key) if facet == "genre" else theme_label(key)
-                out.append((0.65, f"Estos días has vuelto varias veces a {label.lower()}."))
+                text = f"Estos días has vuelto varias veces a {label.lower()}."
+                out.append((0.65, text.replace(" a el ", " al ")))
                 break
     if book.get("dedupeKey") in taste.collab:
         out.append((0.55, "A lectores de tu tertulia también les ha gustado."))

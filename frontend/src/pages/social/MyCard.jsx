@@ -177,6 +177,15 @@ export default function MyCard() {
             <span className="block text-sm text-ink-3">Solo aparecen los escritos que hayas publicado para tus amigos. Los privados y los borradores nunca se muestran.</span>
           </span>
         </label>
+        <label className="flex items-start gap-3 py-2">
+          <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={!!form.privacy.shareTaste} onChange={(e) => setPrivacy({ shareTaste: e.target.checked })} />
+          <span>
+            <span className="block font-medium">Que mis lecturas orienten las sugerencias de mis amigos</span>
+            <span className="block text-sm text-ink-3">
+              Los libros que valoras bien pueden subir en sus sugerencias, siempre sin tu nombre y solo si coinciden varias personas. Con «Mi estantería» oculta no se usan.
+            </span>
+          </span>
+        </label>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {FIELDS.map(([key, label]) => (
             <label key={key} className="block">

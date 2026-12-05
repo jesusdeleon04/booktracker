@@ -79,7 +79,7 @@ export const api = {
   authors: (q, signal) => request('GET', '/catalog/authors', { params: { q }, signal }),
 
   // discover
-  discoverPlan: () => request('GET', '/discover'),
+  discoverPlan: (seed = 0) => request('GET', '/discover', { params: { seed } }),
   section: (key, seed = 0) => request('GET', '/discover/section', { params: { key, seed } }),
   similar: (params) => request('GET', '/discover/similar', { params }),
   explore: (kind, key, page = 1) => request('GET', '/explore', { params: { kind, key, page } }),

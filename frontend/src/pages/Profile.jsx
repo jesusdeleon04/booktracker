@@ -356,6 +356,18 @@ export default function Profile() {
                 ))}
               </div>
             </div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1 accent-[var(--accent)]"
+                checked={profile.learnFromActivity !== false}
+                onChange={(e) => updateProfile({ learnFromActivity: e.target.checked }, { quiet: true })}
+              />
+              <span>
+                <span className="block text-sm font-medium">{copy.profile.learning.label}</span>
+                <span className="block text-xs text-ink-3">{copy.profile.learning.hint}</span>
+              </span>
+            </label>
             <div>
               <span className="kicker mb-2 block">Fuentes bibliográficas</span>
               <ul className="space-y-1.5 text-sm">
@@ -396,7 +408,7 @@ export default function Profile() {
             <Trash2 size={15} /> Borrar todos mis datos
           </button>
         </div>
-        <p className="mt-3 text-xs text-ink-3">La copia incluye libros, listas, perfil, escritos del Estudio y sus portadas. Importar en una cuenta con datos te pide confirmación antes de reemplazarlos.</p>
+        <p className="mt-3 text-xs text-ink-3">La copia incluye libros, listas, perfil, tu actividad de lectura, escritos del Estudio y sus portadas. Importar en una cuenta con datos te pide confirmación antes de reemplazarlos.</p>
       </Panel>
 
       <ConfirmDialog
@@ -412,7 +424,7 @@ export default function Profile() {
         open={confirmWipe}
         onClose={() => setConfirmWipe(false)}
         title="¿Borrar todos tus datos?"
-        message="Se eliminarán tu biblioteca, tus listas, tus reseñas y tu perfil literario. Esta acción no se puede deshacer. Tus escritos del Estudio no se tocan. Si quieres conservarlo todo, exporta antes una copia."
+        message="Se eliminarán tu biblioteca, tus listas, tus reseñas, tu actividad de lectura y tu perfil literario. Esta acción no se puede deshacer. Tus escritos del Estudio no se tocan. Si quieres conservarlo todo, exporta antes una copia."
         confirmLabel="Borrar todo"
         danger
         onConfirm={wipe}

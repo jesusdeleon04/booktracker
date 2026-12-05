@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
 import { ArrowRight, BookHeart, Dices, Feather, MoonStar, RefreshCw, Search, Sparkles } from 'lucide-react'
 import DiscoveryFeed from '../../components/poetry/DiscoveryFeed'
+import PoemsForYou from '../../components/poetry/PoemsForYou'
 import StringLights from '../../components/ui/StringLights'
 import { SectionHead, Spinner } from '../../components/ui/Bits'
 import { JurisdictionSelect, PoetCard, PoemText, Portrait, RightsBadge, Skeleton, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
@@ -261,6 +262,8 @@ export default function Poetry() {
           )}
         </div>
       </div>
+
+      <PoemsForYou />
 
       {data && data.sections.map((s) => <Row key={s.key} title={s.title} subtitle={s.subtitle} poets={s.poets} to={`/poesia/poetas?seccion=${s.key}`} />)}
 
