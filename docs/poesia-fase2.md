@@ -41,3 +41,45 @@ Solo se guarda en disco el texto que es libre en todas las jurisdicciones.
 9. Tests offline con fragmentos grabados, README y resumen.
 
 Sin dependencias nuevas, sin migraciones aplicadas, sin push ni despliegue.
+
+## Resultado
+
+### Alcance
+- **Gutenberg:** 1.754 libros utilizables desde Colombia, 782 autores. En español, 28 libros y unos
+  1.800 poemas (recorridos todos). Los demás idiomas no se han recorrido: sus cifras de poemas se
+  desconocen y la calidad de la separación no está revisada.
+- **Poetas curados:** 174 (39 nuevos, todos verificados en Wikidata).
+- **Wikisource:** cuatro idiomas más (pt, it, ca, la). Se comprobó una página de cada uno.
+
+### Decisiones tomadas sin consultar
+1. Índice propio desde el CSV oficial en vez de Gutendex.
+2. Textos de Gutenberg bajo demanda desde el espejo `gutenberg.pglaf.org`, con caché.
+3. Se muestra el aviso de la licencia de Gutenberg (párrafo 1.E.1) con enlace, en el lector y en el
+   PDF. **Dudoso:** el uso de su nombre al redistribuir texto reformateado conviene revisarlo.
+4. Fuera los libros con editor o prologuista protegido o sin fechas, y siete que no son verso.
+5. «Libre en Colombia» se exige a las fuentes nuevas; las anteriores siguen como estaban.
+6. El índice es un SQLite local; no se escribe en la tabla compartida de Supabase.
+7. El catálogo (200 KB) va en el repositorio.
+8. El poema del día no cambia y las recomendaciones no usan todavía Gutenberg.
+
+### Bloqueos y pendientes
+- Cervantes: bloqueado; no se rodeó.
+- El servicio de consultas de Wikidata limitó a 1 petición por minuto y falló al pedir países: los
+  libros de autores no curados no tienen país, así que el filtro de país cubre solo parte.
+- Migración de Supabase sin aplicar.
+- La forma solo se estima bien en español; en otros idiomas, solo el soneto con estrofas.
+- La deduplicación compara autor y primer verso: versiones con otra primera línea se repiten.
+- La búsqueda por el índice solo encuentra lo ya abierto.
+- Colecciones: «Sonetos del Siglo de Oro» no muestra poemas hasta que el índice los tenga.
+- `Privacy.jsx` no menciona a Project Gutenberg por su nombre (dice «servicios públicos como…»).
+
+### Propuestas (no integradas, requieren aprobación)
+| Fuente | A favor | En contra | Licencia |
+|---|---|---|---|
+| [DISCO](https://github.com/pruizf/disco) | ~4.000 sonetos en español, muchos latinoamericanos del XIX | Ortografía y fechas de cada autor por revisar para Colombia | CC BY 4.0 |
+| Biblioteca Digital Hispánica / datos.bne.es | Fondo hispánico enorme | El punto SPARQL no devolvió datos; mayormente imágenes escaneadas | Por confirmar (CC0 o CC BY según la fuente) |
+| Internet Archive | Muchísimos libros | Texto de OCR con errores y metadatos de derechos poco fiables | Varía por obra |
+
+### Descargas hechas (26 MB, en la carpeta temporal de la sesión, nada ejecutado)
+Catálogo CSV de Gutenberg, 28+ poemarios en español (HTML y texto) y 6 de muestra del espejo
+oficial; autores de Gutenberg en Wikidata; páginas de muestra de Wikisource.

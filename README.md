@@ -69,14 +69,27 @@ Una sección propia, en `/poesia`, con la personalidad del jardín a la hora azu
 
 | Fuente | Qué aporta |
 | --- | --- |
-| [Wikisource](https://wikisource.org) (es, en, fr, de) | Textos de dominio público o con licencia libre, con su maquetación original. |
+| [Wikisource](https://wikisource.org) (es, en, fr, de, pt, it, ca, la) | Textos de dominio público o con licencia libre, con su maquetación original. |
+| [Project Gutenberg](https://www.gutenberg.org) | 1.754 poemarios (28 en español, 82 en portugués, 58 en italiano, 152 en francés, 96 en alemán, 7 en catalán y gallego, 1.331 en inglés), separados poema a poema. Los textos se traen del espejo oficial `gutenberg.pglaf.org` al abrir cada libro. |
 | [PoetryDB](https://poetrydb.org) | Poesía clásica en inglés (textos del Proyecto Gutenberg). |
 | [Wikidata](https://www.wikidata.org) | Autores: fechas de nacimiento y muerte, retratos (Wikimedia Commons), movimientos, obras y referencias bibliográficas. |
 | [Wikipedia](https://es.wikipedia.org) | Biografías breves de los autores. |
+| [Biblioteca Virtual Cervantes](https://www.cervantesvirtual.com) | Solo un enlace a la página del autor. No se consulta: bloquea el acceso automatizado y no declara una licencia abierta. |
+
+### Poemarios, índice y formas
+
+- **Poemarios** (`/poesia/libros`): índice de cada libro y poema anterior y siguiente. La división en poemas es automática y puede fallar.
+- **Catálogo de Gutenberg**: viene con la app y solo incluye libros **utilizables desde Colombia** (vida + 80). Ante la duda, fuera. Se regenera con `python backend/scripts/build_gutenberg_catalog.py` (instrucciones dentro). No se usa Gutendex: no respondía y su autor pide alojarlo uno mismo.
+- **Índice local** (`poetry_index.db` en la carpeta de datos): lo que ya se ha abierto se busca sin red, con filtros de forma, época, país e idioma, y un poema repetido entre fuentes aparece una vez. Solo guarda texto libre en todas las jurisdicciones. En Render se pierde al reiniciar (disco efímero); no se escribe en Supabase.
+- **Forma** (soneto, romance, haiku, verso libre): una **estimación** por número de versos y métrica.
+- **Colecciones**: Poesía colombiana, Sonetos del Siglo de Oro, Poetas del modernismo y lenguas cooficiales.
+- **Pendiente de migración**: guardar un poema de Gutenberg en la nube necesita `supabase/migrations/20261205180000_poetry_gutenberg_source.sql`.
 
 Las listas editoriales (destacados, secciones, movimientos) solo guardan identificadores de Wikidata verificados (`backend/services/poetry/curated.py`); fechas, retratos y derechos se consultan siempre en vivo y se guardan en caché.
 
 ### Derechos de autor
+
+En las fuentes añadidas en la segunda fase (Gutenberg y Wikisource en pt, it, ca y la), un texto solo se muestra si es libre para quien lee **y además en Colombia**; en esas Wikisource tiene que constar también que el autor escribía en ese idioma.
 
 `backend/services/poetry/rights.py` decide, para la jurisdicción elegida (Internacional prudente, España, México, Colombia, Argentina, Chile, Perú, Uruguay, Venezuela, UE o EE. UU.), si un texto es **dominio público**, **licencia abierta**, **protegido** o **sin verificar**. Comprueba la muerte del autor y, si es una traducción, también la del traductor. No da nada por libre solo porque esté en internet. La API **nunca envía el texto** de una obra protegida o dudosa: muestra la referencia, la explicación y el enlace a la fuente, y no permite el PDF ni copiar el poema. En la nube solo se guarda el texto de poemas libres en todas las jurisdicciones; del resto, solo la referencia.
 
