@@ -428,7 +428,7 @@ export function printPoem(rec) {
   w.document.write(`<!doctype html><html lang="${esc(rec.lang)}"><head><meta charset="utf-8"><title>${esc(rec.title)}</title>
 <style>@page{size:A5;margin:18mm 16mm}body{font-family:Georgia,serif;color:#2a1e15;line-height:1.55}h1{font-weight:500;margin:0 0 4px}
 .by{color:#9c5a22;font-style:italic;margin-bottom:22px}.gap{height:.9em}.colo{margin-top:28px;font-size:9px;color:#7a6650;font-style:italic}</style></head>
-<body><h1>${esc(rec.title)}</h1><div class="by">${esc(rec.author?.name || '')}</div>${body}<p class="colo">${esc(rec.attribution)}<br>${esc(rec.rights.label)} · ${esc(rec.rights.explanation)}</p>
+<body><h1>${esc(rec.title)}</h1><div class="by">${esc(rec.author?.name || '')}</div>${body}<p class="colo">${esc(rec.attribution)}<br>${esc(rec.rights.label)} · ${esc(rec.rights.explanation)}${rec.source?.licenseUrl ? `<br>${esc(rec.source.note)} ${esc(rec.source.licenseUrl)}` : ''}</p>
 <script>window.onload=()=>{window.print()}</script></body></html>`)
   w.document.close()
 }
