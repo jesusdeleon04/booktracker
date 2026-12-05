@@ -10,11 +10,16 @@ Pipeline for every shelf of recommendations:
               and books without a cover.
   4. Score  – compare each candidate with the reader's `Taste`:
               genre affinity, theme affinity, subject/keyword cosine similarity,
-              author affinity, preference fit (length, era, pace…), quality,
-              minus negative signals. Some shelves re-weight these (e.g.
-              "Fuera de tu zona de confort" ignores genre affinity on purpose).
-  5. Diversify – limit repeated authors and genres.
+              semantic similarity, author affinity, preference fit (length, era,
+              pace…), quality, minus negative signals; background taste and the
+              moment are mixed. Some shelves re-weight these (e.g. "Lejos de lo
+              habitual" ignores genre affinity on purpose).
+  5. Diversify – MMR re-ranking, limiting repeated authors and genres.
   6. Explain – build human reasons from the strongest matching signals.
+
+Candidates are cached; ranking is recomputed on every request, so a gesture
+shows up at once. Shelf order and exploration follow Thompson sampling
+(services/bandit.py). Numbers live in services/rec_config.py.
 
 Everything recommended comes from the APIs: titles are never invented. The
 scorer is a pure function of (candidate, taste), so it can be swapped for a
@@ -23,8 +28,11 @@ learned model later without touching the routes or the UI.
 import math
 import threading
 import time
+from collections import OrderedDict
+from datetime import datetime
 
-from . import catalog, sources
+from . import bandit, catalog, embeddings, sources
+from .rec_config import CONFIG
 from .taste import cosine, preference_fit
 from .taxonomy import (
     FICTION_GENRES,
@@ -38,9 +46,10 @@ from .taxonomy import (
 from .text import author_key, fold, is_latin, keywords, same_author, subject_terms, truncate
 
 SECTION_SIZE = 12
-_cache = {}
-_cache_lock = threading.Lock()
-_CACHE_TTL = 30 * 60
+_pools = OrderedDict()  # queries -> (time, candidates); no reader data in the key or the value
+_pools_lock = threading.Lock()
+_POOL_TTL = 30 * 60
+_POOL_MAX = 40
 
 _GENERIC_TERM_PARTS = ("literature", "language", "translations", "criticism", "works", "readers", "fiction general",
                        "publication type", "staff picks", "accessible", "lending", "in library", "protected")
@@ -84,8 +93,23 @@ def _gb(q, lang, limit=30):
 
 
 def _fetch(calls):
+    """Candidates for a set of catalog queries. Only the retrieval is cached."""
+    key = repr([(fn.__name__, args, sorted(kwargs.items())) for fn, args, kwargs in calls])
+    now = time.time()
+    with _pools_lock:
+        hit = _pools.get(key)
+        if hit and now - hit[0] < _POOL_TTL:
+            _pools.move_to_end(key)
+            return list(hit[1])
     results = catalog.run_parallel(calls)
-    return catalog.merge_lists(*[r or [] for r in results])
+    pool = catalog.merge_lists(*[r or [] for r in results])
+    if pool:
+        with _pools_lock:
+            _pools[key] = (now, pool)
+            _pools.move_to_end(key)
+            while len(_pools) > _POOL_MAX:
+                _pools.popitem(last=False)
+    return list(pool)
 
 
 def _eligible(book, taste, exclude=()):
@@ -120,9 +144,15 @@ def _quality(book):
 # ─── scoring ─────────────────────────────────────────────────────────────────
 
 
-def score_book(book, taste):
-    """Profile score in ~[-0.6, 1.1] plus the component breakdown."""
-    vec = _features(book)
+def _vector_of(book):
+    """(model, vector): the attached one, or the deterministic lexical vector."""
+    if book.get("vector"):
+        return book.get("vectorModel") or embeddings.LEX, book["vector"]
+    return embeddings.LEX, embeddings.lexical(embeddings.book_text(book), book.get("themes"), book.get("genres"))
+
+
+def _affinities(book, taste, vec, config):
+    """How a book matches one profile (background or moment)."""
     genres = book.get("genres") or []
     gmax = max([v for v in taste.genre_w.values() if v > 0] or [1.0])
     pos_w = (1.0, 0.7, 0.5)
@@ -133,18 +163,46 @@ def score_book(book, taste):
     tmax = max([v for v in taste.theme_w.values() if v > 0] or [1.0])
     th_list = sorted((max(0.0, taste.theme_w.get(k, 0.0)) / tmax for k in book.get("themes") or []), reverse=True)[:2]
     th = sum(th_list) / 2 if th_list else 0.0
-    terms_sim = min(1.0, cosine(vec, taste.term_w) * 3.5)
+    words = _features(book)
+    terms_sim = min(1.0, cosine(words, taste.term_w) * 3.5)
     amax = max([v for v in taste.author_w.values() if v > 0] or [1.0])
     a = max([max(0.0, taste.author_w.get(author_key(x), 0.0)) / amax for x in book.get("authors") or []] or [0.0])
+    neg = min(1.0, sum(taste.neg_terms.get(t, 0.0) for t in words) / 3.0)
+    neg += max([taste.neg_authors.get(author_key(x), 0.0) for x in book.get("authors") or []] or [0.0])
+    model, vector = vec
+    centre = taste.centroids.get(model)
+    sem = min(1.0, max(0.0, embeddings.similarity(vector, centre)) * config.semantic_scale) if centre else None
+    return {"genre": g, "theme": th, "terms": terms_sim, "author": a, "neg": neg, "semantic": sem}
+
+
+# Weights when there is no semantic profile yet.
+_CONTENT_WEIGHTS = {"genre": 0.28, "theme": 0.20, "terms": 0.27, "author": 0.12, "pref": 0.07, "quality": 0.06}
+
+
+def _combine(c, pref, quality, config):
+    values = {**c, "pref": pref, "quality": quality}
+    weights = config.score_weights if c["semantic"] is not None else _CONTENT_WEIGHTS
+    return sum(w * (values.get(k) or 0.0) for k, w in weights.items()) - config.negative_weight * c["neg"]
+
+
+def score_book(book, taste, config=None):
+    """Profile score in ~[-0.6, 1.1] plus the component breakdown. Pure."""
+    config = config or CONFIG
+    vec = _vector_of(book)
+    comps = _affinities(book, taste, vec, config)
     pf, pnotes = preference_fit(book, taste.prefs)
     q = _quality(book)
-    neg = min(1.0, sum(taste.neg_terms.get(t, 0.0) for t in vec) / 3.0)
-    neg += max([taste.neg_authors.get(author_key(x), 0.0) for x in book.get("authors") or []] or [0.0])
-    s = 0.28 * g + 0.20 * th + 0.27 * terms_sim + 0.12 * a + 0.07 * pf + 0.06 * q - 0.35 * neg
+    s = _combine(comps, pf, q, config)
+    if taste.moment is not None and taste.mu:
+        now = _affinities(book, taste.moment, vec, config)
+        s = (1 - taste.mu) * s + taste.mu * _combine(now, pf, q, config)
+        comps["moment"] = now
+    s -= min(config.skip_penalty_max, config.skip_penalty * taste.skips.get(book.get("id"), 0))
+    if book.get("dedupeKey") in taste.collab:
+        s += config.collab_boost
     if book.get("juvenile") and "crecer" not in taste.top_themes(3):
         s -= 0.15
-    comps = {"genre": g, "theme": th, "terms": terms_sim, "author": a, "pref": pf, "prefNotes": pnotes,
-             "quality": q, "neg": neg}
+    comps.update(pref=pf, prefNotes=pnotes, quality=q)
     return s, comps
 
 
@@ -199,6 +257,34 @@ def _stars(r):
     return (f"{r:.1f}".rstrip("0").rstrip(".")).replace(".", ",") + "★"
 
 
+_POEM_VERBS = {"favorite": "el poema que marcaste como favorito", "save": "el poema que guardaste",
+               "note": "el poema que anotaste", "reflect": "el poema sobre el que escribiste"}
+
+
+def _activity_reasons(book, taste):
+    """Reasons that come from the reader's recent gestures and from poetry."""
+    out = []
+    themes = book.get("themes") or []
+    for poem in taste.poem_anchors:
+        shared = [theme_label(t).lower() for t in themes if t in (poem.get("themes") or [])][:2]
+        if shared:
+            out.append((0.8, f"Comparte {_join(shared)} con «{poem['title']}», {_POEM_VERBS[poem['kind']]}."))
+            break
+    facets = [("genre", g) for g in (book.get("genres") or [])[:2]] + [("theme", t) for t in themes[:2]]
+    if any(f in taste.recent_explored for f in facets):
+        out.append((0.75, "Lo has estado buscando estos días."))
+    else:
+        for facet, key in facets:
+            others = taste.recent_opens.get((facet, key), set()) - {book.get("id")}
+            if len(others) >= CONFIG.recent_opens_for_reason:
+                label = genre_label(key) if facet == "genre" else theme_label(key)
+                out.append((0.65, f"Estos días has vuelto varias veces a {label.lower()}."))
+                break
+    if book.get("dedupeKey") in taste.collab:
+        out.append((0.55, "A lectores de tu tertulia también les ha gustado."))
+    return out
+
+
 def explain(book, comps, taste, lead=None):
     reasons = []  # (priority, text)
     if lead:
@@ -229,7 +315,7 @@ def explain(book, comps, taste, lead=None):
         _, pb, themes, genres, terms = best
         shared = [theme_label(t).lower() for t in themes[:2]] or [genre_label(g).lower() for g in genres[:2]]
         if pb.get("rating"):
-            tail = f"que calificaste con {_stars(pb['rating'])}"
+            tail = f"que valoraste con {_stars(pb['rating'])}"
         elif pb["status"] == "reading":
             tail = "que estás leyendo"
         else:
@@ -244,6 +330,8 @@ def explain(book, comps, taste, lead=None):
             if len(b_terms & set(it.get("terms") or [])) >= 3:
                 reasons.append((0.6, f"Se parece a «{it.get('title')}», que te llamó la atención."))
                 break
+
+    reasons += _activity_reasons(book, taste)
 
     genres = book.get("genres") or []
     for gk in genres[:2]:
@@ -307,35 +395,69 @@ def explain(book, comps, taste, lead=None):
 # ─── ranking ─────────────────────────────────────────────────────────────────
 
 
+def _with_model_vectors(pool, taste):
+    """Attach model vectors only when every candidate has one: spaces are never mixed."""
+    if CONFIG.embeddings != embeddings.ONNX or embeddings.ONNX not in taste.centroids:
+        return pool
+    vectors = [embeddings.model_vector(embeddings.book_text(b)) for b in pool]
+    if not all(vectors):
+        return pool
+    return [dict(b, vector=v, vectorModel=embeddings.ONNX) for b, v in zip(pool, vectors)]
+
+
+def mmr_select(scored, size, *, max_per_author, genre_penalty, lam):
+    """
+    Maximal Marginal Relevance (Carbonell & Goldstein, 1998) under the shelf's
+    limits. `scored` is [(score, book, comps)] best first; each step takes the
+    book maximising lam*relevance - (1-lam)*similarity to what is already in.
+    Returns [(adjusted score, score, book, comps)].
+    """
+    if not scored:
+        return []
+    low, high = scored[-1][0], scored[0][0]
+    span = (high - low) or 1.0
+    left = [[s, b, comps, _vector_of(b)[1], 0.0] for s, b, comps in scored]
+    picked, authors, genres, titles = [], {}, {}, set()
+    while left and len(picked) < size:
+        best = None
+        for entry in left:
+            s, b, _, _, closest = entry
+            if authors.get(author_key((b.get("authors") or [""])[0]), 0) >= max_per_author:
+                continue
+            if fold(b.get("title"))[:40] in titles:
+                continue
+            adjusted = s - genre_penalty * genres.get((b.get("genres") or ["_"])[0], 0)
+            value = lam * (adjusted - low) / span - (1 - lam) * closest
+            if best is None or value > best[0]:
+                best = (value, adjusted, entry)
+        if best is None:
+            break
+        _, adjusted, entry = best
+        left.remove(entry)
+        s, b, comps, vector, _ = entry
+        picked.append((adjusted, s, b, comps))
+        author = author_key((b.get("authors") or [""])[0])
+        genre = (b.get("genres") or ["_"])[0]
+        authors[author] = authors.get(author, 0) + 1
+        genres[genre] = genres.get(genre, 0) + 1
+        titles.add(fold(b.get("title"))[:40])
+        for other in left:
+            other[4] = max(other[4], embeddings.similarity(other[3], vector))
+    return picked
+
+
 def _rank(pool, taste, scorer, lead_fn=None, max_per_author=2, size=SECTION_SIZE, exclude=(), genre_penalty=0.04,
           group_fn=None):
     scored = []
-    for b in pool:
-        if not _eligible(b, taste, exclude):
-            continue
+    for b in _with_model_vectors([b for b in pool if _eligible(b, taste, exclude)], taste):
         s, comps = scorer(b)
         if s is None:
             continue
         scored.append((s, b, comps))
     scored.sort(key=lambda x: -x[0])
 
-    picked, author_count, genre_count, titles = [], {}, {}, set()
-    for s, b, comps in scored:
-        a = author_key((b.get("authors") or [""])[0])
-        if author_count.get(a, 0) >= max_per_author:
-            continue
-        tkey = fold(b.get("title"))[:40]
-        if tkey in titles:
-            continue
-        g = (b.get("genres") or ["_"])[0]
-        adjusted = s - genre_penalty * genre_count.get(g, 0)
-        picked.append((adjusted, s, b, comps))
-        author_count[a] = author_count.get(a, 0) + 1
-        genre_count[g] = genre_count.get(g, 0) + 1
-        titles.add(tkey)
-        if len(picked) >= size * 2:
-            break
-    picked.sort(key=lambda x: -x[0])
+    picked = mmr_select(scored[: max(CONFIG.mmr_pool, size * 4)], size * 2 if group_fn else size,
+                        max_per_author=max_per_author, genre_penalty=genre_penalty, lam=CONFIG.mmr_lambda)
     if group_fn:
         # Round-robin across groups (e.g. one adjacent genre after another).
         groups = {}
@@ -455,7 +577,12 @@ def _authors(taste, n=2):
     return names[:n]
 
 
-def plan(taste):
+def _bandit(taste, seed, purpose):
+    stats = bandit.arms(taste.events, datetime.utcnow())
+    return stats, bandit.rng_for(taste.user_key, taste.today, seed, purpose)
+
+
+def plan(taste, seed=0):
     """Ordered list of shelves for the Discover page (no network calls)."""
     sections = [{"key": "for-you", "title": "Pensando en ti",
                  "subtitle": "Escogidos según tu perfil, lo que has leído y cómo lo has valorado."}]
@@ -481,46 +608,27 @@ def plan(taste):
     if len(authors) > 1:
         sections.append({"key": f"author:{authors[1]}", "title": f"Si te interesa {authors[1]}",
                          "subtitle": "Más de su obra que aún no está en tu biblioteca."})
-    return sections
-
-
-def _cached(key, taste, seed, builder):
-    ck = (key, taste.signature, seed, taste.lang)
-    now = time.time()
-    with _cache_lock:
-        hit = _cache.get(ck)
-        if hit and now - hit[0] < _CACHE_TTL:
-            return hit[1]
-    value = builder()
-    with _cache_lock:
-        _cache[ck] = (now, value)
-        if len(_cache) > 200:
-            for k, _ in sorted(_cache.items(), key=lambda kv: kv[1][0])[:50]:
-                _cache.pop(k, None)
-    return value
+    # "Pensando en ti" stays first; the rest follow what the reader actually opens.
+    stats, rng = _bandit(taste, seed, "plan")
+    return sections[:1] + bandit.order(sections[1:], lambda x: ("shelf", bandit.shelf_kind(x["key"])), stats, rng)
 
 
 def build_section(key, taste, seed=0, anchor_book=None):
-    meta = next((s for s in plan(taste) if s["key"] == key), None)
-
-    def run():
-        if key == "for-you":
-            items = _for_you(taste, seed)
-        elif key.startswith("because:"):
-            items = _because(key, taste, seed, anchor_book)
-        elif key.startswith("author:"):
-            items = _by_author(key[7:], taste)
-        elif key == "unexpected":
-            items = _unexpected(taste, seed)
-        elif key == "classics":
-            items = _classics(taste, seed)
-        elif key == "comfort":
-            items = _comfort(taste, seed)
-        else:
-            items = []
-        return items
-
-    items = _cached(key, taste, seed, run)
+    meta = next((s for s in plan(taste, seed) if s["key"] == key), None)
+    if key == "for-you":
+        items = _for_you(taste, seed)
+    elif key.startswith("because:"):
+        items = _because(key, taste, seed, anchor_book)
+    elif key.startswith("author:"):
+        items = _by_author(key[7:], taste)
+    elif key == "unexpected":
+        items = _unexpected(taste, seed)
+    elif key == "classics":
+        items = _classics(taste, seed)
+    elif key == "comfort":
+        items = _comfort(taste, seed)
+    else:
+        items = []
     out = dict(meta or {"key": key, "title": "", "subtitle": ""})
     out["items"] = items
     return out
@@ -542,7 +650,27 @@ def _for_you(taste, seed):
     if sources.google_enabled():
         calls.append(_gb(f"subject:{GENRE_BY_KEY[genres[0]]['query']}", lang))
     pool = _fetch(calls)
-    return _rank(pool, taste, _profile_scorer(taste), max_per_author=1)
+    return _with_exploration(_rank(pool, taste, _profile_scorer(taste), max_per_author=1), taste, seed)
+
+
+def _with_exploration(items, taste, seed):
+    """Give a few places of the main shelf to books from far away (Thompson sampling)."""
+    stats, rng = _bandit(taste, seed, "for-you")
+    share = bandit.explore_share(stats, rng)
+    if share is None or len(items) < 6:
+        return items
+    known = {i["id"] for i in items}
+    authors = {author_key((i["authors"] or [""])[0]) for i in items}
+    far = [i for i in _comfort(taste, seed)
+           if i["id"] not in known and author_key((i["authors"] or [""])[0]) not in authors]
+    slots = min(len(far), max(1, round(share * len(items))))
+    if not slots:
+        return items
+    out = items[: len(items) - slots]
+    step = max(1, len(out) // slots)
+    for n, item in enumerate(far[:slots]):
+        out.insert(min(len(out), (n + 1) * step + n), item)
+    return out
 
 
 def _resolve_anchor(key, taste, anchor_book):
@@ -633,7 +761,8 @@ def _by_author(name, taste):
 
 def _unexpected(taste, seed):
     lang = taste.lang
-    adj = taste.adjacent_unexplored(3) or taste.far_genres(2)
+    stats, rng = _bandit(taste, seed, "unexpected")
+    adj = bandit.order(taste.adjacent_unexplored(6) or taste.far_genres(4), lambda g: ("genre", g), stats, rng)[:3]
     themes = taste.top_themes(3)
     calls = []
     for i, g in enumerate(adj[:3]):
@@ -696,7 +825,13 @@ def _classics(taste, seed):
 
 def _comfort(taste, seed):
     lang = taste.lang
-    far = taste.far_genres(3)
+    stats, rng = _bandit(taste, seed, "comfort")
+    far = bandit.order(taste.far_genres(8), lambda g: ("genre", g), stats, rng)[:3]
+    share = bandit.explore_share(stats, rng)
+    size = SECTION_SIZE
+    if share is not None:
+        spread = (share - CONFIG.explore_share_min) / (CONFIG.explore_share_max - CONFIG.explore_share_min)
+        size = round(CONFIG.comfort_min_size + (SECTION_SIZE - CONFIG.comfort_min_size) * spread)
     page = 1 + seed % 2
     calls = [_ol(_genre_q(g), lang, page=page) for g in far]
     pool = _fetch(calls)
@@ -724,15 +859,12 @@ def _comfort(taste, seed):
     def group(b):
         return next((x for x in b.get("genres") or [] if x in far_set), "_")
 
-    return _rank(pool, taste, scorer, lead, max_per_author=1, genre_penalty=0.12, group_fn=group)
+    return _rank(pool, taste, scorer, lead, max_per_author=1, size=size, genre_penalty=0.12, group_fn=group)
 
 
 def similar_to(book, taste, seed=0):
     """'Libros similares' for a library book or a catalog item."""
-    anchor = anchor_from_book(book)
-    key = f"similar:{book.get('id')}"
-    items = _cached(key, taste, seed, lambda: _because(key, taste, seed, anchor))
-    return items
+    return _because(f"similar:{book.get('id')}", taste, seed, anchor_from_book(book))
 
 
 def explore(kind, key, taste, page=1):
@@ -768,8 +900,7 @@ def explore(kind, key, taste, page=1):
             fit += 0.5 * min(1, len(set(b.get("themes") or []) & target_themes))
         return 0.45 * s + 0.3 * _quality(b) + 0.25 * fit, comps
 
-    ck = f"explore:{kind}:{key}:{page}"
-    return _cached(ck, taste, 0, lambda: _rank(pool, taste, scorer, None, max_per_author=2, size=24))
+    return _rank(pool, taste, scorer, None, max_per_author=2, size=24)
 
 
 def onboarding_deck(genres, lang="es", size=16):

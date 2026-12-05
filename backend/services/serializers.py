@@ -67,4 +67,6 @@ def profile_to_dict(p):
         "theme": p.theme or "ink",
         "onboarded": p.onboarded_at is not None,
         "onboardedAt": iso(p.onboarded_at),
+        "learnFromActivity": p.learn_from_activity is not False,
+        "signalsSince": iso(p.signals_since),
     }

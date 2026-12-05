@@ -18,6 +18,7 @@ from flask import Blueprint, Response, request, send_from_directory
 
 import config
 from models import StudioCategory, StudioImage, Writing, db
+from services import signals
 from services.serializers import iso
 from services.users import current_user
 
@@ -234,6 +235,10 @@ def create_writing():
     )
     _apply_text(w, data.get("content") or "")
     db.session.add(w)
+    inspiration = _inspiration_dict(w)
+    if inspiration:  # "Escribir una reflexión" / "Crear un escrito inspirado": title and author only
+        signals.record(user.id, "poem", inspiration["poemId"], "reflect",
+                       data={"title": inspiration["title"], "author": inspiration["author"]})
     db.session.commit()
     return ok(_full(w), 201)
 

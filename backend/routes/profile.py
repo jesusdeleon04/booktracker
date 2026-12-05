@@ -4,7 +4,7 @@ from datetime import datetime
 from flask import Blueprint, request
 
 from models import Book, Interaction, ReaderProfile, Shelf, ShelfItem, Writing, db
-from services import catalog
+from services import catalog, signals
 from services.serializers import profile_to_dict, shelf_to_dict
 from services.taste import archetype, describe_axes
 from services.taxonomy import GENRE_BY_KEY, PURPOSES, genre_label, theme_label
@@ -94,8 +94,17 @@ def update_profile():
             return fail("El reto anual debe ser un número.")
     if "theme" in data and data["theme"] in ("ink", "paper"):
         profile.theme = data["theme"]
+    if "learnFromActivity" in data:
+        profile.learn_from_activity = bool(data["learnFromActivity"])
     db.session.commit()
     return ok({"profile": profile_to_dict(profile), "insights": insights()})
+
+
+def _when(raw):
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", ""))
+    except (TypeError, ValueError):
+        return datetime.utcnow()
 
 
 def _upsert_interaction(user_id, item, kind):
@@ -196,6 +205,7 @@ def undo_feedback(item_id):
 def export_data():
     user = current_user()
     shelves = Shelf.query.filter_by(user_id=user.id).all()
+    events, items = signals.export_signals(user.id)
     return ok({
         "app": "booktracker",
         "version": 1,
@@ -204,6 +214,8 @@ def export_data():
         "books": library_dicts(user.id),
         "lists": [shelf_to_dict(s) for s in shelves],
         "interactions": interaction_dicts(user.id),
+        "events": events,
+        "readerItems": items,
         "studio": export_studio(user, with_images=request.args.get("images") == "1"),
     })
 
@@ -250,7 +262,8 @@ def import_data():
         if it.get("itemId") and it.get("kind"):
             db.session.add(Interaction(user_id=user.id, item_id=it["itemId"], kind=it["kind"], title=it.get("title"),
                                        authors=it.get("authors") or [], terms=it.get("terms") or [],
-                                       genres=it.get("genres") or []))
+                                       genres=it.get("genres") or [], created_at=_when(it.get("createdAt"))))
+    signals.import_signals(user.id, data.get("events"), data.get("readerItems"))
     p = data.get("profile") or {}
     profile = current_profile()
     profile.display_name = p.get("displayName") or profile.display_name
@@ -259,6 +272,8 @@ def import_data():
     profile.favorite_authors = _clean_authors(p.get("favoriteAuthors"))
     profile.reading_goal = p.get("readingGoal") or profile.reading_goal
     profile.theme = p.get("theme") if p.get("theme") in ("ink", "paper") else profile.theme
+    profile.learn_from_activity = p.get("learnFromActivity") is not False
+    profile.signals_since = None
     if p.get("onboarded"):
         profile.onboarded_at = profile.onboarded_at or datetime.utcnow()
     writings = None
@@ -273,12 +288,15 @@ def wipe_data():
     """Delete the whole library, lists and profile (keeps the account)."""
     user = current_user()
     Interaction.query.filter_by(user_id=user.id).delete()
+    signals.wipe_signals(user.id)
     for s in Shelf.query.filter_by(user_id=user.id).all():
         db.session.delete(s)
     Book.query.filter_by(user_id=user.id).delete()
+    learn = current_profile().learn_from_activity is not False
     ReaderProfile.query.filter_by(user_id=user.id).delete()
     db.session.flush()
-    db.session.add(ReaderProfile(user_id=user.id, genres=[], preferences={}, favorite_authors=[]))
+    db.session.add(ReaderProfile(user_id=user.id, genres=[], preferences={}, favorite_authors=[],
+                                 learn_from_activity=learn, signals_since=datetime.utcnow()))
     for spec in DEFAULT_SHELVES:
         db.session.add(Shelf(user_id=user.id, **spec))
     db.session.commit()

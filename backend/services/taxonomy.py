@@ -270,6 +270,81 @@ PURPOSES = {
     "escapar": {"label": "Escapar", "genres": ["fantasia", "aventura", "ciencia-ficcion", "misterio"], "themes": ["viajes", "mitos"]},
 }
 
+# ─── poetry ↔ themes ─────────────────────────────────────────────────────────
+# Books are described by catalog subjects; poems only by their own words. This
+# small lexicon (es, en, fr, de; folded) lets both share the same themes.
+THEME_LEXICON = {
+    "existencialismo": "existencia existir nada absurdo vacio hastio angustia destino nothingness existence void neant ennui dasein nichts",
+    "identidad": "espejo rostro nombre mismo identidad mirror myself self miroir spiegel selbst",
+    "memoria": "recuerdo memoria olvido ayer nostalgia infancia melancolia melancolico memory remember forget yesterday melancholy souvenir memoire oubli erinnerung schwermut wehmut",
+    "muerte": "muerte morir muerto tumba sepulcro luto duelo death die dead grave mourning mort mourir tombeau tod sterben grab",
+    "amor": "amor amar amada amado beso corazon pasion love loving beloved kiss heart amour aimer baiser coeur liebe lieben kuss herz",
+    "soledad": "soledad solo sola solitario silencio ausencia abandono alone lonely loneliness solitude silence seul einsam einsamkeit",
+    "mente": "sueno suenos locura delirio alma pensamiento dream dreams madness mind soul reve folie ame traum wahnsinn seele",
+    "poder": "tirano rey trono pueblo patria cadenas tyrant throne crown tyran trone tyrann thron",
+    "guerra": "guerra batalla espada soldado combate war battle sword soldier guerre bataille krieg schlacht",
+    "naturaleza": "naturaleza mar rio arbol bosque flor flores monte viento lluvia primavera sea river tree forest flower wind rain spring mer fleur arbre foret vent meer baum wald blume",
+    "familia": "madre padre hijo hija hermano mother father son daughter brother mere pere fils mutter vater sohn",
+    "crecer": "nino nina juventud edad child childhood youth enfant enfance jeunesse kind jugend",
+    "fe": "dios senor cielo alma rezo oracion virgen god lord heaven prayer dieu ciel priere gott himmel gebet",
+    "libertad": "libertad libre cadena esclavo freedom free liberty chains liberte libre freiheit frei",
+    "sociedad": "pobre pobreza hambre obrero poor poverty hunger pauvre misere armut hunger",
+    "viajes": "viaje camino nave puerto barco horizonte journey road ship harbor voyage chemin navire reise weg schiff",
+    "mitos": "dioses ninfa heroe venus apolo gods nymph hero dieux gotter held",
+    "crimen": "crimen culpa sangre asesino crime guilt blood murder sang coupable schuld blut",
+    "felicidad": "alegria dicha gozo feliz joy happiness delight joie bonheur freude gluck",
+    "cosmos": "luna estrella estrellas sol noche universo moon star stars sun night lune etoile soleil nuit mond stern sonne nacht",
+    "tiempo": "tiempo hora horas reloj eternidad instante time hour eternity temps heure eternite zeit stunde ewigkeit",
+    "arte": "verso poesia poeta canto cancion lira song poet poetry verse chant poete gesang dichter",
+}
+
+# Themes of the poetry section (services/poetry/curated.py) in terms of the cross-genre themes.
+POEM_THEME_TO_THEMES = {
+    "amor": ["amor"], "muerte": ["muerte"], "naturaleza": ["naturaleza"], "mar": ["naturaleza", "viajes"],
+    "noche": ["cosmos", "soledad"], "tiempo": ["tiempo", "memoria"], "soledad": ["soledad"],
+    "melancolia": ["memoria", "soledad"], "espiritualidad": ["fe"], "guerra": ["guerra"],
+    "libertad": ["libertad"], "suenos": ["mente"], "primavera": ["naturaleza", "felicidad"],
+    "luna": ["cosmos", "naturaleza"],
+}
+THEME_TO_POEM_THEMES = {
+    "existencialismo": ["tiempo", "muerte"], "identidad": ["suenos"], "memoria": ["melancolia", "tiempo"],
+    "muerte": ["muerte"], "amor": ["amor"], "soledad": ["soledad", "melancolia"], "mente": ["suenos", "noche"],
+    "naturaleza": ["naturaleza", "mar", "primavera"], "poder": ["libertad"], "guerra": ["guerra"],
+    "fe": ["espiritualidad"], "libertad": ["libertad"], "tiempo": ["tiempo"], "cosmos": ["luna", "noche"],
+    "viajes": ["mar"], "sociedad": ["libertad"], "crecer": ["primavera", "tiempo"], "felicidad": ["primavera"],
+    "crimen": ["noche"], "familia": ["amor"], "mitos": ["suenos"], "arte": ["suenos"],
+}
+# The reader's own collection categories (folded names).
+CATEGORY_THEMES = {
+    "amor": ["amor"], "melancolia": ["memoria", "soledad"], "existencialismo": ["existencialismo"],
+    "naturaleza": ["naturaleza"], "espiritualidad": ["fe"], "soledad": ["soledad"],
+}
+_LEXICON = {}
+for _theme, _words in THEME_LEXICON.items():
+    for _w in _words.split():
+        _LEXICON.setdefault(_w, set()).add(_theme)
+
+
+def lexicon_themes(text):
+    """{theme: hits} found in free text (verses, titles, synopses)."""
+    hits = {}
+    for word in fold(text).split():
+        themes = _LEXICON.get(word) or (word.endswith("s") and _LEXICON.get(word[:-1]))
+        for theme in themes or ():
+            hits[theme] = hits.get(theme, 0) + 1
+    return hits
+
+
+def poem_themes(title="", text="", category=""):
+    """Themes of a poem: the reader's category first, then what its words say."""
+    scores = dict(lexicon_themes(text))
+    for theme, n in lexicon_themes(title).items():
+        scores[theme] = scores.get(theme, 0) + 3 * n
+    for theme in CATEGORY_THEMES.get(fold(category), []):
+        scores[theme] = scores.get(theme, 0) + 10
+    return [k for k, v in sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))][:4]
+
+
 _NONFICTION = {"filosofia", "psicologia", "historia", "ciencia", "biografias", "desarrollo-personal"}
 _FICTION_SAFE = {"philosophical novels", "philosophical fiction", "psychological fiction", "psychological",
                  "historical fiction"}

@@ -137,6 +137,8 @@ class ReaderProfile(db.Model):
     theme = db.Column(db.String(10), default="ink")
     onboarded_at = db.Column(db.DateTime)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+    learn_from_activity = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    signals_since = db.Column(db.DateTime)  # set by "Borrar mis datos": older activity is never re-imported
 
 
 class Interaction(db.Model):
@@ -153,6 +155,43 @@ class Interaction(db.Model):
     genres = db.Column(JSONText, default=list)
     created_at = db.Column(db.DateTime, default=_now)
     __table_args__ = (db.UniqueConstraint("user_id", "item_id", name="uq_interaction_item"),)
+
+
+class ReaderEvent(db.Model):
+    """One gesture of the reader (opening, finishing, saving a poem…). Append-only
+    history; `Interaction` keeps holding the current verdict on a catalog book."""
+
+    __tablename__ = "reader_events"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id = db.Column(db.String(80), nullable=False)  # makes batches idempotent
+    item_type = db.Column(db.String(8), nullable=False)  # book | poem | topic
+    item_key = db.Column(db.String(700), nullable=False)  # "ol:…", poem id, "theme:muerte"
+    kind = db.Column(db.String(16), nullable=False)
+    value = db.Column(db.Float)  # seconds, progress fraction or rating
+    shelf = db.Column(db.String(80))  # recommendation shelf it happened in
+    created_at = db.Column(db.DateTime, default=_now, index=True)
+    __table_args__ = (db.UniqueConstraint("user_id", "client_id", name="uq_reader_event"),)
+
+
+class ReaderItem(db.Model):
+    """What the recommender needs to know about an item the reader touched. Kept
+    per user, so nobody's data can shape anyone else's profile."""
+
+    __tablename__ = "reader_items"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_key = db.Column(db.String(700), nullable=False)
+    item_type = db.Column(db.String(8), nullable=False)
+    title = db.Column(db.String(500))
+    authors = db.Column(JSONText, default=list)
+    genres = db.Column(JSONText, default=list)
+    themes = db.Column(JSONText, default=list)
+    terms = db.Column(JSONText, default=list)
+    vector = db.Column(db.LargeBinary)
+    vector_model = db.Column(db.String(8))
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+    __table_args__ = (db.UniqueConstraint("user_id", "item_key", name="uq_reader_item"),)
 
 
 # ─── Writer's Studio ─────────────────────────────────────────────────────────

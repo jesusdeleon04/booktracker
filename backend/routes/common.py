@@ -4,7 +4,8 @@ from datetime import date
 from flask import jsonify
 
 from models import Book, Interaction, ShelfItem, Shelf
-from services.serializers import book_to_dict, profile_to_dict
+from services import collab, signals
+from services.serializers import book_to_dict, iso, profile_to_dict
 from services.taste import build_taste
 from services.users import current_profile, current_user
 
@@ -46,7 +47,7 @@ def interaction_dicts(user_id):
     rows = Interaction.query.filter_by(user_id=user_id).all()
     return [
         {"itemId": r.item_id, "kind": r.kind, "title": r.title, "authors": r.authors or [],
-         "terms": r.terms or [], "genres": r.genres or []}
+         "terms": r.terms or [], "genres": r.genres or [], "createdAt": iso(r.created_at)}
         for r in rows
     ]
 
@@ -54,4 +55,8 @@ def interaction_dicts(user_id):
 def load_taste():
     user = current_user()
     profile = profile_to_dict(current_profile())
-    return build_taste(profile, library_dicts(user.id), interaction_dicts(user.id))
+    events = signals.event_dicts(user.id) if profile["learnFromActivity"] else None
+    taste = build_taste(profile, library_dicts(user.id), interaction_dicts(user.id), events)
+    taste.user_key = str(user.id)
+    taste.collab = collab.liked_by_friends(user.id)
+    return taste

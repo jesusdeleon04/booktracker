@@ -4,6 +4,7 @@ from flask import Blueprint, request
 import config
 from models import Book
 from services import catalog, http_client, recommender, sources
+from services.rec_config import CONFIG
 from services.serializers import book_to_dict
 from services.taxonomy import public_meta
 from services.users import current_profile, current_user
@@ -31,7 +32,7 @@ def _slim(book):
 
 @bp.get("/api/meta")
 def meta():
-    return ok(public_meta())
+    return ok({**public_meta(), "signals": CONFIG.client()})
 
 
 @bp.get("/api/health")
@@ -98,7 +99,8 @@ def onboarding_deck():
 @bp.get("/api/discover")
 def discover_plan():
     taste = load_taste()
-    return ok({"sections": recommender.plan(taste), "signals": taste.signal_count})
+    seed = int(request.args.get("seed", 0) or 0)
+    return ok({"sections": recommender.plan(taste, seed), "signals": taste.signal_count})
 
 
 @bp.get("/api/discover/section")

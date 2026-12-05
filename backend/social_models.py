@@ -35,6 +35,8 @@ class SocialProfile(db.Model):
     show_books = db.Column(db.String(8), nullable=False, default="friends")
     show_reading = db.Column(db.String(8), nullable=False, default="friends")
     show_writings = db.Column(db.String(8), nullable=False, default="friends")  # friends | nobody (section of published writings)
+    # Opt-in: my well-rated books may, anonymously, nudge my friends' suggestions.
+    share_taste = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 

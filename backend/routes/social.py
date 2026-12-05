@@ -14,6 +14,7 @@ from flask import Blueprint, Response, request
 from sqlalchemy import func, or_
 
 from models import Book, ReaderProfile, User, db
+from services import signals
 from services import social as S
 from services.http_client import SourceUnavailable
 from services.serializers import iso
@@ -100,6 +101,7 @@ def _my_profile(user, profile):
             "showBooks": profile.show_books,
             "showReading": profile.show_reading,
             "showWritings": profile.show_writings,
+            "shareTaste": bool(profile.share_taste),
         },
     }
 
@@ -146,7 +148,8 @@ def update_me():
             for b in (books.get(i) for i in ids) if b
         ]
     privacy = data.get("privacy") or {}
-    for key, attr in (("discoverable", "discoverable"), ("emailLookup", "email_lookup")):
+    for key, attr in (("discoverable", "discoverable"), ("emailLookup", "email_lookup"),
+                      ("shareTaste", "share_taste")):
         if key in privacy:
             setattr(profile, attr, bool(privacy[key]))
     if "showWritings" in privacy:
@@ -592,6 +595,12 @@ def share_book():
             db.session.flush()
             S.notify(target.id, "book", user.id, row.id)
         ids.append(row.id)
+    mine = book if isinstance(book, Book) else None
+    cid = (f"ol:{book.ol_work_key}" if book.ol_work_key else f"gb:{book.google_id}" if book.google_id
+           else f"lib:{mine.id}" if mine else None)
+    signals.record(user.id, "book", cid, "share", data={
+        "title": book.title, "authors": book.authors or [], "categories": book.categories or [],
+        "genres": book.genres or [], "description": book.description or ""})
     db.session.commit()
     return ok({"ids": ids, "count": len(ids)}, 201)
 
@@ -636,6 +645,8 @@ def share_poem():
             db.session.flush()
             S.notify(target.id, "poem", user.id, row.id)
         ids.append(row.id)
+    signals.record(user.id, "poem", pid, "share", data={
+        "title": rec["title"], "author": author.get("name"), "text": text or ""})
     db.session.commit()
     return ok({"ids": ids, "count": len(ids), "textShared": text is not None}, 201)
 
