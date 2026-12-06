@@ -291,6 +291,9 @@ def wipe_data():
     signals.wipe_signals(user.id)
     for s in Shelf.query.filter_by(user_id=user.id).all():
         db.session.delete(s)
+    from .book_files import purge_book_files  # uploaded copies leave the store too, not only the rows
+    for book in Book.query.filter_by(user_id=user.id).all():
+        purge_book_files(book)
     Book.query.filter_by(user_id=user.id).delete()
     learn = current_profile().learn_from_activity is not False
     ReaderProfile.query.filter_by(user_id=user.id).delete()

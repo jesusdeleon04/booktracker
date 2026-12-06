@@ -167,6 +167,19 @@ def test_deleting_the_book_deletes_its_file(client):
     assert not svc.LocalStorage().exists(key)
 
 
+def test_wiping_all_data_also_removes_uploaded_files(client):
+    book = d(up(client, make_pdf(), title="Para borrar"))["book"]
+    with client.application.app_context():
+        from models import BookFile
+
+        key = BookFile.query.filter_by(book_id=book["id"]).first().storage_key
+    assert svc.LocalStorage().exists(key)
+    assert client.delete("/api/data").status_code == 200
+    assert not svc.LocalStorage().exists(key)
+    with client.application.app_context():
+        assert BookFile.query.count() == 0
+
+
 def test_reading_position_starts_reading_and_offers_finished(client):
     book = d(up(client, make_pdf(), title="Largo", pageCount="200"))["book"]
     assert book["status"] == "want"
