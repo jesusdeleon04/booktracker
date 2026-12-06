@@ -9,7 +9,7 @@ import os
 from flask import Blueprint, request, send_file
 
 from models import StudioAudio, StudioCategory, StudioImage, db
-from services import book_look, epub_builder, social, studio_book
+from services import book_look, epub_builder, social, studio_access, studio_book
 from services.users import current_user
 
 from .common import fail, ok
@@ -18,7 +18,7 @@ bp = Blueprint("studio_books", __name__)
 
 
 def _category(user, category_id):
-    return StudioCategory.query.filter_by(id=category_id, user_id=user.id).first()
+    return studio_access.book_for(user, category_id)
 
 
 def _author(user):
@@ -50,6 +50,8 @@ def put_sheet(category_id):
         return fail("La ficha del libro no es válida.")
     if error == "conflict":
         return fail("Este libro cambió en otra pestaña. Recarga para ver la última versión.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error == studio_book.NOT_FOUND:
+        return fail("Escrito no encontrado.", 404)
     if error == "stale-structure":
         return fail("Este libro ya tiene estructura propia. Recarga la página para verla antes de guardar.", 409,
                     sheet=studio_book.sheet(user, cat, _author(user)))
@@ -77,10 +79,26 @@ def put_structure(category_id):
         return fail("La estructura del libro no es válida.")
     if error == "conflict":
         return fail("Este libro cambió en otro sitio.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error == studio_book.NOT_FOUND:
+        return fail("Escrito no encontrado.", 404)
     if error:
         return fail(error, 422 if "niveles" in error else 400)
     epub_builder.purge_cache(user.id, category_id)
     return ok(studio_book.sheet(user, cat, _author(user)))
+
+
+@bp.get("/api/studio/books/<int:category_id>/library")
+@bp.get("/api/studio/categories/<int:category_id>/library")
+def get_library(category_id):
+    """Your writings that could come into this book as guests (by reference, never copied)."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    source = request.args.get("from")
+    if source not in (None, "", "loose") and not studio_access.book_for(user, source):
+        return fail("Libro no encontrado.", 404)
+    return ok({"writings": studio_book.library(user, cat, request.args.get("q", ""), source)})
 
 
 @bp.get("/api/studio/books/<int:category_id>/read")

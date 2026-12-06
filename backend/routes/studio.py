@@ -287,6 +287,12 @@ def create_writing():
     )
     _apply_text(w, data.get("content") or "")
     db.session.add(w)
+    if category is not None and data.get("after") not in (None, ""):
+        # written from inside the book: right after the chapter the person was on
+        from services.studio_book import place_after
+
+        db.session.flush()
+        place_after(user, category, w, data.get("after"))
     inspiration = _inspiration_dict(w)
     if inspiration:  # "Escribir una reflexión" / "Crear un escrito inspirado": title and author only
         signals.record(user.id, "poem", inspiration["poemId"], "reflect",
@@ -324,7 +330,7 @@ def update_writing(writing_id):
         else:
             cat = _valid_category(user, ref)
             if cat is None:
-                return fail("Libro no válido.")
+                return fail("Libro no encontrado.", 404)  # somebody else's or none: the same answer
             if cat.id != w.category_id:
                 changes["category_id"] = cat.id
     if "kind" in data:

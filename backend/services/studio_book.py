@@ -32,6 +32,7 @@ ITEM_KINDS = ("writing", "section", "matter")
 MATTER_KINDS = ("dedication", "epigraph", "preface", "acknowledgements", "about", "afterword", "custom")
 ZONES = ("front", "body", "back")
 STATES = ("idea", "escribiendo", "revisando", "terminado")
+NOT_FOUND = "not-found"  # a structure that names a writing this person does not have → 404
 EXCERPT_READ = 600  # characters read from the database per writing for its card: never the whole text
 EXCERPT_LEN = 140
 _LIGHT = (Writing.id, Writing.user_id, Writing.category_id, Writing.title, Writing.word_count, Writing.status, Writing.position)
@@ -150,6 +151,8 @@ def _tree(user_id, category_id, row, rows=None, heads=None):
     writings = {w.id: w for w in Writing.query.options(load_only(*_LIGHT)).filter(
         Writing.user_id == user_id, Writing.id.in_(ids or [0])).all()}
     heads = heads if heads is not None else {}
+    homes = {c.id: c.name for c in StudioCategory.query.filter(
+        StudioCategory.user_id == user_id, StudioCategory.id.in_({w.category_id for w in writings.values() if w.category_id} or {0})).all()}
     seen = set()
 
     def node(r, depth):
@@ -163,6 +166,8 @@ def _tree(user_id, category_id, row, rows=None, heads=None):
             d.update({"writingId": r.writing_id, "title": (w.title if w else "") or "", "words": (w.word_count if w else 0) or 0,
                       "guest": bool(w and w.category_id != category_id), "status": (w.status if w else None) or "draft",
                       "excerpt": heads.get(r.writing_id, "")})
+            if d["guest"]:
+                d["home"] = homes.get(w.category_id, "") if w else ""  # the book it lives in ("" = loose)
         elif r.kind == "matter":
             d.update({"matterKind": r.matter_kind or "custom", "zone": r.zone or "front", "body": r.body or ""})
         if depth < MAX_DEPTH:
@@ -287,7 +292,7 @@ def normalise_tree(nodes, valid_writing_ids):
             if kind == "writing":
                 wid = _int(n.get("writingId"))
                 if wid is None or wid not in valid_writing_ids:
-                    return None, "Algún escrito del libro no es tuyo."
+                    return None, NOT_FOUND  # somebody else's or none at all: the same answer
                 if kids:
                     return None, "Un escrito no puede contener otros elementos."
                 if wid in seen_writings:
@@ -394,8 +399,9 @@ def save(user, category, data):
         return None, "El estado del libro no es válido."
     nodes, chapters = None, []
     if "items" in data and data["items"] is not None:
-        mine = {w.id for w in Writing.query.filter_by(user_id=user.id).all()}
-        nodes, error = normalise_tree(data["items"], mine)
+        from services.studio_access import own_writing_ids
+
+        nodes, error = normalise_tree(data["items"], own_writing_ids(user))
         if error:
             return None, error
         chapters = _flat_chapters(nodes)
@@ -450,8 +456,9 @@ def save_structure(user, category, data):
         return None, "conflict"
     if not isinstance(data.get("items"), list):
         return None, "La estructura del libro no es válida."
-    mine = {w for (w,) in db.session.query(Writing.id).filter_by(user_id=user.id).all()}
-    nodes, error = normalise_tree(data["items"], mine)
+    from services.studio_access import own_writing_ids
+
+    nodes, error = normalise_tree(data["items"], own_writing_ids(user))
     if error:
         return None, error
     if row is None:
@@ -464,6 +471,58 @@ def save_structure(user, category, data):
     write_tree(user.id, category.id, nodes)
     db.session.commit()
     return row, None
+
+
+def place_after(user, category, writing, after_item_id):
+    """A chapter written from inside the book goes right after the one the person was on. Only when the book
+    already has a structure and `after_item_id` is one of its items; otherwise the writing stays «sin
+    colocar» (read at the end), never lost. Bumps the sheet's version like any structure change."""
+    try:
+        after_item_id = int(after_item_id)
+    except (TypeError, ValueError):
+        return False
+    after = BookItem.query.filter_by(id=after_item_id, user_id=user.id, book_id=category.id).first()
+    if after is None or BookItem.query.filter_by(user_id=user.id, book_id=category.id, writing_id=writing.id).first():
+        return False
+    siblings = BookItem.query.filter_by(user_id=user.id, book_id=category.id, parent_id=after.parent_id).filter(
+        BookItem.position > after.position).all()
+    for r in siblings:
+        r.position += 1
+    now = datetime.utcnow()
+    db.session.add(BookItem(user_id=user.id, book_id=category.id, parent_id=after.parent_id, kind="writing", writing_id=writing.id,
+                            zone="body", title="", body="", position=after.position + 1, included=True, created_at=now, updated_at=now))
+    row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
+    if row is not None:
+        row.version = (row.version or 0) + 1
+        row.updated_at = now
+    return True
+
+
+def library(user, category, q="", source=None, limit=200):
+    """Every writing of this person that could come into this book, lightest first: titles and counts,
+    never the text. `source` narrows it to one book (id) or to the loose writings ("loose")."""
+    rows = item_rows(user.id, category.id)
+    here = {r.writing_id for r in rows if r.writing_id}
+    if not rows:  # a legacy book holds its own writings
+        here |= {w for (w,) in db.session.query(Writing.id).filter_by(user_id=user.id, category_id=category.id).all()}
+    query = Writing.query.options(load_only(*_LIGHT, Writing.updated_at)).filter(Writing.user_id == user.id)
+    if source == "loose":
+        query = query.filter(Writing.category_id.is_(None))
+    elif source not in (None, ""):
+        try:
+            query = query.filter(Writing.category_id == int(source))
+        except (TypeError, ValueError):
+            pass
+    q = (q or "").strip()
+    if q:
+        query = query.filter(Writing.title.ilike(f"%{q[:80]}%"))
+    writings = query.order_by(Writing.updated_at.desc(), Writing.id.desc()).limit(max(1, min(int(limit), 500))).all()
+    names = {c.id: c.name for c in StudioCategory.query.filter_by(user_id=user.id).all()}
+    return [{
+        "writingId": w.id, "title": w.title or "", "words": w.word_count or 0, "status": w.status or "draft",
+        "bookId": w.category_id, "bookName": names.get(w.category_id, ""), "inThisBook": w.id in here,
+        "own": w.category_id == category.id,
+    } for w in writings]
 
 
 # ── the shelf, the impact of deleting, backups ────────────────────────────

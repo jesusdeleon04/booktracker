@@ -32,6 +32,14 @@ def _clean_prefs(raw, base=None):
         prefs["purposes"] = [p for p in raw.get("purposes") or [] if p in PURPOSES]
     if "language" in raw:
         prefs["language"] = raw["language"] if raw["language"] in ("es", "en", "any") else "es"
+    if "dictionary" in raw:  # the person's own words for proofreading (names, places, inventions)
+        words, seen = [], set()
+        for w in raw.get("dictionary") or []:
+            w = str(w or "").strip().lower()
+            if w and len(w) <= 60 and w not in seen and all(ch.isalpha() or ch in "'’-" for ch in w):
+                seen.add(w)
+                words.append(w)
+        prefs["dictionary"] = words[:2000]
     return prefs
 
 

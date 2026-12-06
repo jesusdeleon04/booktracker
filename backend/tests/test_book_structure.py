@@ -93,7 +93,7 @@ def test_other_peoples_writings_repeats_and_depth(c):
     book = new_book(c, "Reglas")["id"]
     mine = write(c, "Mía", book)
     other = write(c, "De Bea", tok=BEA)
-    assert structure(c, book, [leaf(other)], 0).status_code == 400
+    assert structure(c, book, [leaf(other)], 0).status_code == 404
     s = data(structure(c, book, [leaf(mine), leaf(mine)], 0))  # a writing shows once
     assert len(s["items"]) == 1
     deep = [{"kind": "section", "children": [{"kind": "section", "children": [{"kind": "section", "children": [leaf(mine)]}]}]}]
