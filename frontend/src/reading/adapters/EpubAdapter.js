@@ -32,7 +32,7 @@ export function layoutAttributes(settings, twoPages) {
 
 /** EPUB (and MOBI/AZW3/FB2) through foliate-js. Book scripts never run (see sanitize.js). */
 export default class EpubAdapter {
-  capabilities = { reflow: true, toc: true, search: true, highlights: true, scroll: true, spread: true, edition: true }
+  capabilities = { reflow: true, toc: true, search: true, highlights: true, scroll: true, spread: true, edition: true, bookStyles: true }
   #events = createEmitter()
   #view = null
   #container = null

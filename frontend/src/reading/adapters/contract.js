@@ -4,7 +4,7 @@
  *
  * Lifecycle:   open(source) → render(container, opts) → … → destroy()
  *
- *   capabilities  { reflow, toc, search, highlights, scroll, spread, edition }  booleans; the room
+ *   capabilities  { reflow, toc, search, highlights, scroll, spread, edition, bookStyles }  booleans; the room
  *                 hides every control the adapter cannot honour.
  *   open(source, {signal, onProgress}) → {meta:{title, author, language}, toc:[{id, label, level, target}]}
  *   render(container, {settings, edition, theme, locator})   mounts and goes to `locator` (or the start)
@@ -22,7 +22,7 @@
  */
 
 export const REQUIRED_METHODS = ['open', 'render', 'goTo', 'next', 'prev', 'position', 'search', 'applySettings', 'setHighlights', 'on', 'destroy']
-export const CAPABILITIES = ['reflow', 'toc', 'search', 'highlights', 'scroll', 'spread', 'edition']
+export const CAPABILITIES = ['reflow', 'toc', 'search', 'highlights', 'scroll', 'spread', 'edition', 'bookStyles']
 
 /** Throws a readable error when an adapter does not meet the contract. */
 export function assertAdapter(adapter) {

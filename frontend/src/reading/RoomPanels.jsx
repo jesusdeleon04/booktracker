@@ -194,7 +194,7 @@ export function SettingsPanel({ settings, set, reset, caps, editionId, onEdition
             Justificado
             <Seg label="Justificado" value={settings.justify} onChange={(v) => set({ justify: v })} options={[[null, 'Edición'], [true, 'Sí'], [false, 'No']]} />
           </div>
-          {caps.edition && (
+          {caps.bookStyles && (
             <label className="rr-row">
               Respetar el estilo del libro
               <input type="checkbox" checked={settings.bookStyles} onChange={(e) => set({ bookStyles: e.target.checked })} />

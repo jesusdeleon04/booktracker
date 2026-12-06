@@ -867,3 +867,92 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ── a studio book: pages (CSS columns, one or two) or continuous scroll ─ */
+.rr-studio-view {
+  height: 100%;
+  box-sizing: border-box;
+}
+.rr-studio-view:has(> .rr-studio[data-flow="paginated"]) {
+  padding: 0 clamp(1.2rem, 4vw, 3rem);
+}
+.rr-studio {
+  height: 100%;
+  position: relative;
+}
+.rr-studio-body {
+  height: 100%;
+}
+.rr-studio-end {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.rr-studio[data-flow="scrolled"] {
+  overflow-y: auto;
+}
+.rr-studio[data-flow="paginated"] {
+  overflow: hidden;
+}
+.rr-studio .rr-prose {
+  font-size: calc(1.12rem * var(--rr-scale, 1));
+  line-height: var(--rr-leading, 1.7);
+}
+.rr-studio[data-flow="scrolled"] .rr-prose {
+  max-width: var(--rr-measure, 38rem);
+}
+.rr-studio[data-justify="true"] .rr-prose {
+  text-align: justify;
+}
+.rr-studio[data-justify="false"] .rr-prose {
+  text-align: left;
+  hyphens: manual;
+}
+.rr-studio[data-flow="paginated"] .rr-prose {
+  max-width: none;
+  margin: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2rem 0 2.4rem;
+  column-count: 1;
+  column-gap: var(--rr-gap, 0px);
+  column-fill: auto;
+}
+.rr-studio[data-flow="paginated"][data-spread="true"] .rr-prose {
+  column-count: 2;
+}
+.rr-studio[data-flow="paginated"] .rr-chapter {
+  margin-bottom: 0;
+  break-before: column;
+}
+.rr-studio[data-flow="paginated"] .rr-chapter:first-child {
+  break-before: auto;
+}
+.rr-studio[data-flow="paginated"] .rr-front {
+  margin-bottom: 0;
+}
+.rr-studio[data-flow="paginated"] .rr-chapter h2,
+.rr-studio[data-flow="paginated"] .rr-chapter header {
+  break-after: avoid;
+}
+.rr-studio[data-flow="paginated"] .rr-figure,
+.rr-studio[data-flow="paginated"] .rr-audio {
+  break-inside: avoid;
+}
+.rr-studio[data-flow="paginated"] .rr-figure img {
+  max-height: 55vh;
+}
+.rr-studio[data-flow="paginated"] .rr-cover {
+  max-height: 50vh;
+}
+.rr-studio[data-flow="paginated"] .rr-prose p {
+  orphans: 2;
+  widows: 2;
+}
+.rr-figure img {
+  display: block;
+  margin: 0 auto;
+}
