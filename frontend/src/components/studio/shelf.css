@@ -514,3 +514,5 @@
   border-radius: 2px 4px 4px 2px;
   box-shadow: 3px 3px 7px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--brass);
 }
+
+[role="dialog"] input[type="range"] { accent-color: var(--brass); }
