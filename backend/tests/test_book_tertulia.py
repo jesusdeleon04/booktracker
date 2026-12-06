@@ -391,3 +391,30 @@ def test_epub_from_a_copy_is_structurally_valid(c):
     for n in names:
         if n.endswith((".xhtml", ".opf", ".ncx", ".xml")):
             minidom.parseString(z.read(n))
+
+
+def test_deleting_the_authors_account_removes_published_books_but_keeps_sent_gifts(app, c):
+    from models import User, db
+    from social_models import BookCopy, BookCopyMedia, BookGift, PublishedBook, PublishedBookReaction
+
+    bea = befriend(c, ANA, BEA)
+    cat, _, _ = make_book(c, ANA)
+    pb = data(publish(c, ANA, cat), 201)
+    data(c.post(BEA, f"/api/book-publications/{pb['id']}/react", json={"reaction": "gracias"}))
+    gid = data(send(c, ANA, cat, [bea]), 201)["id"]
+    before = data(c.get(BEA, f"/api/book-gifts/{gid}/read-payload"))
+    with app.app_context():
+        assert BookCopy.query.count() == 2  # one for the publication, one for the gift
+        db.session.delete(User.query.filter_by(email="ana@example.com").first())
+        db.session.commit()
+        assert PublishedBook.query.count() == 0 and PublishedBookReaction.query.count() == 0
+        assert BookGift.query.count() == 1
+        assert BookCopy.query.count() == 1  # only the gift's copy is kept
+        assert BookCopyMedia.query.filter(BookCopyMedia.copy_id != BookGift.query.first().copy_id).count() == 0
+    assert c.get(BEA, f"/api/book-publications/{pb['id']}").status_code == 404
+    assert data(c.get(BEA, "/api/book-publications"))["items"] == []
+    after = data(c.get(BEA, f"/api/book-gifts/{gid}/read-payload"))
+    assert after == before
+    assert c.get(BEA, media_urls(after)[0]).status_code == 200
+    # the gift's sender name survives account deletion
+    assert data(c.get(BEA, f"/api/book-gifts/{gid}"))["sender"]["name"]

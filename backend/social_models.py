@@ -400,3 +400,32 @@ class BookGiftRecipient(db.Model):
     read_at = db.Column(db.DateTime)
     hidden_at = db.Column(db.DateTime)
     __table_args__ = (db.UniqueConstraint("gift_id", "recipient_id", name="uq_book_gift_recipient"),)
+
+
+# ── deleting an account ───────────────────────────────────────────────────
+
+
+def purge_author_books(connection, user_id):
+    """When an account is deleted its published books go (reactions and replies with them) and so do
+    the frozen copies nobody else keeps. A copy that was sent as a gift stays with its recipients."""
+    from sqlalchemy import text
+
+    p = {"u": user_id}
+    connection.execute(text("DELETE FROM published_books WHERE author_id = :u"), p)
+    connection.execute(text(
+        "DELETE FROM book_copies WHERE owner_id = :u"
+        " AND id NOT IN (SELECT copy_id FROM book_gifts)"
+        " AND id NOT IN (SELECT copy_id FROM published_books)"), p)
+
+
+def _install_account_hook():
+    from sqlalchemy import event
+
+    from models import User
+
+    @event.listens_for(User, "before_delete")
+    def _retire_books(mapper, connection, user):  # noqa: ARG001
+        purge_author_books(connection, user.id)
+
+
+_install_account_hook()
