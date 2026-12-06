@@ -1,5 +1,6 @@
 // Writer's Studio helpers: API calls, local drafts, text statistics, image prep.
 import { api, ApiError, authHeaders } from './api'
+import { plainText } from './studioBlocks'
 
 export const studioApi = {
   overview: () => api.get('/studio'),
@@ -32,7 +33,9 @@ export const studioApi = {
 
 // ─── text statistics ────────────────────────────────────────────────────────
 
-export function textStats(text = '') {
+export function textStats(content = '') {
+  // pictures and audios are marker lines: only the text is counted
+  const text = plainText(content)
   const words = (text.match(/\S+/g) || []).length
   return {
     words,

@@ -56,7 +56,7 @@ export default function CoverPicker({ open, onClose, writing, category, onSelect
     const res = await deleteImage(img.id, confirmImg === img.id)
     if (res.inUse) {
       setConfirmImg(img.id)
-      toast(`Es la portada de ${res.inUse} escrito(s). Pulsa de nuevo para borrarla igualmente.`, { tone: 'info' })
+      toast(`Se usa en ${res.inUse} escrito(s). Pulsa de nuevo para borrarla igualmente.`, { tone: 'info' })
     } else if (res.ok) {
       setConfirmImg(null)
       if (writing?.cover?.id === img.id) await onSelect(null, { silent: true })

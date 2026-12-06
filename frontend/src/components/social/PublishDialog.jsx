@@ -8,7 +8,8 @@ import { AUDIENCES, newKey, publicationsApi, when } from '../../lib/social'
 import { studioApi } from '../../lib/studio'
 import { useStore } from '../../store/useStore'
 import { useStudio } from '../../store/useStudio'
-import { publish as copy } from '../../lib/copy'
+import { plainText } from '../../lib/studioBlocks'
+import { publish as copy, studioMedia as mediaCopy } from '../../lib/copy'
 
 /**
  * "Publicar en Tertulia" from the studio. Two moments:
@@ -67,7 +68,8 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
 
   const { writing, publication } = state
   const category = writing && categories.find((c) => c.id === writing.categoryId)
-  const empty = writing && !(writing.content || '').trim()
+  const empty = writing && !plainText(writing.content || '').trim()
+  const hasMedia = !!writing && (writing.content || '').includes('[[')
 
   const publishNow = async () => {
     const res = await run('publish', () => publicationsApi.publish({ writingId, audience, title, intro, clientKey: key.current }))
@@ -158,7 +160,8 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
           </div>
           <h3 className="typed mb-4 text-center text-[15px] font-bold tracking-[0.1em] uppercase">{title || 'Sin título'}</h3>
           {intro.trim() && <p className="typed mb-4 text-[13px] italic opacity-80">{intro.trim()}</p>}
-          <div className="typed text-[14px] leading-[1.75] break-words whitespace-pre-wrap">{writing.content}</div>
+          <div className="typed text-[14px] leading-[1.75] break-words whitespace-pre-wrap">{plainText(writing.content)}</div>
+          {hasMedia && <p className="mt-4 text-xs text-ink-3">{mediaCopy.notShared}</p>}
         </div>
         <label className="block">
           <span className="kicker mb-1.5 block">{copy.titleLabel}</span>

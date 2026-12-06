@@ -17,10 +17,16 @@ export default function AudioBlock({ src, title = 'Audio' }) {
       setTime(a.currentTime)
       setDur(a.duration)
     }
+    const stop = () => setPlaying(false)
     a.addEventListener('timeupdate', sync)
     a.addEventListener('loadedmetadata', sync)
-    a.addEventListener('ended', () => setPlaying(false))
-    return () => a.pause()
+    a.addEventListener('ended', stop)
+    return () => {
+      a.removeEventListener('timeupdate', sync)
+      a.removeEventListener('loadedmetadata', sync)
+      a.removeEventListener('ended', stop)
+      a.pause()
+    }
   }, [src])
 
   const toggle = () => {

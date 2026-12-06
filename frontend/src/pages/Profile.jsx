@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { ChartColumn, Download, Mail, Moon, RotateCcw, Search, Sun, Trash2, Upload, X } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import { api } from '../lib/api'
+import { studioMedia as mediaCopy } from '../lib/copy'
 import { PageTitle, Spinner } from '../components/ui/Bits'
 import BookPage from '../components/ui/BookPage'
 import { ConfirmDialog } from '../components/ui/Dialog'
@@ -105,6 +106,11 @@ export default function Profile() {
   const [dirtyPrefs, setDirtyPrefs] = useState(false)
   const [confirmWipe, setConfirmWipe] = useState(false)
   const fileRef = useRef(null)
+  const [withMedia, setWithMedia] = useState(true)
+  const [mediaSize, setMediaSize] = useState(null)
+  useEffect(() => {
+    api.get('/studio/media-size').then(setMediaSize).catch(() => {})
+  }, [])
 
   const arche = insights?.archetype
   const taste = insights?.taste
@@ -116,7 +122,7 @@ export default function Profile() {
 
   const exportData = async () => {
     try {
-      const data = await api.get('/export', { images: 1 })
+      const data = await api.get('/export', withMedia ? { images: 1, audio: 1 } : {})
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
@@ -141,6 +147,10 @@ export default function Profile() {
       if (e.status === 409 && e.payload?.needsConfirm) {
         // The account already has data: ask before replacing it.
         setPendingImport({ data: JSON.parse(await file.text()), books: e.payload.books, writings: e.payload.writings })
+        return
+      }
+      if (e.status === 413) {
+        toast('La copia pesa demasiado para restaurarla de una vez (máximo 32 MB). Expórtala sin imágenes ni audios.', { tone: 'error' })
         return
       }
       toast(e instanceof SyntaxError ? 'El archivo no es un JSON válido.' : e.message, { tone: 'error' })
@@ -408,6 +418,15 @@ export default function Profile() {
             <Trash2 size={15} /> Borrar todos mis datos
           </button>
         </div>
+        {mediaSize && mediaSize.estimatedBackup > 0 && (
+          <label className="mt-3 flex items-start gap-2 text-sm text-ink-2">
+            <input type="checkbox" className="mt-1" checked={withMedia} onChange={(e) => setWithMedia(e.target.checked)} />
+            <span>
+              {mediaCopy.backupWithMedia}.{' '}
+              <span className="text-ink-3">{mediaCopy.backupMediaSize(Math.max(0.1, mediaSize.estimatedBackup / 1024 / 1024).toFixed(1), mediaSize.estimatedBackup > mediaSize.importLimit)}</span>
+            </span>
+          </label>
+        )}
         <p className="mt-3 text-xs text-ink-3">La copia incluye libros, listas, perfil, tu actividad de lectura, escritos del Estudio y sus portadas. Importar en una cuenta con datos te pide confirmación antes de reemplazarlos.</p>
       </Panel>
 

@@ -768,6 +768,157 @@ input[type="range"].slider::-moz-range-thumb {
   transition: top 90ms ease-out, opacity 200ms;
 }
 
+/* ─── Pictures and tapes pasted on the typewriter page ────────────────────────
+   Each one sits exactly over its marker line and the empty lines reserved under it. */
+.media-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.media-block {
+  position: absolute;
+  left: -0.5rem;
+  right: -0.5rem;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.35rem 0.5rem;
+  min-width: 0;
+  background: var(--sheet);
+  color: var(--typed);
+  pointer-events: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.media-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  opacity: 0.8;
+}
+
+/* a photograph held with paper corners */
+.media-photo {
+  background: color-mix(in srgb, var(--sheet) 94%, #8a6b3f);
+  box-shadow: inset 0 0 0 1px rgba(90, 65, 35, 0.12);
+  border-radius: 2px;
+}
+.photo-frame {
+  position: relative;
+  flex: none;
+  display: block;
+  height: 100%;
+  max-width: min(14rem, 46%);
+  padding: 5px;
+  background: #fbf6ea;
+  box-shadow: 0 2px 7px rgba(45, 28, 10, 0.4);
+  transform: rotate(-1.3deg);
+}
+.photo-frame img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  filter: sepia(0.12) contrast(0.97);
+}
+.photo-frame .corner {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  background: #3a2b1d;
+  opacity: 0.85;
+}
+.photo-frame .corner.tl { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.photo-frame .corner.tr { top: 0; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.photo-frame .corner.bl { bottom: 0; left: 0; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.photo-frame .corner.br { bottom: 0; right: 0; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.media-photo figcaption {
+  flex: 1;
+  min-width: 0;
+  align-self: flex-end;
+  padding-bottom: 0.5rem;
+}
+.media-missing {
+  flex: 1;
+  opacity: 0.6;
+  font-style: italic;
+}
+
+/* an audio on a strip of tape, with a small gramophone */
+.media-tape {
+  padding: 0;
+}
+.tape-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.3rem 0;
+  padding: 0.45rem 1.1rem 0.45rem 0.9rem;
+  background: rgba(228, 196, 118, 0.62);
+  box-shadow: 0 1px 3px rgba(60, 40, 15, 0.28);
+  transform: rotate(-0.5deg);
+  clip-path: polygon(0 4%, 1.5% 0, 3% 6%, 4.5% 0, 100% 0, 98.5% 100%, 97% 94%, 95.5% 100%, 0 100%);
+}
+.tape-icon { flex: none; opacity: 0.75; }
+.tape-play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--typed);
+  color: var(--sheet);
+}
+.tape-play:disabled { opacity: 0.35; }
+.tape-title { flex: 1; font-weight: 600; opacity: 0.9; }
+.tape-time { flex: none; opacity: 0.65; font-size: 12px; }
+
+/* edit / remove: shown on hover or keyboard focus, always on touch screens */
+.media-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.media-block:hover .media-actions,
+.media-block:focus-within .media-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .media-actions { opacity: 0.85; }
+}
+.media-actions button,
+.media-edit button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(58, 43, 29, 0.1);
+}
+.media-edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.3rem; }
+.media-edit input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px; /* no zoom on iOS */
+  padding: 0.3rem 0.5rem;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(58, 43, 29, 0.25);
+  border-radius: 6px;
+  color: inherit;
+}
+@media (max-width: 640px) {
+  .photo-frame { max-width: 52%; }
+}
+
 /* Chrome that fades away in focus mode */
 .studio-chrome {
   transition: opacity 0.45s var(--ease-book), transform 0.45s var(--ease-book);

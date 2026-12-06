@@ -16,6 +16,7 @@ import sansRegular from '@expo-google-fonts/instrument-sans/400Regular/Instrumen
 import sansSemi from '@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf?url'
 import sansItalic from '@expo-google-fonts/instrument-sans/400Regular_Italic/InstrumentSans_400Regular_Italic.ttf?url'
 import { lifespan, pubLine } from './poetry'
+import { parseBlocks } from './studioBlocks'
 
 const hex = (h) => {
   const n = parseInt(h.slice(1), 16)
@@ -270,6 +271,30 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
   return doc.save()
 }
 
+/** Fit an image inside a box without enlarging it past its own pixels (1px = 0.75pt). */
+export function fitImage(w, h, maxW, maxH) {
+  if (!w || !h) return { width: 0, height: 0 }
+  const k = Math.min(1, maxW / w, maxH / h)
+  return { width: w * k, height: h * k }
+}
+
+/** Fetch a studio image and give pdf-lib something it can embed (png/jpg as is; webp/gif through a canvas). */
+async function loadStudioImage(doc, token) {
+  const res = await fetch(`/api/studio/media/${token}`)
+  if (!res.ok) throw new Error('missing')
+  const blob = await res.blob()
+  const buf = new Uint8Array(await blob.arrayBuffer())
+  if (buf[0] === 0x89 && buf[1] === 0x50) return doc.embedPng(buf)
+  if (buf[0] === 0xff && buf[1] === 0xd8) return doc.embedJpg(buf)
+  const bmp = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = bmp.width
+  canvas.height = bmp.height
+  canvas.getContext('2d').drawImage(bmp, 0, 0)
+  const png = await new Promise((r) => canvas.toBlob(r, 'image/png'))
+  return doc.embedPng(new Uint8Array(await png.arrayBuffer()))
+}
+
 /**
  * PDF (A5) of one of the user's own writings, with an optional header line at the
  * top of every page and an optional signature/footer at the end of the text.
@@ -342,18 +367,56 @@ export async function buildWritingPdf({ title, content, header = '', footer = ''
   }
 
   const spaceW = body.widthOfTextAtSize(' ', size)
-  for (const raw of sanitize(content).replace(/\r\n?/g, '\n').split('\n')) {
-    if (!raw.trim()) {
-      y -= lh * 0.75
-      continue
+  const writeText = (text) => {
+    for (const raw of sanitize(text).replace(/\r\n?/g, '\n').split('\n')) {
+      if (!raw.trim()) {
+        y -= lh * 0.75
+        continue
+      }
+      const m = /^( *)(.*)$/.exec(raw)
+      const indent = Math.min(m[1].length * spaceW * 0.9, measure * 0.4)
+      wrap(m[2], body, size, measure - indent).forEach((p, i) => {
+        if (y < bottom) newPage()
+        draw(p, { x: M.left + indent + (i ? size * 1.6 : 0) })
+        y -= lh
+      })
     }
-    const m = /^( *)(.*)$/.exec(raw)
-    const indent = Math.min(m[1].length * spaceW * 0.9, measure * 0.4)
-    wrap(m[2], body, size, measure - indent).forEach((p, i) => {
+  }
+  const note = (label, font = italic, color = soft) => {
+    for (const l of wrap(sanitize(label), font, size - 1, measure)) {
       if (y < bottom) newPage()
-      draw(p, { x: M.left + indent + (i ? size * 1.6 : 0) })
-      y -= lh
-    })
+      draw(l, { font, sz: size - 1, color, align: 'center' })
+      y -= lh * 0.9
+    }
+  }
+  for (const block of parseBlocks(content)) {
+    if (block.type === 'text') {
+      writeText(block.text)
+      y -= lh * 0.4
+    } else if (block.type === 'audio') {
+      y -= lh * 0.3
+      note(`[Audio${block.title ? `: ${block.title}` : ''}]`)
+      y -= lh * 0.3
+    } else {
+      let img = null
+      try {
+        img = await loadStudioImage(doc, block.token)
+      } catch {
+        img = null
+      }
+      if (!img) {
+        note('[Imagen no disponible]')
+        continue
+      }
+      const maxH = PAGE.h - M.top - bottom - lh * 3
+      const { width, height } = fitImage(img.width * 0.75, img.height * 0.75, measure, Math.min(maxH, 300))
+      if (y - height < bottom) newPage()
+      y -= height
+      page.drawImage(img, { x: (PAGE.w - width) / 2, y, width, height })
+      y -= lh * 0.5
+      if (block.caption) note(block.caption)
+      y -= lh * 0.5
+    }
   }
 
   // signature / footer
