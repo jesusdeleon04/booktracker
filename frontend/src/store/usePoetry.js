@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import { cloud, guest, cloudAvailable } from '../lib/poetryCloud'
 import { auth as authCopy } from '../lib/copy'
+import { syncCollection, trackPoem } from '../lib/signals'
+import { useStore } from './useStore'
 
 let initialised = false
 
@@ -44,6 +46,7 @@ export const usePoetry = create((set, get) => ({
     try {
       const { categories, items } = await get().adapter().load()
       set({ categories, items, status: 'ready' })
+      syncCollection(items, categories)
     } catch (err) {
       set({ status: 'error', error: err.message })
     }
@@ -54,6 +57,8 @@ export const usePoetry = create((set, get) => ({
   async save(rec, categoryId = null) {
     const item = await get().adapter().save(rec, { categoryId })
     set((s) => ({ items: [item, ...s.items.filter((i) => i.id !== item.id && i.pid !== item.pid)] }))
+    trackPoem(item.pid, rec, 'save', { category: get().categories.find((c) => c.id === categoryId)?.name })
+    useStore.getState().refreshShelves()
     return item
   },
 
@@ -63,6 +68,10 @@ export const usePoetry = create((set, get) => ({
     try {
       const updated = await get().adapter().update(item, patch)
       set((s) => ({ items: s.items.map((i) => (i.id === item.id ? { ...updated, notes: i.notes } : i)) }))
+      if ('isFavorite' in patch) {
+        trackPoem(item.pid, patch.isFavorite ? updated : null, patch.isFavorite ? 'favorite' : 'unfavorite')
+        useStore.getState().refreshShelves()
+      }
       return updated
     } catch (err) {
       set({ items: before })
@@ -75,10 +84,13 @@ export const usePoetry = create((set, get) => ({
   async remove(item) {
     await get().adapter().remove(item)
     set((s) => ({ items: s.items.filter((i) => i.id !== item.id) }))
+    trackPoem(item.pid, null, 'unsave')
+    useStore.getState().refreshShelves()
   },
 
   async addNote(item, body) {
     const note = await get().adapter().addNote(item, body)
+    trackPoem(item.pid, item, 'note') // that a note exists, never what it says
     set((s) => ({ items: s.items.map((i) => (i.id === item.id ? { ...i, notes: [...(i.notes || []), note] } : i)) }))
     return note
   },

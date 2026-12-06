@@ -5,6 +5,8 @@ import Cover from './Cover'
 import { useStore } from '../../store/useStore'
 import { authorsLine } from '../../lib/format'
 import { books as copy } from '../../lib/copy'
+import { useImpression } from '../../hooks/useSignals'
+import { bookKey, trackBook } from '../../lib/signals'
 import ShareBookButton from '../social/ShareBookButton'
 
 export function useQuickAdd() {
@@ -21,13 +23,16 @@ export function useQuickAdd() {
 }
 
 /** Recommendation / catalog card: cover, why it fits, quick actions. */
-export default function RecCard({ item, index = 0, width = 'w-[164px] sm:w-[184px]', showReason = true, showDescription = false, onDismiss }) {
+export default function RecCard({ item, index = 0, width = 'w-[164px] sm:w-[184px]', showReason = true, showDescription = false, onDismiss, shelf }) {
   const openPreview = useStore((s) => s.openPreview)
   const inLibrary = useStore((s) => s.findInLibrary(item))
   const feedback = useStore((s) => s.feedback)
   const toast = useStore((s) => s.toast)
   const quickAdd = useQuickAdd()
   const [busy, setBusy] = useState(false)
+  // Only cards of a recommendation shelf count as "seen".
+  const seenRef = useImpression(shelf ? `${shelf}|${bookKey(item)}` : null, () => trackBook(item, 'impression', { shelf }))
+  const open = () => openPreview(item, { reasons: item.reasons, shelf })
 
   const dismiss = async (e) => {
     e.stopPropagation()
@@ -46,6 +51,8 @@ export default function RecCard({ item, index = 0, width = 'w-[164px] sm:w-[184p
 
   return (
     <motion.article
+      ref={seenRef}
+      layout="position"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 10) * 0.04, duration: 0.5, ease: [0.2, 0.75, 0.2, 1] }}
@@ -54,8 +61,8 @@ export default function RecCard({ item, index = 0, width = 'w-[164px] sm:w-[184p
       <div
         role="button"
         tabIndex={0}
-        onClick={() => openPreview(item, { reasons: item.reasons })}
-        onKeyDown={(e) => e.key === 'Enter' && openPreview(item, { reasons: item.reasons })}
+        onClick={open}
+        onKeyDown={(e) => e.key === 'Enter' && open()}
         className="relative cursor-pointer"
         aria-label={`Ver ${item.title}`}
       >
@@ -90,7 +97,7 @@ export default function RecCard({ item, index = 0, width = 'w-[164px] sm:w-[184p
       <div className="mt-3 px-0.5">
         <h3
           className="cursor-pointer font-display text-[15px] leading-snug line-clamp-2 hover:text-accent"
-          onClick={() => openPreview(item, { reasons: item.reasons })}
+          onClick={open}
         >
           {item.title}
         </h3>

@@ -5,6 +5,7 @@ import { RefreshCw } from 'lucide-react'
 import { useStore } from './store/useStore'
 import { usePoetry } from './store/usePoetry'
 import { api } from './lib/api'
+import { setUploadLimitMb } from './lib/bookUpload'
 import { supabase } from './lib/supabase'
 import LoginScreen from './components/auth/LoginScreen'
 import AppShell, { Wordmark } from './components/layout/AppShell'
@@ -22,6 +23,8 @@ const Stats = lazy(() => import('./pages/Stats'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
 const Privacy = lazy(() => import('./pages/Privacy'))
+const ReadPage = lazy(() => import('./pages/ReadPage'))
+const StudioBook = lazy(() => import('./pages/studio/BookSheet'))
 const Studio = lazy(() => import('./pages/studio/Studio'))
 const StudioEditor = lazy(() => import('./pages/studio/Editor'))
 const Poetry = lazy(() => import('./pages/poetry/Poetry'))
@@ -30,12 +33,17 @@ const PoemView = lazy(() => import('./pages/poetry/PoemView'))
 const PoetAuthor = lazy(() => import('./pages/poetry/PoetAuthor'))
 const PoetList = lazy(() => import('./pages/poetry/PoetList'))
 const PoetryCollection = lazy(() => import('./pages/poetry/PoetryCollection'))
+const PoetryBooks = lazy(() => import('./pages/poetry/PoetryBooks'))
+const PoetryBook = lazy(() => import('./pages/poetry/PoetryBook'))
+const PoetryAnthology = lazy(() => import('./pages/poetry/PoetryAnthology'))
 const Tertulia = lazy(() => import('./pages/social/Tertulia'))
 const Correspondence = lazy(() => import('./pages/social/Correspondence'))
 const LetterView = lazy(() => import('./pages/social/LetterView'))
 const Gifts = lazy(() => import('./pages/social/Gifts'))
 const Friends = lazy(() => import('./pages/social/Friends'))
 const Writings = lazy(() => import('./pages/social/Writings'))
+const Books = lazy(() => import('./pages/social/Books'))
+const BookView = lazy(() => import('./pages/social/BookView'))
 const WritingView = lazy(() => import('./pages/social/WritingView'))
 const Notices = lazy(() => import('./pages/social/Notices'))
 const MyCard = lazy(() => import('./pages/social/MyCard'))
@@ -94,6 +102,7 @@ export default function App() {
       .then((c) => {
         // The Tertulia (friends, letters) only exists with real accounts.
         useStore.setState({ authRequired: !!c.authRequired })
+        setUploadLimitMb(c.maxUploadMb) // the upload dialog warns before sending a book the server would refuse
         setCfg(c)
       })
   }, [])
@@ -136,6 +145,8 @@ export default function App() {
         <Route path="/bienvenida" element={<Onboarding />} />
         <Route path="/descubrir/inmersivo" element={<Feed />} />
         <Route path="/estudio/escrito/:id" element={<StudioEditor />} />
+        <Route path="/estudio/libro/:categoryId" element={<StudioBook />} />
+        <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
@@ -153,12 +164,17 @@ export default function App() {
           <Route path="poesia/autor/:qid" element={<PoetAuthor />} />
           <Route path="poesia/poetas" element={<PoetList />} />
           <Route path="poesia/coleccion" element={<PoetryCollection />} />
+          <Route path="poesia/libros" element={<PoetryBooks />} />
+          <Route path="poesia/libro/:id" element={<PoetryBook />} />
+          <Route path="poesia/antologia/:key" element={<PoetryAnthology />} />
           {cfg.authRequired && (
             <Route path="tertulia" element={<Tertulia />}>
               <Route index element={<Correspondence />} />
               <Route path="obsequios" element={<Gifts />} />
               <Route path="escritos" element={<Writings />} />
               <Route path="escritos/:id" element={<WritingView />} />
+              <Route path="libros" element={<Books />} />
+              <Route path="libros/:kind/:id" element={<BookView />} />
               <Route path="amigos" element={<Friends />} />
               <Route path="avisos" element={<Notices />} />
               <Route path="ficha" element={<MyCard />} />

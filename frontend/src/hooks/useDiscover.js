@@ -15,7 +15,7 @@ export function useDiscoverPlan() {
     async (seed = 0) => {
       setDiscover({ plan: null, sections: {}, seed, version: useStore.getState().libraryVersion })
       try {
-        const data = await api.discoverPlan()
+        const data = await api.discoverPlan(seed)
         setDiscover({ plan: data.sections, signals: data.signals })
       } catch (e) {
         toast(e.message, { tone: 'error' })
@@ -26,7 +26,8 @@ export function useDiscoverPlan() {
   )
 
   useEffect(() => {
-    if (discover.version !== libraryVersion || !discover.plan) load(discover.seed || 0)
+    if (!discover.plan) load(discover.seed || 0)
+    else if (discover.version !== libraryVersion) useStore.getState().refreshShelves()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

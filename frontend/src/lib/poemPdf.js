@@ -6,6 +6,7 @@
 // this module refuses to build an empty or reference-only PDF.
 import { PDFDocument, rgb, degrees } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
+import { authHeaders } from './api'
 import ebRegular from '@expo-google-fonts/eb-garamond/400Regular/EBGaramond_400Regular.ttf?url'
 import ebItalic from '@expo-google-fonts/eb-garamond/400Regular_Italic/EBGaramond_400Regular_Italic.ttf?url'
 import cormorantMedium from '@expo-google-fonts/cormorant-garamond/500Medium/CormorantGaramond_500Medium.ttf?url'
@@ -16,8 +17,9 @@ import sansRegular from '@expo-google-fonts/instrument-sans/400Regular/Instrumen
 import sansSemi from '@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf?url'
 import sansItalic from '@expo-google-fonts/instrument-sans/400Regular_Italic/InstrumentSans_400Regular_Italic.ttf?url'
 import { lifespan, pubLine } from './poetry'
+import { parseBlocks } from './studioBlocks'
 
-const hex = (h) => {
+export const hex = (h) => {
   const n = parseInt(h.slice(1), 16)
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255)
 }
@@ -47,11 +49,11 @@ export const PDF_STYLES = {
   },
 }
 
-const PAGE = { w: 419.53, h: 595.28 } // A5 in points
-const M = { top: 62, bottom: 66, left: 54, right: 46 }
+export const PAGE = { w: 419.53, h: 595.28 } // A5 in points
+export const M = { top: 62, bottom: 66, left: 54, right: 46 }
 
 const cache = new Map()
-async function fontBytes(url) {
+export async function fontBytes(url) {
   if (!cache.has(url)) {
     cache.set(
       url,
@@ -66,7 +68,7 @@ async function fontBytes(url) {
 
 export class UnsupportedScriptError extends Error {}
 
-function wrap(text, font, size, maxWidth) {
+export function wrap(text, font, size, maxWidth) {
   const words = text.split(/(\s+)/)
   const lines = []
   let current = ''
@@ -94,7 +96,7 @@ function wrap(text, font, size, maxWidth) {
   })
 }
 
-function sanitize(s) {
+export function sanitize(s) {
   // Drop zero-width marks; spell out Latin ligatures (U+FB00-FB06), which fontkit spaces badly.
   return (s || '').replace(/\t/g, '    ').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/[\ufb00-\ufb06]/g, (c) => c.normalize('NFKC'))
 }
@@ -239,6 +241,8 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
     rec.attribution,
     `Estado de derechos: ${r.label}${r.jurisdictionLabel ? ` (${r.jurisdictionLabel})` : ''}. ${r.explanation || ''}`,
     r.license ? `Licencia: ${r.license}${r.licenseUrl ? ` — ${r.licenseUrl}` : ''}` : null,
+    // Some sources ask for their notice to travel with the text (Project Gutenberg).
+    rec.source?.licenseUrl ? `${rec.source.note} ${rec.source.licenseUrl}` : null,
     `Edición generada con BookTracker el ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
   ].filter(Boolean)
   const cs = 7.4
@@ -266,6 +270,32 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
   doc.setProducer('BookTracker (pdf-lib)')
   doc.setLanguage(rec.lang || 'es')
   return doc.save()
+}
+
+/** Fit an image inside a box without enlarging it past its own pixels (1px = 0.75pt). */
+export function fitImage(w, h, maxW, maxH) {
+  if (!w || !h) return { width: 0, height: 0 }
+  const k = Math.min(1, maxW / w, maxH / h)
+  return { width: w * k, height: h * k }
+}
+
+/** Fetch a studio image and give pdf-lib something it can embed (png/jpg as is; webp/gif through a canvas). */
+export async function loadStudioImage(doc, tokenOrUrl) {
+  // a friend's frozen book serves its pictures only with the session; the author's own use the token URL
+  const priv = typeof tokenOrUrl === 'string' && tokenOrUrl.startsWith('/api/book-')
+  const res = await fetch(priv ? tokenOrUrl : `/api/studio/media/${tokenOrUrl}`, priv ? { headers: authHeaders() } : undefined)
+  if (!res.ok) throw new Error('missing')
+  const blob = await res.blob()
+  const buf = new Uint8Array(await blob.arrayBuffer())
+  if (buf[0] === 0x89 && buf[1] === 0x50) return doc.embedPng(buf)
+  if (buf[0] === 0xff && buf[1] === 0xd8) return doc.embedJpg(buf)
+  const bmp = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = bmp.width
+  canvas.height = bmp.height
+  canvas.getContext('2d').drawImage(bmp, 0, 0)
+  const png = await new Promise((r) => canvas.toBlob(r, 'image/png'))
+  return doc.embedPng(new Uint8Array(await png.arrayBuffer()))
 }
 
 /**
@@ -340,18 +370,56 @@ export async function buildWritingPdf({ title, content, header = '', footer = ''
   }
 
   const spaceW = body.widthOfTextAtSize(' ', size)
-  for (const raw of sanitize(content).replace(/\r\n?/g, '\n').split('\n')) {
-    if (!raw.trim()) {
-      y -= lh * 0.75
-      continue
+  const writeText = (text) => {
+    for (const raw of sanitize(text).replace(/\r\n?/g, '\n').split('\n')) {
+      if (!raw.trim()) {
+        y -= lh * 0.75
+        continue
+      }
+      const m = /^( *)(.*)$/.exec(raw)
+      const indent = Math.min(m[1].length * spaceW * 0.9, measure * 0.4)
+      wrap(m[2], body, size, measure - indent).forEach((p, i) => {
+        if (y < bottom) newPage()
+        draw(p, { x: M.left + indent + (i ? size * 1.6 : 0) })
+        y -= lh
+      })
     }
-    const m = /^( *)(.*)$/.exec(raw)
-    const indent = Math.min(m[1].length * spaceW * 0.9, measure * 0.4)
-    wrap(m[2], body, size, measure - indent).forEach((p, i) => {
+  }
+  const note = (label, font = italic, color = soft) => {
+    for (const l of wrap(sanitize(label), font, size - 1, measure)) {
       if (y < bottom) newPage()
-      draw(p, { x: M.left + indent + (i ? size * 1.6 : 0) })
-      y -= lh
-    })
+      draw(l, { font, sz: size - 1, color, align: 'center' })
+      y -= lh * 0.9
+    }
+  }
+  for (const block of parseBlocks(content)) {
+    if (block.type === 'text') {
+      writeText(block.text)
+      y -= lh * 0.4
+    } else if (block.type === 'audio') {
+      y -= lh * 0.3
+      note(`[Audio${block.title ? `: ${block.title}` : ''}]`)
+      y -= lh * 0.3
+    } else {
+      let img = null
+      try {
+        img = await loadStudioImage(doc, block.token)
+      } catch {
+        img = null
+      }
+      if (!img) {
+        note('[Imagen no disponible]')
+        continue
+      }
+      const maxH = PAGE.h - M.top - bottom - lh * 3
+      const { width, height } = fitImage(img.width * 0.75, img.height * 0.75, measure, Math.min(maxH, 300))
+      if (y - height < bottom) newPage()
+      y -= height
+      page.drawImage(img, { x: (PAGE.w - width) / 2, y, width, height })
+      y -= lh * 0.5
+      if (block.caption) note(block.caption)
+      y -= lh * 0.5
+    }
   }
 
   // signature / footer
@@ -426,7 +494,7 @@ export function printPoem(rec) {
   w.document.write(`<!doctype html><html lang="${esc(rec.lang)}"><head><meta charset="utf-8"><title>${esc(rec.title)}</title>
 <style>@page{size:A5;margin:18mm 16mm}body{font-family:Georgia,serif;color:#2a1e15;line-height:1.55}h1{font-weight:500;margin:0 0 4px}
 .by{color:#9c5a22;font-style:italic;margin-bottom:22px}.gap{height:.9em}.colo{margin-top:28px;font-size:9px;color:#7a6650;font-style:italic}</style></head>
-<body><h1>${esc(rec.title)}</h1><div class="by">${esc(rec.author?.name || '')}</div>${body}<p class="colo">${esc(rec.attribution)}<br>${esc(rec.rights.label)} · ${esc(rec.rights.explanation)}</p>
+<body><h1>${esc(rec.title)}</h1><div class="by">${esc(rec.author?.name || '')}</div>${body}<p class="colo">${esc(rec.attribution)}<br>${esc(rec.rights.label)} · ${esc(rec.rights.explanation)}${rec.source?.licenseUrl ? `<br>${esc(rec.source.note)} ${esc(rec.source.licenseUrl)}` : ''}</p>
 <script>window.onload=()=>{window.print()}</script></body></html>`)
   w.document.close()
 }

@@ -12,6 +12,8 @@ import { api } from '../../lib/api'
 import { useStore } from '../../store/useStore'
 import { STATUS, authorsLine, languageNote } from '../../lib/format'
 import ShareBookButton from '../social/ShareBookButton'
+import { useDwell } from '../../hooks/useSignals'
+import { bookKey, trackBook } from '../../lib/signals'
 
 function Meta({ label, value }) {
   if (!value) return null
@@ -29,12 +31,12 @@ export default function BookPreview() {
   const close = useStore((s) => s.closePreview)
   return (
     <Sheet open={!!preview} onClose={close} label="Ficha del libro">
-      {preview && <PreviewBody key={preview.item.id} item={preview.item} reasons={preview.reasons} onClose={close} />}
+      {preview && <PreviewBody key={preview.item.id} item={preview.item} reasons={preview.reasons} shelf={preview.shelf} onClose={close} />}
     </Sheet>
   )
 }
 
-function PreviewBody({ item, reasons, onClose }) {
+function PreviewBody({ item, reasons, shelf, onClose }) {
   const navigate = useNavigate()
   const genreMap = useStore((s) => s.genreMap)
   const addBook = useStore((s) => s.addBook)
@@ -48,6 +50,9 @@ function PreviewBody({ item, reasons, onClose }) {
   const [similar, setSimilar] = useState(null)
   const [adding, setAdding] = useState(null)
   const [expanded, setExpanded] = useState(false)
+
+  useEffect(() => trackBook(item, 'open', { shelf }), [item.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useDwell(bookKey(item), (seconds) => trackBook(item, 'dwell', { value: seconds, shelf }))
 
   useEffect(() => {
     let alive = true

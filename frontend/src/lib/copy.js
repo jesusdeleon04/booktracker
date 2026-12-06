@@ -138,6 +138,10 @@ export const books = {
     title: ['Tu manera de', 'leer'],
     genresHead: ['Géneros favoritos', 'Lo que más te llama'],
     basedOn: (signals, n) => `A partir de ${signals} señales y ${n} ${n === 1 ? 'libro' : 'libros'} de tu biblioteca`,
+    learning: {
+      label: 'Aprender de mi actividad',
+      hint: 'Lo que abres, lees, guardas y buscas ajusta las sugerencias. Si lo apagas, no se anota nada nuevo y no se usa lo anotado.',
+    },
   },
 }
 
@@ -149,7 +153,7 @@ export const discover = {
   kicker: 'Entre lectores',
   profileKicker: (archetype) => `Según tu perfil · ${archetype}`,
   title: ['Quizá', 'te interese'],
-  subWithSignals: 'Salen de catálogos reales y cada uno trae su porqué: tus géneros, tus temas, tus autores y lo que has valorado.',
+  subWithSignals: 'Salen de catálogos reales y cada uno trae su porqué: tus géneros, tus autores, lo que has valorado y lo que lees estos días.',
   subNoSignals: 'Cuando añadas libros o completes tu perfil, estas sugerencias empezarán a parecerse a ti.',
   topPick: 'el que más encaja contigo',
   another: 'Otras ideas',
@@ -176,6 +180,10 @@ export const poetry = {
   kicker: 'Biblioteca de poesía',
   title: ['Versos para', 'leer despacio'],
   sub: 'Algunos versos encuentran su lugar mucho después de haber sido escritos.',
+  forYouSub: 'Salen de Wikisource y PoetryDB, según tus libros y los poemas que guardas.',
+  becauseSub: 'Cerca de ese poema, por tema o por autor.',
+  booksSub: 'Libros digitalizados por Project Gutenberg, de autores cuya obra es libre en Colombia. El texto se trae al abrir cada libro.',
+  anthologiesSub: 'Reunidas a partir de poetas y libros de las fuentes.',
   collection: { title: ['Lo que has', 'guardado'], emptyTitle: 'Tu antología personal empieza aquí' },
 }
 
@@ -192,6 +200,70 @@ export const studio = {
     body: 'Basta con escribir la primera línea. Poemas, relatos, cartas que nunca enviarás, ideas de medianoche: todo se guarda solo mientras escribes, y vuelves exactamente donde lo dejaste.',
     cta: 'Empezar a escribir',
   },
+  loose: 'Sueltos',
+  looseHint: 'Escritos que aún no están en ningún libro.',
+  /** What deleting a writing says: which books it leaves, and that published copies do not change. */
+  deleteMessage: (title, books = []) => {
+    const names = books.map((b) => `«${b.name}»${b.guest ? ' (invitado)' : ''}`)
+    const where = names.length === 0 ? 'No está en ningún libro.' : `Desaparecerá también de ${names.length === 1 ? 'este libro' : 'estos libros'}: ${names.join(', ')}.`
+    return `«${title}» se borrará de tu estudio. ${where} Las copias ya publicadas o enviadas no cambian. Podrás deshacerlo durante unos segundos.`
+  },
+}
+
+/** Personalising the cover of a book: colour, image and ink of its spine. */
+export const look = {
+  open: 'Personalizar',
+  title: (name) => `Personalizar la portada de «${name}»`,
+  color: 'Color del lomo',
+  colorCustom: 'Elegir otro color',
+  colorName: (hex) => `Color ${hex}`,
+  ink: 'Texto del lomo',
+  inks: { auto: 'Automático', light: 'Claro', dark: 'Oscuro' },
+  inkNote: (ink, ratio) => `Texto ${ink === 'dark' ? 'oscuro' : ink === 'gold' ? 'dorado' : 'claro'} · contraste ${String(ratio).replace('.', ',')} a 1`,
+  inkOnImage: 'Sobre la imagen se añade un degradado detrás del título para que se lea.',
+  inkWarn: (ratio) => `Con este color el texto se lee mal (contraste ${String(ratio).replace('.', ',')} a 1).`,
+  inkUse: (ink) => `Usar texto ${ink === 'dark' ? 'oscuro' : 'claro'}`,
+  image: 'Imagen de portada',
+  upload: 'Subir imagen',
+  library: 'Mis imágenes',
+  libraryEmpty: 'Aún no has subido imágenes. Las que subas quedarán aquí para reutilizarlas.',
+  remove: 'Quitar imagen',
+  useImage: 'Usar esta imagen',
+  frameX: 'Encuadre horizontal',
+  frameY: 'Encuadre vertical',
+  reset: 'Restablecer',
+  save: 'Guardar',
+  cancel: 'Cancelar',
+  saved: 'Portada actualizada.',
+  hint: 'Tu portada se copia al publicar o enviar el libro; el color del lomo solo se ve en tu estantería.',
+  preview: 'Así se verá',
+}
+
+/** The shelf of «Mis libros» in the Studio. */
+export const shelf = {
+  title: 'Mis libros',
+  all: 'Todos',
+  loose: 'Sueltos',
+  looseHint: 'Escritos que aún no están en ningún libro.',
+  newBook: 'Nuevo libro',
+  newBookName: 'Nombre del libro',
+  create: 'Crear libro',
+  cancel: 'Cancelar',
+  slot: 'Un hueco en la balda para un libro nuevo',
+  empty: 'Tu estantería está vacía. Crea tu primer libro y empieza a llenarla.',
+  chapters: (n) => `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
+  frontCover: (name) => `Portada de «${name}»`,
+  spineLabel: (name, kind, n) => `${name}, ${kind || 'libro'}, ${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
+  open: 'Abrir libro',
+  openHint: 'Abre el libro: su orden, su portada y su vista de lectura.',
+  words: (n) => `${Number(n || 0).toLocaleString('es-ES')} palabras`,
+  statuses: { draft: 'Borrador', revised: 'Revisado', final: 'Terminado' },
+  guest: 'invitado',
+  excluded: 'fuera del libro',
+  noChapters: 'Este libro aún no tiene capítulos. Escribe un escrito nuevo o muévelo aquí desde sus ajustes.',
+  chaptersOf: (name) => `Capítulos de «${name}»`,
+  editions: { antigua: 'Antigua', clasica: 'Clásica', moderna: 'Moderna', mecanografiada: 'Mecanografiada', horaAzul: 'Hora azul' },
+  selected: (name, kind, n, edition) => [name, kind, `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`, edition && `edición ${edition}`].filter(Boolean).join(' · '),
 }
 
 /* ------------------------------------------------------------------ */
@@ -208,7 +280,7 @@ export const publish = {
   action: 'Publicar en Tertulia',
   manage: 'Publicado en Tertulia',
   title: 'Publicar en Tertulia',
-  intro: 'Esto es lo que verán. Tu escrito se publica tal cual: con su título, su categoría, sus saltos de línea y su portada.',
+  intro: 'Esto es lo que verán. Tu escrito se publica tal cual: con su título, su libro, sus saltos de línea y su portada.',
   titleLabel: 'Título',
   introLabel: 'Unas palabras de presentación (opcional)',
   introPlaceholder: 'Puedes dejarlo vacío: el escrito habla solo.',
@@ -285,4 +357,229 @@ export const tertulia = {
 
 export const errors = {
   server: `No hemos podido conectar con el servidor de ${brand.name}.`,
+}
+
+/* ------------------------------------------------------------------ */
+/* Libros subidos y Sala de lectura                                    */
+/* ------------------------------------------------------------------ */
+
+export const upload = {
+  // What a failed upload says when the server did not answer in JSON (a proxy or an old server).
+  failure: (status, limitMb) =>
+    status === 404 || status === 405
+      ? 'El servidor no reconoce la subida de libros: lo que está en marcha es una versión anterior. Reinícialo o vuelve a desplegarlo.'
+      : status === 413
+        ? limitMb
+          ? `El archivo supera el máximo de ${limitMb} MB que admite el servidor.`
+          : 'El archivo supera el límite que admite el servidor.'
+        : status === 502 || status === 503 || status === 504
+          ? `El servidor no respondió a tiempo (código ${status}). Si el archivo es grande, inténtalo otra vez; si se repite, avisa a quien administra el servidor.`
+          : `El servidor respondió con un error (${status}).`,
+  tab: 'Cargados',
+  button: 'Subir libro',
+  title: 'Subir libros',
+  drop: 'Suelta aquí tus libros',
+  hint: (mb) => `EPUB, PDF, MOBI/AZW3 o FB2, hasta ${mb} MB cada uno. Puedes soltar varios a la vez.`,
+  choose: 'Elegir archivos',
+  privacy: 'Tus archivos son copias personales: no se comparten por la Tertulia ni van en la exportación (la copia de seguridad lleva solo los datos de cada libro).',
+  queued: 'En cola…',
+  reading: 'Leyendo sus datos…',
+  uploading: 'Subiendo',
+  done: 'Listo: ya está en tu biblioteca.',
+  attached: 'Ya lo tenías en la biblioteca: le hemos añadido el archivo.',
+  duplicate: 'Este archivo ya estaba subido.',
+  failed: 'No se pudo subir. Inténtalo de nuevo.',
+  open: 'Abrir ficha',
+  dismiss: 'Quitar de la lista',
+  close: 'Listo',
+  empty: ['Aún no has subido ningún libro', 'Suelta un EPUB o un PDF y lo leerás aquí mismo, con una lámpara encendida y el sitio donde lo dejaste.'],
+  dropAnywhere: 'Suelta para subir',
+  complete: 'Completar datos',
+  completeHint: 'Hemos leído el archivo. ¿Traemos portada, sinopsis y géneros del catálogo?',
+}
+
+export const room = {
+  read: 'Leer',
+  resume: 'Seguir leyendo',
+  open: 'Abrir en la Sala de lectura',
+  loading: 'Encendiendo la lámpara…',
+  notFound: 'No encontramos ese libro. Quizá ya no está en tu biblioteca.',
+  noFile: 'Este libro no tiene archivo subido.',
+  failed: 'No se pudo abrir el libro.',
+  retry: 'Reintentar',
+  back: 'Volver a la ficha',
+  contents: 'Índice',
+  search: 'Buscar en el libro',
+  searchPlaceholder: 'Una palabra o una frase…',
+  noResults: 'No aparece en este libro.',
+  settings: 'Ajustes de lectura',
+  highlights: 'Subrayados',
+  noHighlights: 'Aún no has subrayado nada. Selecciona un pasaje para marcarlo.',
+  bookmark: 'Marcar página',
+  bookmarks: 'Marcapáginas',
+  focus: 'Modo foco',
+  exitFocus: 'Salir del modo foco',
+  finishedAsk: 'Llegaste al final.',
+  finishedCta: 'Marcar como leído',
+  finishedLater: 'Todavía no',
+  finishedDone: (t) => `Terminaste «${t}». Que descanse en la estantería.`,
+  progress: (p) => `${p} %`,
+}
+
+// Imágenes y audios pegados en la hoja del Estudio.
+export const studioMedia = {
+  insert: 'Insertar',
+  insertAria: 'Insertar una imagen o un audio en la línea actual',
+  insertImage: 'Imagen',
+  insertAudio: 'Audio',
+  offline: 'Para añadir imágenes o audios hace falta conexión. Lo que escribes sigue guardándose en este dispositivo.',
+  // imagen
+  imageTitle: 'Pegar una imagen',
+  captionLabel: 'Pie de foto (opcional)',
+  captionPlaceholder: 'Mi abuela en el patio, 1984',
+  upload: 'Subir imagen',
+  library: 'Tus imágenes',
+  preparing: 'Preparando la imagen…',
+  dropImage: 'Suelta una imagen o elige una de tu dispositivo',
+  imageHint: 'JPG, PNG, WebP o GIF. Las fotos grandes se reducen solas para que tu estudio siga ligero.',
+  noImages: 'Aún no tienes imágenes. Las que subas quedarán aquí para usarlas en otros escritos.',
+  useImage: 'Pegar esta imagen',
+  imageNoToken: 'Esta imagen es antigua y no se puede pegar en el texto. Súbela de nuevo.',
+  // audio
+  audioTitle: 'Añadir un audio',
+  audioUpload: 'Subir archivo',
+  audioRecord: 'Grabar',
+  audioLibrary: 'Míos',
+  audioTitleLabel: 'Título (opcional)',
+  audioTitlePlaceholder: 'Una nana, una voz, la lluvia',
+  audioHint: (mb, min) => `MP3, M4A, OGG o WebM, hasta ${mb} MB y ${min} minutos.`,
+  chooseAudio: 'Elegir un archivo de audio',
+  noAudios: 'Aún no tienes audios. Los que subas o grabes quedarán aquí para usarlos en otros escritos.',
+  uploadingAudio: 'Subiendo el audio…',
+  recordIntro: 'Se graba con el micrófono de este dispositivo. El navegador te pedirá permiso y no empieza hasta que lo pulses.',
+  allowMic: 'Permitir el micrófono y grabar',
+  recording: 'Grabando',
+  stopRecording: 'Detener',
+  recordAgain: 'Grabar de nuevo',
+  useRecording: 'Pegar esta grabación',
+  limitReached: (min) => `Llegaste a los ${min} minutos, que es el máximo: la grabación se detuvo.`,
+  recordUnsupported: 'Este navegador no puede grabar. Sube un archivo de audio.',
+  placeAudio: 'Pegar en el texto',
+  // pegatinas
+  editCaption: 'Cambiar el pie',
+  editTitle: 'Cambiar el título',
+  saveLabel: 'Guardar',
+  removeFromPage: 'Quitar de la hoja',
+  play: 'Reproducir',
+  pause: 'Pausar',
+  missingImage: 'Esta imagen ya no está en tu estudio.',
+  missingAudio: 'Este audio ya no está en tu estudio.',
+  untitledAudio: 'Audio',
+  playFailed: 'No se pudo reproducir el audio.',
+  // al compartir
+  notShared: 'Las imágenes y los audios todavía no viajan en una publicación o una carta: se envía solo el texto.',
+  // copia de seguridad
+  backupWithMedia: 'Incluir imágenes y audios',
+  backupMediaSize: (mb, over) => `Pesan unos ${mb} MB en la copia.${over ? ' Es más de lo que se puede restaurar de una vez (32 MB): guárdala solo como archivo.' : ''}`,
+}
+
+/** La ficha de un libro del Estudio (un libro hecho de tus escritos: cada escrito es un capítulo). */
+export const studioBook = {
+  publish: 'Publicar en la Tertulia',
+  sendToFriends: 'Enviar a amigos',
+  open: 'Abrir libro',
+  openHint: 'Ordena sus capítulos, elige portada y edición, y léelo como un libro.',
+  kicker: 'Tu libro',
+  back: 'Volver al estudio',
+  saved: 'Guardado',
+  saving: 'Guardando…',
+  conflict: 'Este libro cambió en otra pestaña. Recarga para ver la última versión.',
+  titleLabel: 'Título',
+  subtitleLabel: 'Subtítulo',
+  authorLabel: 'Autor',
+  dedicationLabel: 'Dedicatoria',
+  dedicationHint: 'Una línea para alguien, si quieres.',
+  epigraphLabel: 'Epígrafe',
+  epigraphHint: 'Unas palabras que abren el libro.',
+  prefaceLabel: 'Prólogo',
+  prefaceHint: 'Lo que le dirías al lector antes de que empiece.',
+  coverLabel: 'Portada',
+  coverAuto: 'Sin imagen: se usa una portada mecanografiada con el título.',
+  coverChoose: 'Elegir imagen',
+  coverChange: 'Cambiar',
+  coverRemove: 'Quitar',
+  editionLabel: 'Edición',
+  chaptersLabel: 'Capítulos',
+  chaptersHint: 'Cada escrito del libro es un capítulo. Arrastra para ordenar; desmarca los que no entran.',
+  noChapters: 'Este libro aún no tiene escritos. Escribe uno y volverá aquí como capítulo.',
+  allExcluded: 'Ningún capítulo entra todavía. Marca al menos uno para poder leer o descargar el libro.',
+  words: (n) => `${n.toLocaleString('es-ES')} palabras`,
+  untitled: 'Sin título',
+  up: 'Subir',
+  down: 'Bajar',
+  include: 'Incluir en el libro',
+  previewLabel: 'Así se ve',
+  readInRoom: 'Leer en la Sala de lectura',
+  downloadPdf: 'Descargar PDF',
+  downloadEpub: 'Descargar EPUB',
+  preparing: 'Preparando…',
+  downloadDone: 'Tu libro está descargado.',
+  emptyBook: 'Este libro todavía no tiene capítulos.',
+  failedLoad: 'No pudimos abrir la ficha de este libro.',
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Libros en la Tertulia (publicar y enviar un libro del Estudio)       */
+/* ------------------------------------------------------------------ */
+export const tertuliaBooks = {
+  publishTitle: 'Publicar el libro en la Tertulia',
+  manageTitle: 'Tu libro en la Tertulia',
+  publishIntro: 'Se publica una copia congelada: capítulos, portada, imágenes y audios tal como están ahora. Lo que cambies después en tu estudio no la toca.',
+  manageIntro: 'Lo que ven tus amigos es la copia de la última vez. Cuando quieras que vean los cambios, actualiza la publicación.',
+  audienceLabel: 'Quién puede leerlo',
+  chooseAudience: 'Elige quién puede leerlo: no se publica nada hasta que lo decidas.',
+  downloadLabel: 'Permitir que descarguen el libro (PDF y EPUB)',
+  downloadHint: 'Apagado por defecto. Quien pueda leerlo lo lee siempre en la sala; esto solo decide si puede llevárselo.',
+  publish: 'Publicar',
+  save: 'Guardar cambios',
+  refresh: 'Actualizar publicación',
+  withdraw: 'Retirar',
+  cancel: 'Cancelar',
+  close: 'Cerrar',
+  loading: 'Abriendo el libro…',
+  published: 'Libro publicado.',
+  saved: 'Cambios guardados.',
+  refreshed: 'Publicación actualizada.',
+  withdrawn: 'Retirado: ahora solo lo ves tú.',
+  seeIt: 'Ver cómo lo ven',
+  updatedAt: (when) => `Actualizado ${when}.`,
+  sendTitle: 'Enviar el libro a tus amigos',
+  sentTitle: 'Libro en camino',
+  sendIntro: 'Es un obsequio privado: cada amigo lo recibe en su sala, con una copia congelada del libro.',
+  to: 'Para',
+  noteLabel: 'Unas palabras para acompañarlo (opcional)',
+  notePlaceholder: 'Para que lo leas con calma…',
+  send: 'Enviar libro',
+  sentBody: 'Lo recibirán en su sala de lectura, con un aviso. Puedes ver a quién lo enviaste.',
+  seeSent: 'Ver enviados',
+  feed: 'De tus amigos',
+  mine: 'Los tuyos',
+  received: 'Recibidos',
+  sentBox: 'Enviados',
+  emptyFeed: ['Aún no hay libros', 'Cuando un amigo publique un libro, aparecerá aquí.'],
+  emptyMine: ['Todavía no has publicado ningún libro', 'Abre uno de tus libros del estudio y publícalo cuando esté listo.'],
+  emptyReceived: ['Ningún libro en el buzón', 'Los libros que tus amigos te envíen llegarán aquí.'],
+  emptySent: ['No has enviado ningún libro', 'Desde la ficha de un libro puedes enviárselo a tus amigos.'],
+  read: 'Leer en la sala',
+  downloadEpub: 'Descargar EPUB',
+  downloadPdf: 'Descargar PDF',
+  preparing: 'Preparando…',
+  noDownload: 'Su autor no ha permitido descargarlo. Puedes leerlo aquí cuando quieras.',
+  reactTitle: 'Reaccionar',
+  reply: 'Responder en privado',
+  replyPlaceholder: 'Unas palabras para el autor…',
+  hide: 'Quitar de mi vista',
+  by: (name) => `de ${name}`,
+  chapters: (n) => `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
 }

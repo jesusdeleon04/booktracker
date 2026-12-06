@@ -1,0 +1,76 @@
+# Deploy Booktracker to Google Cloud Run.
+# INACTIVE: it only runs by hand (Actions → "Desplegar en Cloud Run" → Run workflow), and it
+# refuses to run while any value below still says PENDIENTE_ETAPA_2. Etapa 2 of
+# docs/migracion-cloud-run.md fills them in; Etapa 3 adds the trigger on push to main.
+#
+# Authentication: Workload Identity Federation (GitHub's OIDC token). There is NO
+# JSON key anywhere. None of the values below is a secret.
+name: Desplegar en Cloud Run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets google-github-actions/auth exchange GitHub's OIDC token
+
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: PENDIENTE_ETAPA_2 # e.g. booktracker-123456
+  REGION: PENDIENTE_ETAPA_2 # e.g. us-east5
+  REPO: PENDIENTE_ETAPA_2 # Artifact Registry repository, e.g. booktracker
+  SERVICE: PENDIENTE_ETAPA_2 # Cloud Run service, e.g. booktracker
+  # projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/<POOL>/providers/<PROVIDER>
+  WIF_PROVIDER: PENDIENTE_ETAPA_2
+  DEPLOY_SERVICE_ACCOUNT: PENDIENTE_ETAPA_2 # e.g. github-deploy@<PROJECT_ID>.iam.gserviceaccount.com
+  # Public values baked into the frontend (the same ones Render passes as build args).
+  VITE_SUPABASE_URL: https://xoygqiwdvkpysiedeixr.supabase.co
+  VITE_SUPABASE_PUBLISHABLE_KEY: PENDIENTE_ETAPA_2
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Comprobar que la Etapa 2 rellenó la configuración
+        run: |
+          missing=$(env | grep -E '^(PROJECT_ID|REGION|REPO|SERVICE|WIF_PROVIDER|DEPLOY_SERVICE_ACCOUNT|VITE_SUPABASE_URL|VITE_SUPABASE_PUBLISHABLE_KEY)=' | grep 'PENDIENTE_ETAPA_2' | cut -d= -f1 || true)
+          if [ -n "$missing" ]; then
+            echo "::error::Faltan valores de la Etapa 2 en este workflow: $missing"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Construir la imagen con Cloud Build
+        run: |
+          gcloud builds submit . \
+            --project "$PROJECT_ID" \
+            --config cloudbuild.yaml \
+            --suppress-logs \
+            --substitutions "_REGION=$REGION,_REPO=$REPO,_SERVICE=$SERVICE,_TAG=$GITHUB_SHA,_VITE_SUPABASE_URL=$VITE_SUPABASE_URL,_VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY"
+
+      # Only the image changes: memory, CPU, variables, secrets and the runtime
+      # service account are set on the service in Etapa 2 and kept on every deploy.
+      - id: deploy
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          region: ${{ env.REGION }}
+          service: ${{ env.SERVICE }}
+          image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO }}/${{ env.SERVICE }}:${{ github.sha }}
+
+      - name: Dirección del servicio
+        run: echo "Desplegado en ${{ steps.deploy.outputs.url }}"

@@ -21,3 +21,6 @@ services:
         sync: false
       - key: BOOKTRACKER_CONTACT
         sync: false
+      # Per-file upload limit in MB (Supabase Storage's free plan caps files at 50).
+      - key: MAX_UPLOAD_MB
+        value: "50"

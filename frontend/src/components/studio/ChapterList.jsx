@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { BookOpen, Palette } from 'lucide-react'
+import { studioApi } from '../../lib/studio'
+import { finishOf } from '../../lib/shelf'
+import { look as lookCopy, shelf as copy } from '../../lib/copy'
+
+/**
+ * The writings of the chosen book, read as chapters in the book's own order. Read-only in E2:
+ * re-ordering and structure arrive with the book editor.
+ */
+export default function ChapterList({ book, refreshKey, onCustomize }) {
+  const [sheet, setSheet] = useState(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    setFailed(false)
+    studioApi
+      .book(book.id)
+      .then((data) => live && setSheet(data))
+      .catch(() => live && setFailed(true))
+    return () => {
+      live = false
+    }
+  }, [book.id, refreshKey])
+
+  const chapters = sheet?.categoryId === book.id ? sheet.chapters : []
+  const words = chapters.filter((c) => c.included).reduce((n, c) => n + (c.words || 0), 0)
+  const shown = chapters.filter((c) => c.included)
+  const left = chapters.filter((c) => !c.included)
+  const kind = (sheet?.kind || book.kind || '').trim()
+  const edition = copy.editions[finishOf(sheet?.edition || book.edition)]
+
+  return (
+    <section className="chapters" aria-labelledby="chapters-title">
+      <header className="chapters-head">
+        <div className="min-w-0">
+          <h3 id="chapters-title" className="chapters-title" aria-label={copy.chaptersOf(book.name)}>
+            {book.name}
+          </h3>
+          <p className="chapters-sub">
+            {[kind, copy.chapters(shown.length), copy.words(words), `edición ${edition}`].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <div className="chapters-actions">
+          {onCustomize && (
+            <button type="button" className="btn h-11 shrink-0" onClick={() => onCustomize(book.id)} aria-label={lookCopy.title(book.name)}>
+              <Palette size={16} aria-hidden="true" /> {lookCopy.open}
+            </button>
+          )}
+          <Link to={`/estudio/libro/${book.id}`} className="btn btn-primary h-11 shrink-0" title={copy.openHint}>
+            <BookOpen size={16} aria-hidden="true" /> {copy.open}
+          </Link>
+        </div>
+      </header>
+
+      {failed ? (
+        <p className="chapters-empty">No pudimos leer los capítulos de este libro. Prueba de nuevo en un momento.</p>
+      ) : shown.length === 0 && left.length === 0 ? (
+        <p className="chapters-empty">{sheet ? copy.noChapters : ' '}</p>
+      ) : (
+        <ol className="chapters-list">
+          {[...shown, ...left].map((c, i) => (
+            <li key={c.writingId} data-excluded={!c.included}>
+              <Link to={`/estudio/escrito/${c.writingId}`} className="chapter-row">
+                <span className="chapter-n" aria-hidden="true">
+                  {c.included ? shown.indexOf(c) + 1 : '–'}
+                </span>
+                <span className="chapter-title">{c.title || 'Sin título'}</span>
+                {c.guest && <span className="chapter-tag">{copy.guest}</span>}
+                {!c.included && <span className="chapter-tag">{copy.excluded}</span>}
+                <span className="chapter-status" data-status={c.status}>
+                  {copy.statuses[c.status] || copy.statuses.draft}
+                </span>
+                <span className="chapter-words">{copy.words(c.words)}</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}

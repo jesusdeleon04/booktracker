@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRight, BookHeart, Dices, Feather, MoonStar, RefreshCw, Search, Sparkles } from 'lucide-react'
+import { ArrowRight, BookHeart, BookOpen, Dices, Feather, MoonStar, RefreshCw, Search, Sparkles } from 'lucide-react'
 import DiscoveryFeed from '../../components/poetry/DiscoveryFeed'
+import PoemsForYou from '../../components/poetry/PoemsForYou'
 import StringLights from '../../components/ui/StringLights'
 import { SectionHead, Spinner } from '../../components/ui/Bits'
 import { JurisdictionSelect, PoetCard, PoemText, Portrait, RightsBadge, Skeleton, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
@@ -227,6 +228,9 @@ export default function Poetry() {
         <div className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 xl:order-3 xl:block xl:space-y-4">
           <Side kicker="Tu rincón" title="Seguir leyendo">
             <div className="flex flex-col gap-2">
+              <Link to="/poesia/libros" className="btn w-full justify-start">
+                <BookOpen size={16} /> Poemarios completos
+              </Link>
               <button className="btn w-full justify-start" onClick={() => setFeedOpen(true)}>
                 <Dices size={16} /> Descubrimiento al azar
               </button>
@@ -261,6 +265,20 @@ export default function Poetry() {
           )}
         </div>
       </div>
+
+      <PoemsForYou />
+
+      <section className="mb-12">
+        <SectionHead title="Colecciones" subtitle={copy.anthologiesSub} />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {(data?.anthologies || []).map((a) => (
+            <Link key={a.key} to={`/poesia/antologia/${a.key}`} className="group rounded-2xl border border-line bg-surface/60 p-4 transition hover:-translate-y-0.5 hover:border-line-strong">
+              <p className="font-display text-xl leading-tight group-hover:text-dusk">{a.title}</p>
+              <p className="mt-1 text-sm text-ink-2">{a.subtitle}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {data && data.sections.map((s) => <Row key={s.key} title={s.title} subtitle={s.subtitle} poets={s.poets} to={`/poesia/poetas?seccion=${s.key}`} />)}
 

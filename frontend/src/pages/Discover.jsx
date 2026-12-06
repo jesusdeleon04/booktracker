@@ -12,13 +12,18 @@ import StringLights from '../components/ui/StringLights'
 import { authorsLine } from '../lib/format'
 import { discover as copy } from '../lib/copy'
 import ShareBookButton from '../components/social/ShareBookButton'
+import { useImpression } from '../hooks/useSignals'
+import { bookKey, trackBook } from '../lib/signals'
 
 function ForYouHero({ item }) {
   const openPreview = useStore((s) => s.openPreview)
   const inLibrary = useStore((s) => s.findInLibrary(item))
   const quickAdd = useQuickAdd()
+  const seenRef = useImpression(`for-you|${bookKey(item)}`, () => trackBook(item, 'impression', { shelf: 'for-you' }))
+  const open = () => openPreview(item, { reasons: item.reasons, shelf: 'for-you' })
   return (
     <motion.div
+      ref={seenRef}
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="relative mb-8 grid overflow-hidden rounded-[30px] border border-line md:grid-cols-[300px_1fr]"
@@ -29,7 +34,7 @@ function ForYouHero({ item }) {
         <div className="absolute inset-0 bg-[radial-gradient(70%_90%_at_100%_0%,rgba(60,85,140,0.28),transparent_60%),radial-gradient(50%_60%_at_20%_100%,rgba(240,165,80,0.16),transparent_70%)]" />
       </div>
       <div className="flex items-center justify-center p-8 md:p-10">
-        <button onClick={() => openPreview(item, { reasons: item.reasons })} className="w-44 transition hover:-rotate-1 md:w-full" aria-label={`Ver ${item.title}`}>
+        <button onClick={open} className="w-44 transition hover:-rotate-1 md:w-full" aria-label={`Ver ${item.title}`}>
           <Cover book={item} eager />
         </button>
       </div>
@@ -60,7 +65,7 @@ function ForYouHero({ item }) {
               <BookmarkPlus size={15} /> Quiero leerlo
             </button>
           )}
-          <button className="btn" onClick={() => openPreview(item, { reasons: item.reasons })}>
+          <button className="btn" onClick={open}>
             Ver ficha completa
           </button>
           <ShareBookButton book={item} className="!w-auto px-4" />
@@ -104,7 +109,7 @@ function DiscoverSection({ section, seed, eager }) {
           {isForYou && items[0] && <ForYouHero item={items[0]} />}
           <Shelf>
             {(isForYou ? items.slice(1) : items).map((item, i) => (
-              <RecCard key={item.id} item={item} index={i} onDismiss={() => {}} />
+              <RecCard key={item.id} item={item} index={i} onDismiss={() => {}} shelf={section.key} />
             ))}
           </Shelf>
         </>

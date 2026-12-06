@@ -1,0 +1,3 @@
+# Opcional: vectores con un modelo multilingüe (BOOKTRACKER_EMBEDDINGS=onnx).
+# No cabe en el plan gratis de Render (512 MB): ver README, «Similitud semántica».
+fastembed>=0.9

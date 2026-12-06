@@ -7,7 +7,7 @@
     "dev": "concurrently -k -n api,web -c yellow,cyan \"python backend/app.py\" \"npm --prefix frontend run dev\"",
     "build": "npm --prefix frontend run build",
     "start": "npm run build && python backend/app.py",
-    "test": "python -m pytest backend/tests -q"
+    "test": "python -m pytest backend/tests -q && npm --prefix frontend test"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

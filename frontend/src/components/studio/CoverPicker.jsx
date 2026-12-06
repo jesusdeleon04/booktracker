@@ -56,7 +56,7 @@ export default function CoverPicker({ open, onClose, writing, category, onSelect
     const res = await deleteImage(img.id, confirmImg === img.id)
     if (res.inUse) {
       setConfirmImg(img.id)
-      toast(`Es la portada de ${res.inUse} escrito(s). Pulsa de nuevo para borrarla igualmente.`, { tone: 'info' })
+      toast(`Se usa en ${res.inUse} escrito(s). Pulsa de nuevo para borrarla igualmente.`, { tone: 'info' })
     } else if (res.ok) {
       setConfirmImg(null)
       if (writing?.cover?.id === img.id) await onSelect(null, { silent: true })
@@ -157,7 +157,7 @@ export default function CoverPicker({ open, onClose, writing, category, onSelect
               </div>
               <div>
                 <p className="font-display text-xl">La primera página como portada</p>
-                <p className="mt-1 text-sm text-ink-2">Sin imagen, tu escrito se muestra como una hoja mecanografiada: el título, la categoría y sus primeras líneas.</p>
+                <p className="mt-1 text-sm text-ink-2">Sin imagen, tu escrito se muestra como una hoja mecanografiada: el título, el libro y sus primeras líneas.</p>
                 <button className="btn btn-ink mt-4" onClick={() => choose(null)} disabled={!writing?.cover}>
                   {writing?.cover ? 'Quitar la imagen' : 'Ya no tiene imagen'}
                 </button>

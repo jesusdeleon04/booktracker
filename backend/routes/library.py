@@ -2,9 +2,9 @@
 from flask import Blueprint, request
 from sqlalchemy import or_
 
-from models import Book, Shelf, ShelfItem, db
-from services import catalog
-from services.serializers import book_to_dict, shelf_to_dict
+from models import Book, BookFile, Shelf, ShelfItem, db
+from services import catalog, signals
+from services.serializers import book_to_dict, file_to_dict, shelf_to_dict
 from services.taxonomy import GENRE_BY_KEY, detect_genres
 from services.text import clean_title, dedupe_key, is_latin, isbn_digits, loose_key, subject_terms
 from services.users import current_profile, current_user
@@ -184,7 +184,33 @@ def _get_book(book_id):
 
 
 def _book_json(book):
-    return book_to_dict(book, shelf_map(book.user_id).get(book.id, []))
+    d = book_to_dict(book, shelf_map(book.user_id).get(book.id, []))
+    f = BookFile.query.filter_by(book_id=book.id, user_id=book.user_id).first()
+    d["file"] = file_to_dict(f) if f else None
+    if d["file"] and not d["coverUrl"]:
+        d["coverUrl"] = d["file"]["coverUrl"]
+    return d
+
+
+def _record_changes(book, before):
+    """Turn a change in the reader's own data about a book into signals."""
+    now = book_to_dict(book)
+    added = not before
+    kinds = []
+    if added or now["status"] != before["status"]:
+        if now["status"] == "want":
+            kinds.append(("want", None))
+        elif now["status"] == "read":
+            kinds.append(("finish", None))
+    page = now["currentPage"]
+    if now["status"] == "reading" and (added or page != before.get("currentPage") or before["status"] != "reading"):
+        kinds.append(("progress", (page or 0) / now["pageCount"] if now["pageCount"] else 0.0))
+    if now["rating"] and now["rating"] != before.get("rating"):
+        kinds.append(("rate", now["rating"]))
+    if any(now[f] and now[f] != before.get(f) for f in ("notes", "review")):
+        kinds.append(("note", None))
+    for kind, value in kinds:
+        signals.record_book(book.user_id, now, kind, value)
 
 
 # ─── books ───────────────────────────────────────────────────────────────────
@@ -192,7 +218,7 @@ def _book_json(book):
 
 @bp.get("/api/books")
 def list_books():
-    return ok(library_dicts(current_user().id))
+    return ok(library_dicts(current_user().id, with_files=True))
 
 
 @bp.post("/api/books")
@@ -201,6 +227,7 @@ def add_book():
     payload = request.get_json(silent=True) or {}
     try:
         book = create_book(user, payload)
+        _record_changes(book, {})
         db.session.commit()
     except DuplicateBook as dup:
         db.session.rollback()
@@ -233,7 +260,10 @@ def update_book(book_id):
             if "title" in bib and not (bib["title"] or "").strip():
                 return fail("El título no puede quedar vacío.")
             apply_bibliographic(book, bib)
+        before = book_to_dict(book)
         apply_personal(book, data)
+        db.session.flush()
+        _record_changes(book, before)
         db.session.commit()
     except ValueError as exc:
         db.session.rollback()
@@ -246,6 +276,10 @@ def delete_book(book_id):
     book = _get_book(book_id)
     if not book:
         return fail("Libro no encontrado.", 404)
+    signals.forget_book(book.user_id, book_to_dict(book))
+    from .book_files import purge_book_files
+
+    purge_book_files(book)  # the uploaded copy goes with the book
     db.session.delete(book)
     db.session.commit()
     return ok({"id": book_id})

@@ -35,6 +35,8 @@ class SocialProfile(db.Model):
     show_books = db.Column(db.String(8), nullable=False, default="friends")
     show_reading = db.Column(db.String(8), nullable=False, default="friends")
     show_writings = db.Column(db.String(8), nullable=False, default="friends")  # friends | nobody (section of published writings)
+    # Opt-in: my well-rated books may, anonymously, nudge my friends' suggestions.
+    share_taste = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
@@ -279,3 +281,152 @@ class PublicationComment(db.Model):
     author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     body = db.Column(db.String(1000), nullable=False)
     created_at = db.Column(db.DateTime, default=_now, index=True)
+
+
+# ── books in the Tertulia (Etapa 3) ──────────────────────────────────────
+
+
+class BookCopy(db.Model):
+    """The frozen copy of a Writer's Studio book: sheet, chapters (blocks), cover and media.
+
+    One copy is shared by a publication or by a gift. Media tokens are regenerated when the copy is
+    made, so it never depends on the author's library, and deleting the original (category, writings,
+    pictures, audios) leaves the copy intact. Media bytes live in `book_copy_media`: the bucket of the
+    studio is private to its owner and the server never uses a service key, so a reader's session
+    could not fetch the author's folder.
+    """
+
+    __tablename__ = "book_copies"
+    id = db.Column(db.Integer, primary_key=True)
+    owner_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    title = db.Column(db.String(300), nullable=False)
+    subtitle = db.Column(db.String(300), default="")
+    author_name = db.Column(db.String(200), default="")
+    dedication = db.Column(db.Text, default="")
+    epigraph = db.Column(db.Text, default="")
+    preface = db.Column(db.Text, default="")
+    edition = db.Column(db.String(24), nullable=False, default="clasica")
+    chapters = db.Column(JSONText, default=list)  # [{id, title, blocks:[{type, text|token+caption|token+title}]}]
+    cover_data = db.Column(db.LargeBinary)
+    cover_mime = db.Column(db.String(40))
+    cover_width = db.Column(db.Integer)
+    cover_height = db.Column(db.Integer)
+    word_count = db.Column(db.Integer, default=0)
+    chapter_count = db.Column(db.Integer, default=0)
+    media_bytes = db.Column(db.BigInteger, default=0)
+    look = db.Column(JSONText)  # {color, text, crop}: how the spine looked when the copy was made (nullable)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
+class BookCopyMedia(db.Model):
+    __tablename__ = "book_copy_media"
+    id = db.Column(db.Integer, primary_key=True)
+    copy_id = db.Column(db.Integer, db.ForeignKey("book_copies.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = db.Column(db.String(40), nullable=False, unique=True)
+    kind = db.Column(db.String(8), nullable=False)  # image | audio
+    mime = db.Column(db.String(40))
+    ext = db.Column(db.String(8))
+    width = db.Column(db.Integer)
+    height = db.Column(db.Integer)
+    size_bytes = db.Column(db.BigInteger, default=0)
+    data = db.Column(db.LargeBinary, nullable=False)
+    __table_args__ = (db.CheckConstraint("kind in ('image', 'audio')", name="ck_book_media_kind"),)
+
+
+class PublishedBook(db.Model):
+    """A book published in the Tertulia: audience private|friends, download off by default."""
+
+    __tablename__ = "published_books"
+    id = db.Column(db.Integer, primary_key=True)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    copy_id = db.Column(db.Integer, db.ForeignKey("book_copies.id", ondelete="RESTRICT"), nullable=False, index=True)
+    source_category_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="SET NULL"), index=True)
+    client_key = db.Column(db.String(64), nullable=False)
+    audience = db.Column(db.String(8), nullable=False, default="friends")
+    download_allowed = db.Column(db.Boolean, nullable=False, default=False)
+    published_at = db.Column(db.DateTime, default=_now, index=True)
+    updated_at = db.Column(db.DateTime)
+    withdrawn_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (
+        db.UniqueConstraint("author_id", "client_key", name="uq_published_book_once"),
+        db.CheckConstraint("audience in ('private', 'friends')", name="ck_published_book_audience"),
+    )
+
+
+class PublishedBookReaction(db.Model):
+    __tablename__ = "published_book_reactions"
+    id = db.Column(db.Integer, primary_key=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("published_books.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reaction = db.Column(db.String(16), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (db.UniqueConstraint("book_id", "user_id", name="uq_published_book_reaction"),)
+
+
+class PublishedBookComment(db.Model):
+    __tablename__ = "published_book_comments"
+    id = db.Column(db.Integer, primary_key=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("published_books.id", ondelete="CASCADE"), nullable=False, index=True)
+    thread_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    body = db.Column(db.String(1000), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now, index=True)
+
+
+class BookGift(db.Model):
+    """A book sent privately to one or several friends (a gift with an optional dedication note)."""
+
+    __tablename__ = "book_gifts"
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    sender_name = db.Column(db.String(120), nullable=False)
+    sender_username = db.Column(db.String(30))
+    copy_id = db.Column(db.Integer, db.ForeignKey("book_copies.id", ondelete="RESTRICT"), nullable=False, index=True)
+    client_key = db.Column(db.String(64), nullable=False)
+    note = db.Column(db.String(500), default="")
+    download_allowed = db.Column(db.Boolean, nullable=False, default=False)
+    sent_at = db.Column(db.DateTime, default=_now, index=True)
+    sender_hidden_at = db.Column(db.DateTime)
+    __table_args__ = (db.UniqueConstraint("sender_id", "client_key", name="uq_book_gift_once"),)
+
+
+class BookGiftRecipient(db.Model):
+    __tablename__ = "book_gift_recipients"
+    id = db.Column(db.Integer, primary_key=True)
+    gift_id = db.Column(db.Integer, db.ForeignKey("book_gifts.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_name = db.Column(db.String(120), nullable=False)
+    delivered_at = db.Column(db.DateTime, default=_now, index=True)
+    read_at = db.Column(db.DateTime)
+    hidden_at = db.Column(db.DateTime)
+    __table_args__ = (db.UniqueConstraint("gift_id", "recipient_id", name="uq_book_gift_recipient"),)
+
+
+# ── deleting an account ───────────────────────────────────────────────────
+
+
+def purge_author_books(connection, user_id):
+    """When an account is deleted its published books go (reactions and replies with them) and so do
+    the frozen copies nobody else keeps. A copy that was sent as a gift stays with its recipients."""
+    from sqlalchemy import text
+
+    p = {"u": user_id}
+    connection.execute(text("DELETE FROM published_books WHERE author_id = :u"), p)
+    connection.execute(text(
+        "DELETE FROM book_copies WHERE owner_id = :u"
+        " AND id NOT IN (SELECT copy_id FROM book_gifts)"
+        " AND id NOT IN (SELECT copy_id FROM published_books)"), p)
+
+
+def _install_account_hook():
+    from sqlalchemy import event
+
+    from models import User
+
+    @event.listens_for(User, "before_delete")
+    def _retire_books(mapper, connection, user):  # noqa: ARG001
+        purge_author_books(connection, user.id)
+
+
+_install_account_hook()

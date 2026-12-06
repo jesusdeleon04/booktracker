@@ -8,6 +8,8 @@ import FriendPicker from './FriendPicker'
 import { EnvelopeCard, WaxSeal } from './SocialBits'
 import { SEALS, STATIONERY, lettersApi, newKey } from '../../lib/social'
 import { useStore } from '../../store/useStore'
+import { plainText } from '../../lib/studioBlocks'
+import { studioMedia as mediaCopy } from '../../lib/copy'
 
 /**
  * "Enviar carta" from the Writer's Studio editor. The letter is the writing as
@@ -34,7 +36,8 @@ export default function SendLetterDialog({ open, onClose, writingId, getDoc, flu
   }, [open])
 
   const content = open ? getDoc()?.content || '' : ''
-  const empty = !content.trim()
+  const empty = !plainText(content).trim()
+  const hasMedia = content.includes('[[')
 
   const send = async () => {
     setStep('sending')
@@ -98,6 +101,7 @@ export default function SendLetterDialog({ open, onClose, writingId, getDoc, flu
         {step === 'compose' && (
           <motion.div key="compose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             {empty && <p className="mb-4 rounded-xl bg-accent-soft px-3 py-2 text-sm">La hoja está en blanco: escribe algo antes de enviarla.</p>}
+            {hasMedia && <p className="mb-4 rounded-xl bg-surface-2 px-3 py-2 text-sm text-ink-2">{mediaCopy.notShared}</p>}
             <p className="kicker mb-2">Para</p>
             <FriendPicker value={to} onChange={setTo} max={10} />
             <label className="mt-5 block">

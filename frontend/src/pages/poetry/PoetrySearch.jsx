@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ArrowLeft, ArrowRight, Info, Search } from 'lucide-react'
 import { SectionHead, Spinner } from '../../components/ui/Bits'
 import { PoemCard, PoetCard, Portrait, RightsBadge, Skeleton, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
-import { LANGS, LANG_NAME, authorPath, lifespan, poetryApi } from '../../lib/poetry'
+import { FORMS, LANGS, LANG_NAME, authorPath, lifespan, poetryApi } from '../../lib/poetry'
+import IndexSearch from '../../components/poetry/IndexSearch'
 import { usePoetry } from '../../store/usePoetry'
+import { trackTopic } from '../../lib/signals'
 
 const THEMES = {
   amor: 'Amor', muerte: 'Muerte', naturaleza: 'Naturaleza', mar: 'El mar', noche: 'La noche', tiempo: 'El tiempo',
@@ -168,6 +170,9 @@ export default function PoetrySearch() {
   // Which sources to ask, and with what.
   const lang = langParam || interp?.language || ''
   const theme = tema || interp?.theme?.key || ''
+  useEffect(() => {
+    if (theme) trackTopic(`poemtheme:${theme}`)
+  }, [theme])
   const author = interp?.author
   const authorProtected = author && author.rights?.status === 'protected'
   const blocks = []
@@ -226,6 +231,8 @@ export default function PoetrySearch() {
           </div>
         )}
       </header>
+
+      <IndexSearch q={interp ? interp.terms || (author ? author.name : theme ? '' : q) : ''} lang={lang} era={interp?.era?.key || ''} ready={!q || !!interp} savedPids={savedPids} forms={FORMS} />
 
       {interpError && <SourceErrors errors={[{ message: `No pudimos interpretar la búsqueda (${interpError}); buscamos el texto tal cual.` }]} />}
 

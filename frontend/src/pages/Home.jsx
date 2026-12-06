@@ -114,7 +114,7 @@ function NextRead() {
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
           <button
-            onClick={() => openPreview(pick, { reasons: pick.reasons })}
+            onClick={() => openPreview(pick, { reasons: pick.reasons, shelf: 'for-you' })}
             className="group relative flex gap-5 overflow-hidden rounded-[26px] border border-line p-5 text-left"
           >
             <div className="absolute inset-0 -z-10">
@@ -131,7 +131,7 @@ function NextRead() {
           </button>
           <Shelf>
             {items.slice(1, 9).map((it, i) => (
-              <RecCard key={it.id} item={it} index={i} width="w-[140px]" showReason={false} />
+              <RecCard key={it.id} item={it} index={i} width="w-[140px]" showReason={false} shelf="for-you" />
             ))}
           </Shelf>
         </div>

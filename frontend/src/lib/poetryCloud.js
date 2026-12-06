@@ -103,6 +103,7 @@ function friendly(error) {
   if (/JWT|session|not authenticated|Inicia sesión/i.test(msg)) return 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return 'No hay conexión con Supabase. Revisa tu conexión a internet.'
   if (/duplicate key|unique/i.test(msg)) return 'Ya existe un elemento con ese nombre.'
+  if (/poetry_poems_source_check/i.test(msg)) return 'Todavía no se pueden guardar en la nube los poemas de esta fuente.'
   return msg
 }
 
@@ -256,12 +257,14 @@ function snapshot(rec, base = {}) {
   }
 }
 
+const sourceOf = (pid) => (pid.startsWith('pdb.') ? 'poetrydb' : pid.startsWith('pg.') ? 'gutenberg' : 'wikisource')
+
 /** Rebuild the minimum of an API record from a stored item (guest → cloud). */
 export function snapshotToRecord(item) {
   const status = item.rightsStatus
   return {
     id: item.pid,
-    ref: { source: item.source || (item.pid.startsWith('pdb.') ? 'poetrydb' : 'wikisource') },
+    ref: { source: item.source || sourceOf(item.pid) },
     title: item.title,
     lang: item.language,
     collection: item.collection,

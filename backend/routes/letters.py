@@ -18,6 +18,7 @@ from flask import Blueprint, Response, abort, request
 from models import StudioImage, Writing, db
 from services import social as S
 from services.serializers import iso
+from services.studio_blocks import strip_media
 from social_models import Letter, LetterRecipient, Notification
 
 from .common import fail, ok
@@ -31,7 +32,7 @@ MAX_CHARS = 200_000
 
 
 def _word_count(text):
-    return len([w for w in (text or "").split() if w.strip()])
+    return len([w for w in strip_media(text).split() if w.strip()])
 
 
 def _excerpt(text, n=160):
@@ -75,7 +76,7 @@ def send_letter():
     if existing:  # the same "send" twice (double click, retry): one letter
         return ok({"id": existing.id, "duplicate": True})
     content = data.get("content") if isinstance(data.get("content"), str) else writing.content or ""
-    content = content.replace("\r\n", "\n")
+    content = strip_media(content).replace("\r\n", "\n")  # pictures and audios are not frozen into a letter (yet)
     if not content.strip():
         return fail("La carta está en blanco: escribe algo antes de enviarla.")
     if len(content) > MAX_CHARS:

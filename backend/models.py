@@ -137,6 +137,8 @@ class ReaderProfile(db.Model):
     theme = db.Column(db.String(10), default="ink")
     onboarded_at = db.Column(db.DateTime)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+    learn_from_activity = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    signals_since = db.Column(db.DateTime)  # set by "Borrar mis datos": older activity is never re-imported
 
 
 class Interaction(db.Model):
@@ -155,11 +157,51 @@ class Interaction(db.Model):
     __table_args__ = (db.UniqueConstraint("user_id", "item_id", name="uq_interaction_item"),)
 
 
+class ReaderEvent(db.Model):
+    """One gesture of the reader (opening, finishing, saving a poem…). Append-only
+    history; `Interaction` keeps holding the current verdict on a catalog book."""
+
+    __tablename__ = "reader_events"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_id = db.Column(db.String(80), nullable=False)  # makes batches idempotent
+    item_type = db.Column(db.String(8), nullable=False)  # book | poem | topic
+    item_key = db.Column(db.String(700), nullable=False)  # "ol:…", poem id, "theme:muerte"
+    kind = db.Column(db.String(16), nullable=False)
+    value = db.Column(db.Float)  # seconds, progress fraction or rating
+    shelf = db.Column(db.String(80))  # recommendation shelf it happened in
+    created_at = db.Column(db.DateTime, default=_now, index=True)
+    __table_args__ = (db.UniqueConstraint("user_id", "client_id", name="uq_reader_event"),)
+
+
+class ReaderItem(db.Model):
+    """What the recommender needs to know about an item the reader touched. Kept
+    per user, so nobody's data can shape anyone else's profile."""
+
+    __tablename__ = "reader_items"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_key = db.Column(db.String(700), nullable=False)
+    item_type = db.Column(db.String(8), nullable=False)
+    title = db.Column(db.String(500))
+    authors = db.Column(JSONText, default=list)
+    genres = db.Column(JSONText, default=list)
+    themes = db.Column(JSONText, default=list)
+    terms = db.Column(JSONText, default=list)
+    vector = db.Column(db.LargeBinary)
+    vector_model = db.Column(db.String(8))
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+    __table_args__ = (db.UniqueConstraint("user_id", "item_key", name="uq_reader_item"),)
+
+
 # ─── Writer's Studio ─────────────────────────────────────────────────────────
 
 
 class StudioCategory(db.Model):
-    """A category for the user's own writings (Poesía, Cartas…)."""
+    """A book of the Writer's Studio (what the app used to call a category): Poesía, Relatos, a novel…
+
+    The id is the book's identity everywhere (its sheet, its structure, publications, the atlas). The
+    writings whose `category_id` is this id are its chapters; a writing with no book is "suelto"."""
 
     __tablename__ = "studio_categories"
     id = db.Column(db.Integer, primary_key=True)
@@ -205,6 +247,9 @@ class Writing(db.Model):
     version = db.Column(db.Integer, default=1, nullable=False)  # optimistic concurrency
     client_key = db.Column(db.String(64), index=True)  # makes creation idempotent
     inspiration = db.Column(db.Text)  # JSON reference to a poem from the poetry library (optional)
+    kind = db.Column(db.String(24))  # what it is: poema, cuento, ensayo, reflexión, carta, fragmento… (free text, optional)
+    tags = db.Column(db.Text)  # JSON list of short strings (optional)
+    status = db.Column(db.String(12), default="draft", server_default="draft", nullable=False)  # draft | revised | final
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now)  # set explicitly (caret moves don't count)
     last_written_at = db.Column(db.DateTime, default=_now)  # last change to the text itself
@@ -213,3 +258,129 @@ class Writing(db.Model):
 # Social tables live in their own module; importing it here registers them with the
 # same metadata (create_all, tests) wherever `models` is used.
 import social_models  # noqa: E402,F401
+
+
+class BookFile(db.Model):
+    """An ebook or PDF the reader uploaded for one of their books (a personal copy).
+
+    The bytes never live in the database: `storage_key` points into the storage
+    backend (a folder on disk locally, a private Supabase bucket when hosted).
+    """
+
+    __tablename__ = "book_files"
+    __table_args__ = (db.UniqueConstraint("user_id", "sha256", name="uq_book_file_hash"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True)
+    sha256 = db.Column(db.String(64), nullable=False)
+    format = db.Column(db.String(8), nullable=False)  # epub | pdf | mobi | fb2
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    original_name = db.Column(db.String(255))
+    storage_key = db.Column(db.String(300), nullable=False)
+    cover_token = db.Column(db.String(40), index=True)  # unguessable, like studio images
+    cover_data = db.deferred(db.Column(db.LargeBinary))  # small JPEG/PNG thumbnail
+    cover_mime = db.Column(db.String(30))
+    position = db.Column(JSONText)  # exact locator (EPUB CFI / PDF page)
+    fraction = db.Column(db.Float)  # 0..1
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+
+class StudioAudio(db.Model):
+    """An audio of the writer's library (uploaded or recorded), placed inside writings by a marker line.
+
+    The bytes never live in the database: `storage_key` points into the storage backend (a folder on
+    disk locally, the private Supabase bucket `studio-audio` when hosted).
+    """
+
+    __tablename__ = "studio_audios"
+    __table_args__ = (db.UniqueConstraint("user_id", "sha256", name="uq_studio_audio_hash"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = db.Column(db.String(40), unique=True, index=True, nullable=False)  # what a marker line refers to
+    sha256 = db.Column(db.String(64), nullable=False)
+    ext = db.Column(db.String(8), nullable=False)  # mp3 | m4a | ogg | webm
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    duration_s = db.Column(db.Float)
+    title = db.Column(db.String(200), default="")
+    storage_key = db.Column(db.String(300), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
+class StudioBook(db.Model):
+    """The book sheet of a Writer's Studio category: how that category reads as a book.
+
+    One per (user, category). No row means the defaults (title = category name, every writing in the
+    personal order, Clásica edition). Deleting the category deletes the sheet, never the writings.
+    `chapters` is JSON: [{"writingId": n, "included": bool}] in the author's order.
+    """
+
+    __tablename__ = "studio_books"
+    __table_args__ = (db.UniqueConstraint("user_id", "category_id", name="uq_studio_book_category"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(200), default="")
+    subtitle = db.Column(db.String(200), default="")
+    author = db.Column(db.String(120), default="")
+    dedication = db.Column(db.Text, default="")
+    epigraph = db.Column(db.Text, default="")
+    preface = db.Column(db.Text, default="")
+    cover_image_id = db.Column(db.Integer, db.ForeignKey("studio_images.id", ondelete="SET NULL"))
+    edition = db.Column(db.String(24), default="clasica")
+    chapters = db.Column(db.Text, default="[]")  # legacy flat order; `book_items` takes over once a structure is saved
+    kind = db.Column(db.String(24))  # type of the book: novela, poemario, relatos, ensayo… (free text)
+    state = db.Column(db.String(16))  # idea | escribiendo | revisando | terminado
+    extra = db.Column(db.Text)  # JSON, reserved (editorial design, labels…): readers ignore unknown keys
+    work_id = db.Column(db.Integer)  # reserved: an optional umbrella "work" the book belongs to
+    version = db.Column(db.Integer, default=1, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
+class BookItem(db.Model):
+    """One node of a book's structure: a writing (chapter or scene), a section (part or named chapter)
+    or an editorial piece (dedication, preface…). `book_id` is the id of the book (studio_categories).
+
+    A tree of at most three levels (part → chapter → scene), enforced in `services/studio_book.py`,
+    never here. A `writing` item whose writing belongs to another book is a guest: a reference, not a copy.
+    """
+
+    __tablename__ = "book_items"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_id = db.Column(db.Integer, db.ForeignKey("book_items.id", ondelete="CASCADE"), index=True)
+    kind = db.Column(db.String(12), nullable=False)  # writing | section | matter (unknown kinds are ignored by readers)
+    writing_id = db.Column(db.Integer, db.ForeignKey("studio_writings.id", ondelete="CASCADE"), index=True)
+    matter_kind = db.Column(db.String(24))  # dedication | epigraph | preface | acknowledgements | about | afterword | custom
+    zone = db.Column(db.String(8), default="body")  # front | body | back
+    title = db.Column(db.String(300), default="")
+    body = db.Column(db.Text, default="")
+    position = db.Column(db.Integer, default=0)
+    included = db.Column(db.Boolean, default=True, nullable=False)
+    extra = db.Column(db.Text)  # JSON, reserved
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
+class BookHighlight(db.Model):
+    """A passage the reader marked inside an uploaded book, with an optional note.
+
+    Contract for later: any highlight may be sent to the Writer's Studio atlas as
+    a research source or a personal note, keeping book, chapter/page and date.
+    It is never sent anywhere automatically.
+    """
+
+    __tablename__ = "book_highlights"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True)
+    locator = db.Column(JSONText, nullable=False)
+    quote = db.Column(db.Text, nullable=False)
+    note = db.Column(db.Text)
+    color = db.Column(db.String(12), default="amber")
+    chapter = db.Column(db.String(300))
+    page = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)

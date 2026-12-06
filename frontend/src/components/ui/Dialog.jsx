@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
@@ -17,15 +17,51 @@ function useEscape(open, onClose) {
   }, [open, onClose])
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Keep Tab inside the dialog, put focus in it when it opens and give it back when it closes. */
+function useFocusTrap(ref, open) {
+  useEffect(() => {
+    if (!open) return undefined
+    const before = document.activeElement
+    const node = ref.current
+    const items = () => [...(node?.querySelectorAll(FOCUSABLE) || [])].filter((el) => el.offsetParent !== null || el === document.activeElement)
+    const first = items().find((el) => !el.matches('[aria-label="Cerrar"]')) || items()[0]
+    first?.focus({ preventScroll: true })
+    const onKey = (e) => {
+      if (e.key !== 'Tab' || !node) return
+      const list = items()
+      if (!list.length) return
+      const a = list[0]
+      const z = list[list.length - 1]
+      if (e.shiftKey && document.activeElement === a) {
+        e.preventDefault()
+        z.focus()
+      } else if (!e.shiftKey && document.activeElement === z) {
+        e.preventDefault()
+        a.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      before?.focus?.({ preventScroll: true })
+    }
+  }, [open, ref])
+}
+
 /** Centered modal dialog. */
 export function Dialog({ open, onClose, title, children, width = 'max-w-lg', footer }) {
   useEscape(open, onClose)
+  const panel = useRef(null)
+  useFocusTrap(panel, open)
   return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 backdrop-blur-sm" style={{ background: 'var(--overlay)' }} onClick={onClose} />
           <motion.div
+            ref={panel}
             role="dialog"
             aria-modal="true"
             aria-label={title}

@@ -23,8 +23,14 @@ export const LANGS = [
   { key: 'en', label: 'Inglés' },
   { key: 'fr', label: 'Francés' },
   { key: 'de', label: 'Alemán' },
+  { key: 'pt', label: 'Portugués' },
+  { key: 'it', label: 'Italiano' },
+  { key: 'ca', label: 'Catalán' },
+  { key: 'la', label: 'Latín' },
 ]
-export const LANG_NAME = { es: 'español', en: 'inglés', fr: 'francés', de: 'alemán' }
+export const LANG_NAME = { es: 'español', en: 'inglés', fr: 'francés', de: 'alemán', pt: 'portugués', it: 'italiano', ca: 'catalán', la: 'latín', gl: 'gallego', eu: 'euskera' }
+export const FORMS = { soneto: 'Soneto', romance: 'Romance', haiku: 'Haiku', 'verso-libre': 'Verso libre' }
+export const bookPath = (id) => `/poesia/libro/${id}`
 
 function read(key, fallback) {
   try {
@@ -86,6 +92,10 @@ export const poetryApi = {
   explore: (signal) => api.get('/poetry/explore', withJ(), { signal }),
   daily: (signal) => api.get('/poetry/daily', withJ(), { signal }),
   random: (lang) => api.get('/poetry/random', withJ({ lang })),
+  books: (params, signal) => api.get('/poetry/books', withJ(params), { signal }),
+  book: (id, signal) => api.get(`/poetry/books/${encodeURIComponent(id)}`, withJ(), { signal }),
+  anthologies: (signal) => api.get('/poetry/anthologies', undefined, { signal }),
+  anthology: (key, signal) => api.get(`/poetry/anthologies/${encodeURIComponent(key)}`, withJ(), { signal }),
 }
 
 /** "1836–1870", "c. 650 a. C. – 570 a. C.", "1914–1998", "n. 1936". */

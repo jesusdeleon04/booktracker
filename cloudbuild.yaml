@@ -1,0 +1,44 @@
+# Cloud Build: builds the Booktracker image from the Dockerfile and pushes it to Artifact Registry.
+# INACTIVE until Etapa 2 of docs/migracion-cloud-run.md. Render does not use this file.
+#
+# Run by .github/workflows/deploy-cloud-run.yml (or by hand):
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REGION=...,_REPO=...,_SERVICE=...,_TAG=...,_VITE_SUPABASE_PUBLISHABLE_KEY=... .
+#
+# The two VITE_* values are PUBLIC (they end up in the browser): they are build
+# arguments, not secrets. Secrets (DATABASE_URL...) live in Secret Manager and
+# are attached to the Cloud Run service, never to the image.
+
+substitutions:
+  _REGION: PENDIENTE_ETAPA_2           # e.g. us-east5
+  _REPO: PENDIENTE_ETAPA_2             # Artifact Registry repository, e.g. booktracker
+  _SERVICE: PENDIENTE_ETAPA_2          # Cloud Run service / image name, e.g. booktracker
+  _TAG: manual                         # the workflow passes the commit SHA
+  _VITE_SUPABASE_URL: https://xoygqiwdvkpysiedeixr.supabase.co
+  _VITE_SUPABASE_PUBLISHABLE_KEY: PENDIENTE_ETAPA_2
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - VITE_SUPABASE_URL=${_VITE_SUPABASE_URL}
+      - --build-arg
+      - VITE_SUPABASE_PUBLISHABLE_KEY=${_VITE_SUPABASE_PUBLISHABLE_KEY}
+      - --tag
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}
+      - --tag
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:latest
+      - .
+
+# Pushed to Artifact Registry when the build succeeds.
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:latest
+
+options:
+  # Logs only in Cloud Logging: no logs bucket to create or grant access to.
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1200s

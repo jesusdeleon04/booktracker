@@ -1,5 +1,5 @@
 """
-Wikisource (es, en, fr, de): free poetry with its original layout.
+Wikisource (es, en, fr, de, pt, it, ca, la): free poetry with its original layout.
 
 Wikisource only hosts public-domain or freely licensed texts, but every page is
 still checked by our own rights engine. Poems are extracted from the rendered
@@ -17,18 +17,24 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 
 from .. import http_client
 
-LANGS = ("es", "en", "fr", "de")
+LANGS = ("es", "en", "fr", "de", "pt", "it", "ca", "la")
+# Added in phase 2: a text must also be free in Colombia, and the author must be
+# known to write in the page's language (otherwise it may be a translation).
+PHASE2_LANGS = ("pt", "it", "ca", "la")
 WEEK = 7 * 24 * 3600
 MONTH = 30 * 24 * 3600
 
 # Author namespace per wiki (German Wikisource keeps authors in the main namespace).
-AUTHOR_NS = {"es": (106, "Autor:"), "en": (102, "Author:"), "fr": (102, "Auteur:")}
+AUTHOR_NS = {"es": (106, "Autor:"), "en": (102, "Author:"), "fr": (102, "Auteur:"), "pt": (102, "Autor:"),
+             "it": (102, "Autore:"), "ca": (106, "Autor:"), "la": (102, "Scriptor:")}
 _EN_EXCLUDE = '-incategory:"Versions pages" -incategory:"Disambiguation pages"'
 SEARCH_FILTERS = {
     "es": "hastemplate:Poema",
     "en": f"incategory:Poems|Sonnets {_EN_EXCLUDE}",
     "fr": "",
     "de": "incategory:Gedicht",
+    # Pages written with the <poem> tag, which is what we can extract.
+    "pt": 'insource:"poem"', "it": 'insource:"poem"', "ca": 'insource:"poem"', "la": 'insource:"poem"',
 }
 _DE_NON_AUTHOR_CATS = {"Fertig", "Werke", "Gedicht", "Korrigiert", "Unkorrigiert", "Unvollständig", "Neuhochdeutsch",
                        "Deutsche Philologie", "Deutschland", "Österreich", "Schweiz", "Lyrik", "Ballade", "Sonett",
@@ -37,9 +43,10 @@ _DE_NON_AUTHOR_CATS = {"Fertig", "Werke", "Gedicht", "Korrigiert", "Unkorrigiert
 # Categories that mark a page as verse (folded, word match).
 _POEM_CATEGORY_RE = re.compile(
     r"\b(poema|poemas|poesia|poesias|soneto|sonetos|rima|rimas|romance|romances|oda|odas|elegia|elegias|egloga|"
-    r"eglogas|cancion|canciones|coplas|decimas|letrillas?|epigramas?|madrigal(es)?|silvas?|redondillas|liras|"
+    r"eglogas|cancion|canciones|coplas|decimas|letrillas?|epigramas?|madrigal(es)?|silvas|redondillas|liras|"
     r"villancicos?|cantares|himnos?|fabulas|poem|poems|poetry|sonnets?|odes?|ballads?|hymns?|elegies|lyrics|verse|"
-    r"gedichte?|lyrik|balladen?|sonette?|lieder|poemes|poesie|poesies)\b"
+    r"gedichte?|lyrik|balladen?|sonette?|lieder|poemes|poesie|poesies|sonetto|sonetti|rime|cantigas?|"
+    r"carmen|carmina|elegi|hendecasyllabi|cancons?)\b"
 )
 
 _STRIP = [
@@ -106,6 +113,8 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
     # Spanish poem pages often lack the Poema template (transcluded scans), so an
     # author's list is filtered afterwards by its verse categories instead.
     verse_filter = lang in ("es", "en", "fr") and bool(author_page)
+    if author_page and lang in PHASE2_LANGS:
+        query = f"{SEARCH_FILTERS[lang]} {query}".strip()  # their verse pages, by the tag they use
     if author_page:
         if lang == "de":
             srsearch = f'incategory:Gedicht incategory:"{author_page}" {query}'
@@ -116,7 +125,8 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
     else:
         srsearch = f"{SEARCH_FILTERS[lang]} {query}"
     props = ["pageprops"]
-    props.append("categories" if lang == "de" or verse_filter else "")  # (de: authors; others: verse check)
+    # (de: authors; the phase 2 wikis: to spot title pages of whole works; others: verse check)
+    props.append("categories" if lang == "de" or verse_filter or lang in PHASE2_LANGS else "")
     props.append("links" if lang != "de" else "")
     props.append("templates" if verse_filter else "")
     # French and English poems usually live as subpages of a book whose pages
@@ -133,8 +143,25 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
         params["plnamespace"] = AUTHOR_NS[lang][0]
     data = _query(lang, params)
     pages = (data.get("query") or {}).get("pages") or []
+    pages = sorted(pages, key=lambda p: p.get("index", 0))
+    by_category = set()
+    if lang == "es" and author_page and not query.strip():
+        # Spanish poem pages rarely link their author's page (the header template only writes the
+        # name), so `linksto` misses most of an author's poems and finds disambiguation pages and
+        # prose instead. The "Poesías de <autor>" category is what they all share: it leads, and
+        # the linked pages are added on the first page of results.
+        name = author_page.split(":", 1)[-1]
+        # exactly one page of the category (every member is verse), so `next` never skips any
+        cat = _query(lang, {**params, "gsrsearch": f'incategory:"Poesías de {name}"', "gsroffset": offset or None,
+                            "gsrlimit": min(50, limit)})
+        cat_pages = sorted((cat.get("query") or {}).get("pages") or [], key=lambda p: p.get("index", 0))
+        if cat_pages:
+            by_category = {p["title"] for p in cat_pages}
+            linked = [p for p in pages if p["title"] not in by_category] if not offset else []
+            pages = cat_pages + linked
+            data = cat
     hits, books = [], []
-    for p in sorted(pages, key=lambda p: p.get("index", 0)):
+    for p in pages:
         if p.get("missing"):
             continue
         cats = [c["title"].split(":", 1)[1] for c in p.get("categories") or []]
@@ -142,11 +169,15 @@ def search(lang, query="", *, author_page=None, limit=10, offset=0):
             authors = [a for a in cats if a not in _DE_NON_AUTHOR_CATS and not re.search(r"\d", a)]
         else:
             authors = [l["title"] for l in p.get("links") or []]
+            if p["title"] in by_category:
+                authors = [author_page]  # the category "Poesías de <autor>" names the author
         if expand and "/" not in p["title"]:
             if authors == [author_page] and any(_POEM_CATEGORY_RE.search(fold(c)) for c in cats) \
                     and not _PROSE_RE.search(fold(p["title"])):
                 books.append(p["title"])
             continue
+        if lang in PHASE2_LANGS and p["title"] in cats:
+            continue  # a work with a category of its own name: its title page, not a poem
         if verse_filter and not _looks_like_verse(lang, p["title"], cats, bool(p.get("templates"))):
             continue
         hits.append({
@@ -360,7 +391,21 @@ def extract_poem(html, drop_heads=()):
                     lines.append(indent + ln.get_text())
                 lines.append("")
         return _clean_lines(lines)
+    # Spanish pages that wrap verse in <div class="verse"><pre>…</pre> (e.g. Silva's poems).
+    verse = [b for b in soup.select("div.verse") if not b.find_parent("div", class_="verse")]
+    if verse and not soup.select("div.poem"):
+        for block in verse:
+            for pre in block.select("pre") or [block]:
+                lines.extend(line.rstrip() for line in pre.get_text().replace(chr(13), "").split(chr(10)))
+            lines.append("")
+        return _clean_lines(lines, drop_heads)
     blocks = [b for b in soup.select("div.poem") if not b.find_parent("div", class_="poem")]
+    if not blocks:
+        # Plain pages with no poem markup at all: verse typed as paragraphs with a <br> per line
+        # (Silva's "Nocturno"). Prose has no such breaks, so a paragraph needs many of them.
+        # Stanzas are often one paragraph each, so the breaks count across paragraphs.
+        paras = [para for para in soup.select(".mw-parser-output > div > p") if len(para.find_all("br")) >= 3]
+        blocks = paras if sum(len(para.find_all("br")) for para in paras) >= 6 else []
     for block in blocks:
         buf = []
         _walk(block, buf, lines)

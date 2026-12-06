@@ -7,6 +7,8 @@ import {
   CloudOff,
   Download,
   Image as ImageIcon,
+  Music2,
+  Paperclip,
   LoaderCircle,
   Mail,
   Megaphone,
@@ -23,14 +25,19 @@ import {
 } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
-import { CategoryList, CategoryStamp, Popover, WritingCover } from '../../components/studio/StudioBits'
+import { CategoryList, CategoryStamp, Popover, WritingCover, useWritingBooks } from '../../components/studio/StudioBits'
 import CoverPicker from '../../components/studio/CoverPicker'
+import InsertImageDialog from '../../components/studio/InsertImageDialog'
+import AudioDialog from '../../components/studio/AudioDialog'
+import MediaBlocks from '../../components/studio/MediaBlocks'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { clock, drafts, lastCategory, longDate, newClientKey, relativeTime, rememberCategory, studioApi, studioPrefs, textStats } from '../../lib/studio'
 import { authHeaders } from '../../lib/api'
 import { typewriter } from '../../lib/typewriterSound'
 import { lettersApi, when } from '../../lib/social'
-import { brand, publish as publishCopy } from '../../lib/copy'
+import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
+import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
+import { audioApi } from '../../lib/studioMedia'
 
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
@@ -220,10 +227,17 @@ export default function StudioEditor() {
   const [guideTop, setGuideTop] = useState(null)
   const [typing, setTyping] = useState(false)
   const [anthologyOpen, setAnthologyOpen] = useState(false)
+  const [insertMenu, setInsertMenu] = useState(false)
+  const [imageOpen, setImageOpen] = useState(false)
+  const [audioOpen, setAudioOpen] = useState(false)
+  const [audios, setAudios] = useState({})
+  const [audiosLoaded, setAudiosLoaded] = useState(false)
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
 
   const textRef = useRef(null)
   const titleRef = useRef(null)
   const idRef = useRef(null)
+  const booksOfThis = useWritingBooks(idRef.current, confirmDelete)
   const versionRef = useRef(null)
   const clientKeyRef = useRef(null) // identity of a not-yet-created writing
   const createdAtRef = useRef(null) // identity of a created one (ids can be reused)
@@ -304,7 +318,6 @@ export default function StudioEditor() {
         // The page is going away: fire and forget; the local copy covers failures.
         if (!idRef.current) return
         const payload = { ...changed, ...caretRef.current, ...(hasChanges ? { baseVersion: versionRef.current } : {}) }
-        if (payload.categoryId == null) delete payload.categoryId
         const body = JSON.stringify(payload)
         if (body.length < 60000) {
           try {
@@ -338,7 +351,6 @@ export default function StudioEditor() {
           navigate(`/estudio/escrito/${res.id}`, { replace: true })
         } else {
           const body = { ...changed, ...caretRef.current }
-          if (body.categoryId == null) delete body.categoryId
           if (hasChanges) body.baseVersion = versionRef.current
           if (force) body.force = true
           res = await studioApi.patch(idRef.current, body)
@@ -414,13 +426,63 @@ export default function StudioEditor() {
     [measureCaret],
   )
 
-  // A new writing starts in the last category used (or «Otros»).
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+
+  // The audio library is only fetched when the page has an audio on it.
+  const hasAudio = !!doc?.content && doc.content.includes('[[audio:')
+  useEffect(() => {
+    if (!hasAudio || !online) return
+    let alive = true
+    audioApi
+      .list()
+      .then((rows) => {
+        if (!alive) return
+        setAudios(Object.fromEntries(rows.map((a) => [a.token, a])))
+        setAudiosLoaded(true)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [hasAudio, online, audioOpen])
+
+  const insertMedia = useCallback(
+    (kind, token, label) => {
+      const el = textRef.current
+      const d = docRef.current
+      if (!d) return
+      const caret = el ? el.selectionStart : d.content.length
+      const out = insertMarkerAtCaret(d.content, caret, buildMarker(kind, token, label), kind)
+      update({ content: out.content })
+      requestAnimationFrame(() => {
+        const t = textRef.current
+        if (!t) return
+        t.focus()
+        t.setSelectionRange(out.caret, out.caret)
+        refreshCaret({ follow: true })
+      })
+    },
+    [update, refreshCaret],
+  )
+
+  const relabel = useCallback((block, label) => update({ content: relabelBlock(docRef.current.content, block, label) }), [update])
+  const removeMedia = useCallback((block) => update({ content: removeBlock(docRef.current.content, block) }), [update])
+
+  // A new writing starts in the last book used; if that book no longer exists it starts loose (in no book).
   useEffect(() => {
     const d = docRef.current
     if (!d || idRef.current || !categories.length) return
-    if (d.categoryId != null && categories.some((c) => c.id === d.categoryId)) return
-    const fallback = categories.find((c) => c.name.toLowerCase() === 'otros') || categories[0]
-    docRef.current = { ...d, categoryId: fallback.id }
+    if (d.categoryId == null || categories.some((c) => c.id === d.categoryId)) return
+    docRef.current = { ...d, categoryId: null }
     setDoc(docRef.current)
   }, [categories, doc])
 
@@ -621,6 +683,13 @@ export default function StudioEditor() {
 
   // ── typing ──────────────────────────────────────────────────────────────
   const onKeyDown = (e) => {
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+      const c = docRef.current?.content || ''
+      if (c.includes('[[') && backspaceWouldBreak(c, e.currentTarget.selectionStart)) {
+        e.preventDefault()
+        return
+      }
+    }
     setTyping(true)
     clearTimeout(timers.current.typing)
     timers.current.typing = setTimeout(() => setTyping(false), 1800)
@@ -639,7 +708,7 @@ export default function StudioEditor() {
   const download = () => {
     const d = docRef.current
     const name = (d.title || 'escrito').replace(/[\\/:*?"<>|]+/g, '').slice(0, 80) || 'escrito'
-    const blob = new Blob([`${d.title ? `${d.title}\n\n` : ''}${d.content}\n`], { type: 'text/plain;charset=utf-8' })
+    const blob = new Blob([`${d.title ? `${d.title}\n\n` : ''}${textForFile(d.content)}\n`], { type: 'text/plain;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `${name}.txt`
@@ -714,6 +783,36 @@ export default function StudioEditor() {
               <Toggle label="Mostrar contadores" hint="Palabras, caracteres y tiempo de lectura." checked={prefs.counters} onChange={(v) => setPrefs({ counters: v })} />
             </Popover>
           </div>
+          {!hideChrome && doc && (
+            <div className="relative">
+              <button className="btn btn-ghost btn-sm" onClick={() => setInsertMenu(!insertMenu)} aria-label={mediaCopy.insertAria} aria-expanded={insertMenu} title={online ? mediaCopy.insertAria : mediaCopy.offline}>
+                <Paperclip size={16} /> <span className="hidden sm:inline">{mediaCopy.insert}</span>
+              </button>
+              <Popover open={insertMenu} onClose={() => setInsertMenu(false)} align="right" className="w-60 p-2">
+                {!online && <p className="px-3 py-2 text-xs text-ink-2">{mediaCopy.offline}</p>}
+                <button
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40"
+                  disabled={!online}
+                  onClick={() => {
+                    setInsertMenu(false)
+                    setImageOpen(true)
+                  }}
+                >
+                  <ImageIcon size={16} /> {mediaCopy.insertImage}
+                </button>
+                <button
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40"
+                  disabled={!online}
+                  onClick={() => {
+                    setInsertMenu(false)
+                    setAudioOpen(true)
+                  }}
+                >
+                  <Music2 size={16} /> {mediaCopy.insertAudio}
+                </button>
+              </Popover>
+            </div>
+          )}
           <button className="btn btn-ghost btn-icon btn-sm" onClick={() => toggleFocus()} aria-label={focusMode ? 'Salir del modo enfoque' : 'Modo enfoque sin distracciones'} title="Modo enfoque (Ctrl+Mayús+F)">
             {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
@@ -871,13 +970,14 @@ export default function StudioEditor() {
               />
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                 <div className="relative">
-                  <button onClick={() => setCatOpen(!catOpen)} className="transition hover:scale-105" aria-label="Elegir categoría" aria-expanded={catOpen}>
-                    {category ? <CategoryStamp category={category} className="!text-[11.5px]" /> : <span className="stamp text-[var(--typed)]/60">Elegir categoría</span>}
+                  <button onClick={() => setCatOpen(!catOpen)} className="transition hover:scale-105" aria-label="Elegir libro" aria-expanded={catOpen}>
+                    {category ? <CategoryStamp category={category} className="!text-[11.5px]" /> : <span className="stamp text-[var(--typed)]/60">Suelto · elegir libro</span>}
                   </button>
                   <Popover open={catOpen} onClose={() => setCatOpen(false)} align="center" className="w-64">
                     <CategoryList
                       categories={categories}
-                      value={doc.categoryId}
+                      value={doc.categoryId ?? null}
+                      allowNone
                       onCreate={(name) => createCategory(name)}
                       onChange={(id) => {
                         update({ categoryId: id })
@@ -911,7 +1011,13 @@ export default function StudioEditor() {
                     refreshCaret({ follow: true })
                   }}
                   onKeyDown={onKeyDown}
-                  onSelect={() => {
+                  onSelect={(e) => {
+                    const el = e.currentTarget
+                    const c = docRef.current?.content || ''
+                    if (c.includes('[[') && el.selectionStart === el.selectionEnd) {
+                      const to = caretEscape(c, el.selectionStart, caretRef.current.caret)
+                      if (to != null) el.setSelectionRange(to, to)
+                    }
                     refreshCaret()
                     writeLocalSoon()
                   }}
@@ -923,11 +1029,24 @@ export default function StudioEditor() {
                   aria-label="Texto del escrito"
                   rows={8}
                 />
+                {doc.content.includes('[[') && (
+                  <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
+                )}
               </div>
             </motion.div>
           </>
         )}
       </main>
+
+      <InsertImageDialog open={imageOpen} onClose={() => setImageOpen(false)} onInsert={(img, caption) => insertMedia('imagen', img.token, caption)} />
+      <AudioDialog
+        open={audioOpen}
+        onClose={() => setAudioOpen(false)}
+        onInsert={(audio, title) => {
+          setAudios((m) => ({ ...m, [audio.token]: audio }))
+          insertMedia('audio', audio.token, title)
+        }}
+      />
 
       {anthologyOpen && (
         <Suspense fallback={null}>
@@ -1002,11 +1121,12 @@ export default function StudioEditor() {
               </div>
             </div>
 
-            <p className="kicker mt-6 mb-2">Categoría</p>
+            <p className="kicker mt-6 mb-2">Libro</p>
             <div className="rounded-2xl border border-line p-1">
               <CategoryList
                 categories={categories}
-                value={doc.categoryId}
+                value={doc.categoryId ?? null}
+                allowNone
                 onCreate={(name) => createCategory(name)}
                 onChange={(id) => {
                   update({ categoryId: id })
@@ -1135,7 +1255,7 @@ export default function StudioEditor() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="¿Eliminar este escrito?"
-        message="Se borrará de tu estudio. Podrás deshacerlo durante unos segundos desde el aviso que aparecerá."
+        message={studioCopy.deleteMessage((doc?.title || '').trim() || 'Este escrito', booksOfThis || [])}
         confirmLabel="Eliminar escrito"
         danger
         onConfirm={async () => {

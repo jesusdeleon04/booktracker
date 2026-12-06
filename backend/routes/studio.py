@@ -1,6 +1,11 @@
 """
-Writer's Studio API: the user's own writings, their categories and an image
+Writer's Studio API: the user's own writings, their books and an image
 library for covers.
+
+A book is what the database calls a category (`studio_categories`, same id): creating a book creates
+a category and the writings of the book are its chapters. The person never reads "categoría": every
+message says "libro". Writings with no book are the "sueltos" (`category_id` NULL). The routes under
+`/api/studio/categories` keep working; `/api/studio/books` are their twins.
 
 Text lives in SQLite (studio_writings); images are stored as files under
 <data dir>/uploads/studio and referenced from studio_images. Writes use an
@@ -17,7 +22,10 @@ from datetime import datetime
 from flask import Blueprint, Response, request, send_from_directory
 
 import config
-from models import StudioCategory, StudioImage, Writing, db
+from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
+from services import signals, thumbs
+from services.studio_book import export_books, import_books, shelf
+from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
 from services.users import current_user
 
@@ -29,18 +37,16 @@ UPLOAD_DIR = os.path.join(config.DATA_DIR, "uploads", "studio")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 
-DEFAULT_CATEGORIES = [
+# The books a brand-new account starts with. They are ordinary books: rename them, delete them.
+# (Accounts created before this had ten; those books stay as they are.)
+FACTORY_BOOKS = [
     ("Poesía", "#B07A9E"),
     ("Pensamientos", "#93ABD4"),
     ("Reflexiones", "#A1B47F"),
     ("Relatos", "#E9A34F"),
-    ("Cuentos", "#D4693F"),
-    ("Ensayos", "#C4B19A"),
-    ("Cartas", "#D8B46E"),
-    ("Diario", "#7FB0A8"),
-    ("Ideas", "#F2C14E"),
-    ("Otros", "#8C7964"),
 ]
+WRITING_STATUSES = ("draft", "revised", "final")
+MAX_TAGS = 20
 
 _WORD_RE = re.compile(r"\S+")
 
@@ -49,10 +55,15 @@ _WORD_RE = re.compile(r"\S+")
 
 
 def ensure_categories(user):
-    if StudioCategory.query.filter_by(user_id=user.id).first() is None:
-        for i, (name, color) in enumerate(DEFAULT_CATEGORIES):
-            db.session.add(StudioCategory(user_id=user.id, name=name, color=color, position=i))
-        db.session.commit()
+    """Seed the factory books for an account that has nothing at all: no books, no writings, no sheets.
+    (Known edge: someone who deletes every book while owning no writings is seeded again.)"""
+    if StudioCategory.query.filter_by(user_id=user.id).first() is not None:
+        return
+    if Writing.query.filter_by(user_id=user.id).first() is not None or StudioBook.query.filter_by(user_id=user.id).first() is not None:
+        return
+    for i, (name, color) in enumerate(FACTORY_BOOKS):
+        db.session.add(StudioCategory(user_id=user.id, name=name, color=color, position=i))
+    db.session.commit()
 
 
 def _categories(user):
@@ -64,11 +75,37 @@ def _category_dict(c, counts):
     return {"id": c.id, "name": c.name, "color": c.color or "#8C7964", "position": c.position, "count": counts.get(c.id, 0)}
 
 
+def _clean_kind(value):
+    return re.sub(r"\s+", " ", str(value or "").strip())[:24] or None
+
+
+def _clean_tags(value):
+    """A list of short labels (JSON text) or None. Duplicates (ignoring case) and empties are dropped."""
+    if not isinstance(value, list):
+        return None
+    out, seen = [], set()
+    for tag in value:
+        tag = re.sub(r"\s+", " ", str(tag or "").strip())[:40]
+        if tag and tag.lower() not in seen:
+            seen.add(tag.lower())
+            out.append(tag)
+    return json.dumps(out[:MAX_TAGS], ensure_ascii=False) if out else None
+
+
+def _tags_list(w):
+    try:
+        value = json.loads(w.tags) if w.tags else []
+    except ValueError:
+        return []
+    return [t for t in value if isinstance(t, str)] if isinstance(value, list) else []
+
+
 def _image_dict(img):
     if img is None:
         return None
     return {
         "id": img.id,
+        "token": img.token,  # what a marker line inside a writing refers to
         # Images are shown with <img>, which can't send a login header: they use an
         # unguessable per-image URL instead (older local files keep the id URL).
         "url": f"/api/studio/media/{img.token}" if img.token else f"/api/studio/images/{img.id}/file",
@@ -79,7 +116,7 @@ def _image_dict(img):
 
 
 def _excerpt(text, length=600):
-    text = (text or "").strip()
+    text = strip_media(text).strip()
     return text[:length]
 
 
@@ -90,7 +127,7 @@ def _clean_inspiration(value):
         return None
     poem_id = str(value.get("poemId") or "")[:300]
     url = str(value.get("url") or "")[:600]
-    if not re.fullmatch(r"(ws|pdb)\.[a-z]{2}\.[A-Za-z0-9_-]+", poem_id) or not url.startswith("https://"):
+    if not re.fullmatch(r"(ws|pdb|pg)\.[a-z]{2}\.[A-Za-z0-9_-]+", poem_id) or not url.startswith("https://"):
         return None
     return json.dumps({
         "poemId": poem_id,
@@ -119,6 +156,10 @@ def _summary(w, images=None):
         "title": w.title or "",
         "description": w.description or "",
         "categoryId": w.category_id,
+        "bookId": w.category_id,  # the same number: the book is the category
+        "kind": w.kind or "",
+        "tags": _tags_list(w),
+        "status": w.status if w.status in WRITING_STATUSES else "draft",
         "cover": _image_dict(img),
         "excerpt": _excerpt(w.content),
         "wordCount": w.word_count or 0,
@@ -154,15 +195,19 @@ def _valid_image(user, image_id):
     return StudioImage.query.filter_by(id=image_id, user_id=user.id).first()
 
 
-def _fallback_category(user):
-    cats = _categories(user)
-    return next((c for c in cats if c.name.lower() == "otros"), cats[0] if cats else None)
+def _ref(data):
+    """('present', value) for `bookId` or its older name `categoryId`; ('absent', None) when neither came."""
+    for key in ("bookId", "categoryId"):
+        if key in data:
+            return True, data.get(key)
+    return False, None
 
 
 def _apply_text(w, content):
     w.content = content
-    w.word_count = len(_WORD_RE.findall(content))
-    w.char_count = len(content)
+    plain = strip_media(content)  # an image or an audio is a marker line: only the text counts
+    w.word_count = count_words(content)
+    w.char_count = len(plain)
 
 
 # ─── overview ────────────────────────────────────────────────────────────────
@@ -181,13 +226,15 @@ def studio_overview():
     resume = None
     if writings:
         last = max(writings, key=lambda w: w.last_written_at or w.updated_at or datetime.min)
-        if (last.content or "").strip():
+        if strip_media(last.content).strip():
             caret = max(0, min(last.caret or len(last.content), len(last.content)))
-            before = last.content[:caret]
+            before = strip_media(last.content[:caret])
             resume = {"id": last.id, "before": before[-260:], "atEnd": caret >= len(last.content.rstrip())}
     return ok({
         "writings": [_summary(w, images) for w in writings],
         "categories": [_category_dict(c, counts) for c in cats],
+        "books": shelf(user, cats),
+        "loose": counts.get(None, 0),
         "resume": resume,
         "totals": {"writings": len(writings), "words": sum(w.word_count or 0 for w in writings)},
     })
@@ -208,13 +255,16 @@ def get_writing(writing_id):
 def create_writing():
     user = current_user()
     data = request.get_json(silent=True) or {}
+    ensure_categories(user)  # the first thing an empty account does still finds its factory books
     client_key = str(data.get("clientKey") or "")[:64] or None
     if client_key:
         # The same draft can only ever become one writing (retries, two tabs…).
         existing = Writing.query.filter_by(user_id=user.id, client_key=client_key).first()
         if existing:
             return ok(_full(existing), 200)
-    category = _valid_category(user, data.get("categoryId")) or _fallback_category(user)
+    _, ref = _ref(data)
+    category = _valid_category(user, ref)  # none (or not yours) = a loose writing
+    status = data.get("status") if data.get("status") in WRITING_STATUSES else "draft"
     now = datetime.utcnow()
     top = db.session.query(db.func.min(Writing.position)).filter(Writing.user_id == user.id).scalar()
     w = Writing(
@@ -222,6 +272,9 @@ def create_writing():
         title=(data.get("title") or "").strip()[:300],
         description=(data.get("description") or "").strip()[:600],
         category_id=category.id if category else None,
+        kind=_clean_kind(data.get("kind")),
+        tags=_clean_tags(data.get("tags")),
+        status=status,
         cover_image_id=getattr(_valid_image(user, data.get("coverImageId")), "id", None),
         caret=int(data.get("caret") or 0),
         position=(top or 0) - 1,  # new writings go first in the manual order
@@ -234,6 +287,10 @@ def create_writing():
     )
     _apply_text(w, data.get("content") or "")
     db.session.add(w)
+    inspiration = _inspiration_dict(w)
+    if inspiration:  # "Escribir una reflexión" / "Crear un escrito inspirado": title and author only
+        signals.record(user.id, "poem", inspiration["poemId"], "reflect",
+                       data={"title": inspiration["title"], "author": inspiration["author"]})
     db.session.commit()
     return ok(_full(w), 201)
 
@@ -259,12 +316,30 @@ def update_writing(writing_id):
         content = data.get("content") or ""
         if content != (w.content or ""):
             changes["content"] = content
-    if "categoryId" in data:
-        cat = _valid_category(user, data.get("categoryId"))
-        if cat is None:
-            return fail("Categoría no válida.")
-        if cat.id != w.category_id:
-            changes["category_id"] = cat.id
+    present, ref = _ref(data)
+    if present:
+        if ref in (None, ""):  # out of its book: a loose writing
+            if w.category_id is not None:
+                changes["category_id"] = None
+        else:
+            cat = _valid_category(user, ref)
+            if cat is None:
+                return fail("Libro no válido.")
+            if cat.id != w.category_id:
+                changes["category_id"] = cat.id
+    if "kind" in data:
+        kind = _clean_kind(data.get("kind"))
+        if kind != w.kind:
+            changes["kind"] = kind
+    if "tags" in data:
+        tags = _clean_tags(data.get("tags"))
+        if tags != w.tags:
+            changes["tags"] = tags
+    if "status" in data:
+        if data.get("status") not in WRITING_STATUSES:
+            return fail("Estado del escrito no válido.")
+        if data["status"] != w.status:
+            changes["status"] = data["status"]
     if "coverImageId" in data:
         img_id = data.get("coverImageId")
         if img_id not in (None, ""):
@@ -290,6 +365,8 @@ def update_writing(writing_id):
         return fail("Este escrito cambió en otra ventana.", 409, writing=_full(w))
 
     now = datetime.utcnow()
+    if "category_id" in changes:  # it leaves its book: its place in that book's structure goes with it
+        _drop_own_items(user, w)
     for key, value in changes.items():
         if key == "content":
             _apply_text(w, value)
@@ -314,14 +391,43 @@ def update_writing(writing_id):
     return ok(_summary(w))
 
 
-@bp.delete("/api/studio/writings/<int:writing_id>")
-def delete_writing(writing_id):
+def _drop_own_items(user, w):
+    """Remove the structure rows that place `w` in the book it belongs to (guest places in other books stay)."""
+    if w.category_id is not None:
+        BookItem.query.filter_by(user_id=user.id, book_id=w.category_id, writing_id=w.id).delete(synchronize_session=False)
+
+
+def _books_of(user, w):
+    """Every book a writing appears in: its own, and those that hold it as a guest."""
+    own_id = w.category_id
+    guest_ids = {r.book_id for r in BookItem.query.filter_by(user_id=user.id, writing_id=w.id).all() if r.book_id != own_id}
+    ids = ({own_id} if own_id is not None else set()) | guest_ids
+    books = {c.id: c for c in StudioCategory.query.filter(StudioCategory.user_id == user.id, StudioCategory.id.in_(ids or [0])).all()}
+    return [{"id": b.id, "name": b.name, "color": b.color or "#8C7964", "own": b.id == own_id, "guest": b.id in guest_ids}
+            for b in sorted(books.values(), key=lambda b: (b.id != own_id, b.position or 0, b.id))]
+
+
+@bp.get("/api/studio/writings/<int:writing_id>/books")
+def writing_books(writing_id):
+    """The books a writing is in: what the person is told before deleting it."""
     w = _get_writing(writing_id)
     if not w:
         return fail("Escrito no encontrado.", 404)
+    return ok({"id": w.id, "title": w.title or "", "books": _books_of(current_user(), w), "loose": w.category_id is None})
+
+
+@bp.delete("/api/studio/writings/<int:writing_id>")
+def delete_writing(writing_id):
+    """Deletes the writing: it leaves every book it is in. Published and gifted copies are frozen and do not change."""
+    user = current_user()
+    w = _get_writing(writing_id)
+    if not w:
+        return fail("Escrito no encontrado.", 404)
+    books = _books_of(user, w)
+    BookItem.query.filter_by(user_id=user.id, writing_id=w.id).delete(synchronize_session=False)
     db.session.delete(w)
     db.session.commit()
-    return ok({"id": writing_id})
+    return ok({"id": writing_id, "books": books})
 
 
 @bp.post("/api/studio/order")
@@ -336,23 +442,33 @@ def reorder():
     return ok({"ids": [i for i in ids if i in rows]})
 
 
-# ─── categories ──────────────────────────────────────────────────────────────
+# ─── books (the categories) ──────────────────────────────────────────────────
 
 
 def _clean_name(name):
     return re.sub(r"\s+", " ", (name or "").strip())[:80]
 
 
+@bp.get("/api/studio/books")
+def list_books():
+    """The shelf: every book with its sheet basics and how far along it is, plus the loose writings."""
+    user = current_user()
+    cats = _categories(user)
+    loose = Writing.query.filter_by(user_id=user.id, category_id=None).count()
+    return ok({"books": shelf(user, cats), "loose": loose})
+
+
 @bp.post("/api/studio/categories")
+@bp.post("/api/studio/books")
 def create_category():
     user = current_user()
     data = request.get_json(silent=True) or {}
     name = _clean_name(data.get("name"))
     if not name:
-        return fail("La categoría necesita un nombre.")
+        return fail("El libro necesita un nombre.")
     cats = _categories(user)
     if any(c.name.lower() == name.lower() for c in cats):
-        return fail("Ya existe una categoría con ese nombre.", 409)
+        return fail("Ya existe un libro con ese nombre.", 409)
     cat = StudioCategory(user_id=user.id, name=name, color=data.get("color") or "#C4B19A",
                          position=max([c.position or 0 for c in cats] + [0]) + 1)
     db.session.add(cat)
@@ -361,22 +477,23 @@ def create_category():
 
 
 @bp.patch("/api/studio/categories/<int:category_id>")
+@bp.patch("/api/studio/books/<int:category_id>")
 def update_category(category_id):
     user = current_user()
     cat = StudioCategory.query.filter_by(id=category_id, user_id=user.id).first()
     if not cat:
-        return fail("Categoría no encontrada.", 404)
+        return fail("Libro no encontrado.", 404)
     data = request.get_json(silent=True) or {}
     if "name" in data:
         name = _clean_name(data.get("name"))
         if not name:
-            return fail("La categoría necesita un nombre.")
+            return fail("El libro necesita un nombre.")
         clash = StudioCategory.query.filter(
             StudioCategory.user_id == user.id, StudioCategory.id != cat.id,
             db.func.lower(StudioCategory.name) == name.lower()
         ).first()
         if clash:
-            return fail("Ya existe una categoría con ese nombre.", 409)
+            return fail("Ya existe un libro con ese nombre.", 409)
         cat.name = name
     if "color" in data and data["color"]:
         cat.color = str(data["color"])[:20]
@@ -385,26 +502,69 @@ def update_category(category_id):
     return ok(_category_dict(cat, {cat.id: count}))
 
 
+def _publication_of(user, category_id):
+    from social_models import PublishedBook
+
+    return PublishedBook.query.filter_by(author_id=user.id, source_category_id=category_id).first()
+
+
+@bp.get("/api/studio/categories/<int:category_id>/impact")
+@bp.get("/api/studio/books/<int:category_id>/impact")
+def book_impact(category_id):
+    """What deleting this book would do: the text the confirmation dialog shows."""
+    user = current_user()
+    cat = StudioCategory.query.filter_by(id=category_id, user_id=user.id).first()
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    own = Writing.query.filter_by(user_id=user.id, category_id=cat.id).count()
+    rows = BookItem.query.filter_by(user_id=user.id, book_id=cat.id).all()
+    own_ids = {w.id for w in Writing.query.with_entities(Writing.id).filter_by(user_id=user.id, category_id=cat.id).all()}
+    guests = sum(1 for r in rows if r.kind == "writing" and r.writing_id not in own_ids)
+    pub = _publication_of(user, cat.id)
+    return ok({
+        "id": cat.id, "name": cat.name, "writings": own, "guests": guests, "items": len(rows),
+        "hasSheet": StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).first() is not None,
+        "publication": {"id": pub.id, "audience": pub.audience, "withdrawn": pub.withdrawn_at is not None} if pub else None,
+    })
+
+
 @bp.delete("/api/studio/categories/<int:category_id>")
+@bp.delete("/api/studio/books/<int:category_id>")
 def delete_category(category_id):
-    """Deletes a category; its writings move to `moveTo` (or 'Otros')."""
+    """Deletes a book. Its writings are never deleted: they become loose (or move to `moveTo`, the older behaviour).
+    Its sheet and structure go. A publication stays as a frozen copy unless `retire=1` takes it down too;
+    gifts already sent are untouched."""
     user = current_user()
     cats = _categories(user)
     cat = next((c for c in cats if c.id == category_id), None)
     if not cat:
-        return fail("Categoría no encontrada.", 404)
-    if len(cats) <= 1:
-        return fail("Necesitas al menos una categoría.")
+        return fail("Libro no encontrado.", 404)
     move_to = request.args.get("moveTo", type=int)
     target = next((c for c in cats if c.id == move_to and c.id != cat.id), None)
-    if target is None:
-        target = next((c for c in cats if c.id != cat.id and c.name.lower() == "otros"), None) or next(
-            c for c in cats if c.id != cat.id
-        )
-    moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id})
+    retire = request.args.get("retire") in ("1", "true")
+    moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id if target else None})
+    BookItem.query.filter_by(user_id=user.id, book_id=cat.id).delete(synchronize_session=False)
+    StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).delete()  # its sheet goes; the writings stay
+    pub = _publication_of(user, cat.id)
+    retired = False
+    if pub is not None and retire:
+        from services import book_copies as copies
+        from social_models import Notification
+
+        Notification.query.filter(Notification.kind.in_(("pubbook_comment", "pubbook_reply")), Notification.ref_id == pub.id).delete(synchronize_session=False)
+        copy_id = pub.copy_id
+        db.session.delete(pub)
+        db.session.flush()
+        copies.delete_if_orphan(copy_id)
+        retired = True
+    elif pub is not None:
+        pub.source_category_id = None  # the frozen copy stays, no longer refreshable
     db.session.delete(cat)
     db.session.commit()
-    return ok({"id": category_id, "movedTo": target.id, "moved": moved})
+    from services.epub_builder import purge_cache
+
+    purge_cache(user.id, category_id)
+    return ok({"id": category_id, "movedTo": target.id if target else None, "moved": moved, "retired": retired})
 
 
 # ─── image library ───────────────────────────────────────────────────────────
@@ -429,7 +589,11 @@ def list_images():
     used = {}
     for w in Writing.query.filter(Writing.user_id == user.id, Writing.cover_image_id.isnot(None)).all():
         used[w.cover_image_id] = used.get(w.cover_image_id, 0) + 1
-    return ok([{**_image_dict(i), "usedBy": used.get(i.id, 0)} for i in imgs])
+    placed = {}  # token -> writings that hold it as a picture inside the text
+    for (content,) in db.session.query(Writing.content).filter(Writing.user_id == user.id, Writing.content.contains("[[imagen:")).all():
+        for token in set(media_tokens(content, "imagen")):
+            placed[token] = placed.get(token, 0) + 1
+    return ok([{**_image_dict(i), "usedBy": used.get(i.id, 0) + placed.get(i.token, 0)} for i in imgs])
 
 
 @bp.post("/api/studio/images")
@@ -459,12 +623,34 @@ def upload_image():
     return ok({**_image_dict(img), "usedBy": 0}, 201)
 
 
+@bp.get("/api/studio/media-size")
+def media_size():
+    """How heavy the studio's media would make a backup (shown before exporting with them)."""
+    from models import StudioAudio
+
+    user = current_user()
+    images = db.session.query(db.func.coalesce(db.func.sum(StudioImage.size_bytes), 0)).filter(StudioImage.user_id == user.id).scalar()
+    audios = db.session.query(db.func.coalesce(db.func.sum(StudioAudio.size_bytes), 0)).filter(StudioAudio.user_id == user.id).scalar()
+    limit = 32 * 1024 * 1024  # the app-wide request limit: a bigger backup can be exported but not imported back
+    # base64 makes the bytes a third bigger
+    return ok({"images": int(images), "audio": int(audios), "estimatedBackup": int((images + audios) * 4 / 3), "importLimit": limit})
+
+
 @bp.get("/api/studio/media/<token>")
 def image_media(token):
     img = StudioImage.query.filter_by(token=token).first() if len(token) == 32 else None
     if not img or not img.data:
         return fail("Imagen no encontrada.", 404)
-    resp = Response(bytes(img.data), mimetype=img.mime)
+    data, mime = bytes(img.data), img.mime
+    size = thumbs.allowed_size(request.args.get("w")) if "w" in request.args else None
+    if size:
+        small = thumbs.make(img.token, data, size)
+        if small:
+            data, mime = small
+        elif thumbs.available():
+            return fail("No se pudo preparar la miniatura de esta imagen.", 422)
+        # no Pillow: the original is served (the shelf still works, only heavier)
+    resp = Response(data, mimetype=mime)
     resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
@@ -487,9 +673,11 @@ def delete_image(image_id):
     img = StudioImage.query.filter_by(id=image_id, user_id=user.id).first()
     if not img:
         return fail("Imagen no encontrada.", 404)
-    in_use = Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).count()
+    covers = Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).count()
+    placed = Writing.query.filter(Writing.user_id == user.id, Writing.content.contains(f"[[imagen:{img.token}")).count() if img.token else 0
+    in_use = covers + placed
     if in_use and not request.args.get("force"):
-        return fail(f"Esta imagen es la portada de {in_use} escrito(s).", 409, usedBy=in_use)
+        return fail(f"Esta imagen se usa en {in_use} escrito(s).", 409, usedBy=in_use)
     Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).update({"cover_image_id": None})
     path = os.path.join(UPLOAD_DIR, img.filename)
     db.session.delete(img)
@@ -514,32 +702,38 @@ def _image_bytes(img):
         return None
 
 
-def export_studio(user, with_images=False):
+def export_studio(user, with_images=False, with_audio=False):
     cats = _categories(user)
     images = []
     if with_images:
         for img in StudioImage.query.filter_by(user_id=user.id).order_by(StudioImage.id).all():
             blob = _image_bytes(img)
             if blob:
-                images.append({"id": img.id, "mime": img.mime, "width": img.width, "height": img.height,
+                images.append({"id": img.id, "token": img.token, "mime": img.mime, "width": img.width, "height": img.height,
                                "data": base64.b64encode(blob).decode("ascii")})
+    from .studio_audio import export_audio
+
     return {
         "images": images,
+        "audios": export_audio(user, with_bytes=with_audio),
         "categories": [{"id": c.id, "name": c.name, "color": c.color, "position": c.position} for c in cats],
         "writings": [
             {**_full(w), "coverImageId": w.cover_image_id}
             for w in Writing.query.filter_by(user_id=user.id).order_by(Writing.position).all()
         ],
-        "note": "Las portadas van dentro de «images» (base64) cuando la copia se exporta con imágenes.",
+        "books": export_books(user),
+        "note": "Las imágenes van dentro de «images» y los audios dentro de «audios» (base64) cuando la copia se exporta con ellos.",
     }
 
 
 def import_studio(user, data):
     """Replace the studio with the content of a backup."""
+    StudioBook.query.filter_by(user_id=user.id).delete()
     Writing.query.filter_by(user_id=user.id).delete()
     StudioCategory.query.filter_by(user_id=user.id).delete()
     db.session.flush()
     img_map = {}
+    token_map = {}  # old media token -> new token, so the marker lines of the writings keep working
     for im in data.get("images") or []:
         try:
             blob = base64.b64decode(im.get("data") or "", validate=True)
@@ -553,6 +747,11 @@ def import_studio(user, data):
         db.session.add(row)
         db.session.flush()
         img_map[im.get("id")] = row.id
+        if im.get("token"):
+            token_map[im["token"]] = row.token
+    from .studio_audio import import_audio
+
+    token_map.update(import_audio(user, data.get("audios")))
     id_map = {}
     for i, c in enumerate(data.get("categories") or []):
         cat = StudioCategory(user_id=user.id, name=_clean_name(c.get("name")) or "Sin nombre",
@@ -560,25 +759,25 @@ def import_studio(user, data):
         db.session.add(cat)
         db.session.flush()
         id_map[c.get("id")] = cat.id
-    if not id_map:
-        db.session.flush()
-        ensure_categories(user)
-    fallback = _fallback_category(user)
     count = 0
+    writing_map = {}
     for w in data.get("writings") or []:
         cover_id = img_map.get(w.get("coverImageId"))
         row = Writing(
             user_id=user.id,
             title=(w.get("title") or "")[:300],
             description=(w.get("description") or "")[:600],
-            category_id=id_map.get(w.get("categoryId")) or (fallback.id if fallback else None),
+            category_id=id_map.get(w.get("categoryId")),  # none = a loose writing
+            kind=_clean_kind(w.get("kind")),
+            tags=_clean_tags(w.get("tags")),
+            status=w.get("status") if w.get("status") in WRITING_STATUSES else "draft",
             cover_image_id=cover_id,
             caret=w.get("caret") or 0,
             position=w.get("position") or 0,
             version=1,
             inspiration=_clean_inspiration(w.get("inspiration")),
         )
-        _apply_text(row, w.get("content") or "")
+        _apply_text(row, remap_tokens(w.get("content") or "", token_map))
         for field in ("createdAt", "updatedAt", "lastWrittenAt"):
             value = w.get(field)
             if value:
@@ -589,5 +788,8 @@ def import_studio(user, data):
                 except ValueError:
                     pass
         db.session.add(row)
+        db.session.flush()
+        writing_map[w.get("id")] = row.id
         count += 1
+    import_books(user, data.get("books"), id_map, img_map, writing_map)
     return count
