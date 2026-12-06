@@ -145,7 +145,7 @@ Añade un objeto a `EDITIONS` en `reading/editions/index.js` (`paper`, `type`, `
 - `PoemView`, `WritingView` y `LetterView` no se han migrado a la sala.
 - Libros del Estudio y de amigos: falta la ruta que alimente a `StudioBookAdapter`.
 - MOBI/AZW3/FB2 sin probar.
-- Desvíos respecto al plan aprobado: (1) el archivo se sube al servidor Flask, que valida y lo reenvía a Supabase con tu token, en lugar de subirse directo desde el navegador; (2) los marcos de foliate-js usan `sandbox="allow-same-origin allow-scripts"`, así que los scripts del libro no se bloquean por el sandbox sino por el saneado del marcado y una CSP en cada sección.
+- Desvíos respecto al plan aprobado: (1) el archivo se sube al servidor Flask, que valida y lo reenvía a Supabase con tu token, en lugar de subirse directo desde el navegador. Los marcos de foliate-js usan `sandbox="allow-same-origin"` (se quitó `allow-scripts` en `paginator.js` y `fixed-layout.js`, único cambio local al código vendorizado); además el saneado del marcado y una CSP en cada sección siguen activos.
 - foliate-js está incluido en `frontend/vendor/foliate-js/` (commit fijado, licencia MIT); `pdf.js` y `comic-book.js` están sustituidos por stubs.
 
 ### Pruebas
