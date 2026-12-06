@@ -144,7 +144,7 @@ Añade un objeto a `EDITIONS` en `reading/editions/index.js` (`paper`, `type`, `
 ### Subida y almacenamiento
 
 - Formatos: **EPUB y PDF** (probados). MOBI/AZW3/FB2 se aceptan en el servidor y foliate los lee, pero están **sin probar**.
-- Límite: **50 MB** por archivo (`MAX_UPLOAD_MB`). Se valida por contenido (no por extensión ni MIME): firma `%PDF-`, ZIP con `container.xml`, límites de entradas y de descompresión.
+- Límite: **50 MB** por archivo (`MAX_UPLOAD_MB`; en Cloud Run, 30). El navegador lo lee de `/api/config` y avisa antes de enviar. Se valida por contenido (no por extensión ni MIME): firma `%PDF-`, ZIP con `container.xml`, límites de entradas y de descompresión.
 - Metadatos automáticos (EPUB: OPF; PDF: información y portada de la página 1), duplicados por SHA-256 y asociación al libro de la biblioteca si ya existe. Un libro tiene un solo archivo.
 - Local: `backend/data/uploads/books/<usuario>/`. Multiusuario: bucket privado `book-files` de Supabase con tu propio token (sin `service_role`); el servidor valida primero y sirve las lecturas con soporte de `Range`.
 - Los archivos no van en la exportación JSON ni se comparten por la Tertulia.
@@ -273,6 +273,14 @@ Por defecto la app es de un único usuario local, como siempre. Con `BOOKTRACKER
 
 - Configuración en `frontend/.env.local`, que está en `.gitignore`. La plantilla es `frontend/.env.example`. Solo admite la clave **publicable** (`sb_publishable_…`); el módulo se niega a arrancar si recibe una clave secreta.
 - Servidor MCP de Supabase para Claude Code en `.mcp.json`, con alcance de proyecto y limitado a `project_ref=xoygqiwdvkpysiedeixr`. Hay que aprobarlo y autorizarlo una vez desde Claude Code (`/mcp`).
+
+## Despliegue
+
+Un solo contenedor (`Dockerfile`): el frontend se compila y Flask lo sirve con gunicorn (1 proceso, 8 hilos) en `$PORT`.
+
+- **Hoy: Render** (plan gratis, desde la rama `main`): [`docs/publicar-en-render.md`](docs/publicar-en-render.md) y `render.yaml`.
+- **En preparación: Google Cloud Run**, en paralelo y sin tocar Render: [`docs/migracion-cloud-run.md`](docs/migracion-cloud-run.md) (plan en 3 etapas, estado y variables). Los archivos `cloudbuild.yaml` y `.github/workflows/deploy-cloud-run.yml` existen pero están inactivos hasta la Etapa 2.
+- Variables del contenedor que importan en Cloud Run: `CACHE_MAX_MB` (64 en la imagen), `MAX_UPLOAD_MB` (30 en Cloud Run, 50 por defecto), `STREAM_ABOVE_MB` (30) y `TRUST_PROXY_HOPS` (1). Detalle en `backend/.env.example`.
 
 ## La Tertulia (amigos, obsequios y cartas)
 

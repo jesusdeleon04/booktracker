@@ -1,6 +1,6 @@
 # Migración de Booktracker de Render a Google Cloud Run
 
-Estado: **plan aprobado, sin empezar** (6 de diciembre de 2026).
+Estado: **Etapa 1 hecha** en la rama `migracion-cloud-run` (6 de diciembre de 2026). Etapa 2 aplazada. Ver [«Estado»](#estado).
 Objetivo: mover el backend (Flask + React en un solo contenedor) a Cloud Run sin interrumpir el servicio. Supabase (base de datos, inicio de sesión y archivos) **no cambia**.
 
 ## Resumen
@@ -101,7 +101,15 @@ git push -u origin migracion-cloud-run
 
 Si `git checkout main` da error por cambios sin guardar, no fuerces nada: pídele a Claude Code que lo resuelva.
 
-**Después de la Etapa 1 y de la Etapa 2** (Claude Code ya hizo los commits en la rama):
+> El paso 0 ya no hace falta: Claude Code creó la rama `migracion-cloud-run` desde `sala-de-lectura` y commiteó este plan en ella.
+
+**Después de la Etapa 1** (la primera vez la rama aún no existe en GitHub):
+
+```powershell
+git push -u origin migracion-cloud-run
+```
+
+**Después de la Etapa 2:**
 
 ```powershell
 git push
@@ -256,6 +264,45 @@ AL TERMINAR dime, en lenguaje sencillo:
 
 ## Estado
 
-- [ ] Etapa 1 — Preparar el código
-- [ ] Etapa 2 — Cloud Run en paralelo
+- [x] **Etapa 1 — Preparar el código** (6 de diciembre de 2026). Rama `migracion-cloud-run`, sin push todavía.
+  - La rama **parte de `sala-de-lectura`**, no de `main`: allí están los libros subidos, el audio del Estudio, los EPUB y `MAX_UPLOAD_MB`, que es lo que la Etapa 1 tenía que preparar.
+- [ ] **Etapa 2 — Cloud Run en paralelo.** Aplazada (falta activar la facturación de Google Cloud).
+  - **Requisito previo:** publicar antes `sala-de-lectura` en `main` con sus migraciones de Supabase aplicadas, siguiendo [`docs/publicar-en-render.md`](publicar-en-render.md). Si no, Cloud Run arrancaría con código que espera columnas que la base de producción aún no tiene.
 - [ ] Etapa 3 — Cambio definitivo
+
+### Lo que dejó preparado la Etapa 1
+
+**Variables nuevas** (todas opcionales; sin ellas, Render y el uso local funcionan como antes):
+
+| Variable | Por defecto | En Cloud Run | Qué hace |
+|---|---|---|---|
+| `CACHE_MAX_MB` | 0 = sin tope en local; **64 en la imagen Docker** | 64 | Tope de `api_cache.db`. Al pasarlo se borran primero las entradas más antiguas (las caducadas siempre lo son) hasta el 80 %. Seguro con varios hilos. |
+| `MAX_UPLOAD_MB` | 50 | **30** | Máximo por libro. El navegador lo lee de `/api/config` y avisa antes de enviar; si aun así Cloud Run corta la petición (413 sin JSON), el mensaje dice el límite. |
+| `STREAM_ABOVE_MB` | 30 | 30 | Las respuestas más grandes salen en trozos (`Transfer-Encoding: chunked`), sin el tope de 32 MiB de Cloud Run. Cubre libros, audio, EPUB y exportaciones; `Range` y lo pequeño no cambian. |
+| `TRUST_PROXY_HOPS` | 1 | 1 | `ProxyFix`: la app ve `https` y el dominio público detrás del proxy de Render o de Cloud Run (lo necesitará la redirección de la Etapa 3). |
+
+**Contenedor:** gunicorn escucha en `${PORT}` (Cloud Run pone 8080) y, gracias a `exec`, es el proceso principal: recibe el `SIGTERM` de la plataforma y termina las peticiones en curso (Cloud Run concede 10 s). La app arranca en ~1 s (nada pesado al importar). Los archivos con hash de `/assets` se cachean un año; `index.html` se revalida siempre.
+
+**Despliegue inactivo:** `cloudbuild.yaml`, `.gcloudignore` y `.github/workflows/deploy-cloud-run.yml` (solo a mano, con Workload Identity Federation y sin claves JSON). El workflow se niega a correr mientras quede algún `PENDIENTE_ETAPA_2`.
+
+**Qué escribe la app en el disco en modo multiusuario** (inventario de la tarea 1b). Ningún dato de usuario vive solo en el disco:
+
+| Dónde | Qué es | ¿Se pierde algo al reiniciar? |
+|---|---|---|
+| `DATA_DIR/api_cache.db` | Caché de Open Library, Google Books, Wikimedia… | No: es caché. Ahora con tope. |
+| `DATA_DIR/poetry_index.db` | Índice de poemas públicos ya vistos | No: se reconstruye. Sin tope; crece despacio (mejora futura). |
+| `DATA_DIR/cache/books/…` y `cache/books/copies/…` | EPUB generados de los libros del Estudio y de las copias congeladas | No: se regeneran desde la base. Uno por libro; con imágenes y audio pueden pesar (mejora futura: tope). |
+| `DATA_DIR/uploads/studio/` | Imágenes del Estudio del modo local antiguo | En multiusuario las imágenes van a Postgres (`studio_images.data`) desde el primer despliegue. |
+| `DATA_DIR/uploads/books`, `uploads/studio/audio` | Libros y audios del modo local | En multiusuario van a los buckets `book-files` y `studio-audio`. |
+| `/tmp` del sistema | Subidas de libros y audios y construcción de EPUB mientras ocurren | No: se borran al terminar (como mucho un archivo por subida en curso). |
+
+Avatares (Postgres), portadas de poesía (el navegador las sube directo al bucket `poetry-covers`) y exportaciones (se arman en memoria) no tocan el disco.
+
+### Propuestas para más adelante (no implementadas)
+
+**Subida directa del navegador a Supabase Storage (quita el límite de 32 MiB y el tráfico de entrada):**
+1. `POST /api/books/upload-url` con nombre, tamaño y formato declarados: el servidor comprueba sesión, tamaño (hasta 50 MB) y formato, y pide a Supabase una URL firmada de subida (`createSignedUploadUrl`) para `book-files/<uid>/incoming/<uuid>`, válida unos minutos.
+2. El navegador sube el archivo con esa URL (con progreso), sin pasar por Cloud Run.
+3. `POST /api/books/upload-complete` con el `uuid`: el servidor lo descarga en streaming a un temporal, repite **todas** las comprobaciones de hoy (firma real del archivo, ZIP sin bombas ni rutas raras, SHA-256, duplicados), lo mueve a su clave definitiva `<uid>/<sha>.<ext>` y crea la fila. Si algo falla, borra el objeto. Un barrido periódico elimina lo que quede en `incoming/` sin completar.
+
+**Descarga directa de libros, audio y portadas (ahorra tráfico de salida):** tras la misma comprobación de dueño de hoy (lo ajeno sigue en 404), el servidor respondería con una URL firmada de 60–120 s y el navegador leería de Supabase, que ya admite `Range`. Se aplazó porque toca los permisos y la Sala de lectura; mientras tanto, todo lo grande sale en streaming.
