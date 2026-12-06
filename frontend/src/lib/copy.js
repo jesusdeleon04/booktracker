@@ -294,3 +294,59 @@ export const tertulia = {
 export const errors = {
   server: `No hemos podido conectar con el servidor de ${brand.name}.`,
 }
+
+/* ------------------------------------------------------------------ */
+/* Libros subidos y Sala de lectura                                    */
+/* ------------------------------------------------------------------ */
+
+export const upload = {
+  tab: 'Cargados',
+  button: 'Subir libro',
+  title: 'Subir libros',
+  drop: 'Suelta aquí tus libros',
+  hint: (mb) => `EPUB, PDF, MOBI/AZW3 o FB2, hasta ${mb} MB cada uno. Puedes soltar varios a la vez.`,
+  choose: 'Elegir archivos',
+  privacy: 'Tus archivos son copias personales: no se comparten por la Tertulia ni van en la exportación (la copia de seguridad lleva solo los datos de cada libro).',
+  queued: 'En cola…',
+  reading: 'Leyendo sus datos…',
+  uploading: 'Subiendo',
+  done: 'Listo: ya está en tu biblioteca.',
+  attached: 'Ya lo tenías en la biblioteca: le hemos añadido el archivo.',
+  duplicate: 'Este archivo ya estaba subido.',
+  failed: 'No se pudo subir. Inténtalo de nuevo.',
+  open: 'Abrir ficha',
+  dismiss: 'Quitar de la lista',
+  close: 'Listo',
+  empty: ['Aún no has subido ningún libro', 'Suelta un EPUB o un PDF y lo leerás aquí mismo, con una lámpara encendida y el sitio donde lo dejaste.'],
+  dropAnywhere: 'Suelta para subir',
+  complete: 'Completar datos',
+  completeHint: 'Hemos leído el archivo. ¿Traemos portada, sinopsis y géneros del catálogo?',
+}
+
+export const room = {
+  read: 'Leer',
+  resume: 'Seguir leyendo',
+  open: 'Abrir en la Sala de lectura',
+  loading: 'Encendiendo la lámpara…',
+  notFound: 'No encontramos ese libro. Quizá ya no está en tu biblioteca.',
+  noFile: 'Este libro no tiene archivo subido.',
+  failed: 'No se pudo abrir el libro.',
+  retry: 'Reintentar',
+  back: 'Volver a la ficha',
+  contents: 'Índice',
+  search: 'Buscar en el libro',
+  searchPlaceholder: 'Una palabra o una frase…',
+  noResults: 'No aparece en este libro.',
+  settings: 'Ajustes de lectura',
+  highlights: 'Subrayados',
+  noHighlights: 'Aún no has subrayado nada. Selecciona un pasaje para marcarlo.',
+  bookmark: 'Marcar página',
+  bookmarks: 'Marcapáginas',
+  focus: 'Modo foco',
+  exitFocus: 'Salir del modo foco',
+  finishedAsk: 'Llegaste al final.',
+  finishedCta: 'Marcar como leído',
+  finishedLater: 'Todavía no',
+  finishedDone: (t) => `Terminaste «${t}». Que descanse en la estantería.`,
+  progress: (p) => `${p} %`,
+}

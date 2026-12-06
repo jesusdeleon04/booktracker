@@ -22,6 +22,7 @@ const Stats = lazy(() => import('./pages/Stats'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
 const Privacy = lazy(() => import('./pages/Privacy'))
+const ReadPage = lazy(() => import('./pages/ReadPage'))
 const Studio = lazy(() => import('./pages/studio/Studio'))
 const StudioEditor = lazy(() => import('./pages/studio/Editor'))
 const Poetry = lazy(() => import('./pages/poetry/Poetry'))
@@ -139,6 +140,7 @@ export default function App() {
         <Route path="/bienvenida" element={<Onboarding />} />
         <Route path="/descubrir/inmersivo" element={<Feed />} />
         <Route path="/estudio/escrito/:id" element={<StudioEditor />} />
+        <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         <Route element={<AppShell />}>
           <Route index element={<Home />} />

@@ -17,6 +17,8 @@ import { STATUS, daysBetween, formatDate, languageNote, todayISO } from '../lib/
 import NotFound from './NotFound'
 import { books as copy } from '../lib/copy'
 import ShareBookButton from '../components/social/ShareBookButton'
+import BookFilePanel from '../components/book/BookFilePanel'
+import BookHighlights from '../components/book/BookHighlights'
 import { useDwell } from '../hooks/useSignals'
 import { bookKey, trackBook } from '../lib/signals'
 
@@ -154,6 +156,7 @@ export default function BookDetail() {
 
           <StatusPicker value={book.status} onChange={setStatus} layoutId="detail-status" size="sm" />
           <ShareBookButton book={book} />
+          <BookFilePanel book={book} />
 
           <div className="card space-y-4 p-4">
             <div className="flex items-center justify-between">
@@ -361,6 +364,7 @@ export default function BookDetail() {
               onSave={(notes) => updateBook(book.id, { notes })}
             />
           </section>
+          <BookHighlights book={book} />
         </article>
       </div>
 

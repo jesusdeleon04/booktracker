@@ -116,6 +116,14 @@ export const useStore = create((set, get) => ({
     }
   },
 
+  reloadBooks: async () => {
+    try {
+      get()._setBooks(await api.get('/books'))
+    } catch {
+      /* the next navigation reloads it */
+    }
+  },
+
   updateBook: async (id, patch, { silent = false } = {}) => {
     const prev = get().books
     const optimistic = prev.map((b) => (b.id === id ? { ...b, ...patch } : b))

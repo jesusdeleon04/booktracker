@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { motion } from 'motion/react'
-import { LayoutGrid, List as ListIcon, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
+import { LayoutGrid, List as ListIcon, Plus, Search, SlidersHorizontal, UploadCloud, X } from 'lucide-react'
 import { useStore } from '../store/useStore'
 import BookTile from '../components/book/BookTile'
 import Cover from '../components/book/Cover'
@@ -10,7 +10,8 @@ import { EmptyState, PageTitle, Segmented } from '../components/ui/Bits'
 import { ListFormDialog } from '../components/book/ListDialogs'
 import { STATUS, authorsLine, formatDate } from '../lib/format'
 import { fold } from '../lib/match'
-import { books as copy } from '../lib/copy'
+import { books as copy, upload as uploadCopy } from '../lib/copy'
+import UploadDialog from '../components/book/UploadDialog'
 import ShareBookButton from '../components/social/ShareBookButton'
 
 const TABS = [
@@ -18,6 +19,7 @@ const TABS = [
   { value: 'reading', label: 'Leyendo' },
   { value: 'read', label: 'Leídos' },
   { value: 'want', label: 'Quiero leer' },
+  { value: 'uploaded', label: uploadCopy.tab },
   { value: 'lists', label: 'Listas' },
 ]
 
@@ -30,7 +32,7 @@ const SORTS = {
   year: { label: 'Año de publicación', fn: (a, b) => (b.year || 0) - (a.year || 0) },
 }
 
-const EMPTY_COPY = copy.library.empty
+const EMPTY_COPY = { ...copy.library.empty, uploaded: uploadCopy.empty }
 
 export default function Library() {
   const [params, setParams] = useSearchParams()
@@ -52,10 +54,16 @@ export default function Library() {
   })
   const [showFilters, setShowFilters] = useState(!!(params.get('genero') || params.get('autor')))
   const [newList, setNewList] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [dropped, setDropped] = useState(null)
+  const [dragging, setDragging] = useState(false)
 
   const counts = useMemo(() => {
-    const c = { all: books.length, reading: 0, read: 0, want: 0 }
-    books.forEach((b) => (c[b.status] += 1))
+    const c = { all: books.length, reading: 0, read: 0, want: 0, uploaded: 0 }
+    books.forEach((b) => {
+      c[b.status] += 1
+      if (b.file) c.uploaded += 1
+    })
     return c
   }, [books])
 
@@ -74,7 +82,7 @@ export default function Library() {
   const filtered = useMemo(() => {
     const fq = fold(q)
     return books
-      .filter((b) => tab === 'all' || b.status === tab)
+      .filter((b) => (tab === 'all' ? true : tab === 'uploaded' ? !!b.file : b.status === tab))
       .filter((b) => !genre || (b.genres || []).includes(genre))
       .filter((b) => !author || b.authors.includes(author))
       .filter((b) => !fq || fold(`${b.title} ${b.authors.join(' ')} ${b.publisher} ${b.isbn13}`).includes(fq))
@@ -96,15 +104,37 @@ export default function Library() {
   }
   const activeFilters = (genre ? 1 : 0) + (author ? 1 : 0)
 
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files')
   return (
-    <div>
+    <div
+      onDragEnter={(e) => hasFiles(e) && setDragging(true)}
+      onDragOver={(e) => hasFiles(e) && e.preventDefault()}
+      onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        setDragging(false)
+        setDropped([...e.dataTransfer.files])
+        setUploading(true)
+      }}
+    >
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-[var(--overlay)] backdrop-blur-sm">
+          <p className="rounded-2xl border border-dashed border-accent bg-surface px-8 py-6 font-display text-2xl">{uploadCopy.dropAnywhere}</p>
+        </div>
+      )}
       <PageTitle
         kicker={copy.library.kicker(counts)}
         sub={copy.library.sub}
         right={
-          <button className="btn btn-primary" onClick={() => openPalette('add')}>
-            <Plus size={16} /> Añadir libro
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={() => { setDropped(null); setUploading(true) }}>
+              <UploadCloud size={16} /> {uploadCopy.button}
+            </button>
+            <button className="btn btn-primary" onClick={() => openPalette('add')}>
+              <Plus size={16} /> Añadir libro
+            </button>
+          </div>
         }
       >
         {copy.library.title[0]} <em className="display-wonk">{copy.library.title[1]}</em>
@@ -192,9 +222,15 @@ export default function Library() {
             title={EMPTY_COPY[tab][0]}
             action={
               <>
-                <button className="btn btn-primary" onClick={() => openPalette('add')}>
-                  <Plus size={16} /> Añadir un libro
-                </button>
+                {tab === 'uploaded' ? (
+                  <button className="btn btn-primary" onClick={() => setUploading(true)}>
+                    <UploadCloud size={16} /> {uploadCopy.button}
+                  </button>
+                ) : (
+                  <button className="btn btn-primary" onClick={() => openPalette('add')}>
+                    <Plus size={16} /> Añadir un libro
+                  </button>
+                )}
                 <Link to="/descubrir" className="btn">
                   Descubrir
                 </Link>
@@ -233,6 +269,7 @@ export default function Library() {
         </div>
       )}
       <ListFormDialog open={newList} onClose={() => setNewList(false)} />
+      <UploadDialog open={uploading} initialFiles={dropped} onClose={() => { setUploading(false); setDropped(null) }} />
     </div>
   )
 }

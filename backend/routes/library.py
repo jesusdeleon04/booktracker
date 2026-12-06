@@ -187,6 +187,8 @@ def _book_json(book):
     d = book_to_dict(book, shelf_map(book.user_id).get(book.id, []))
     f = BookFile.query.filter_by(book_id=book.id, user_id=book.user_id).first()
     d["file"] = file_to_dict(f) if f else None
+    if d["file"] and not d["coverUrl"]:
+        d["coverUrl"] = d["file"]["coverUrl"]
     return d
 
 

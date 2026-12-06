@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
+
+const fmt = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00')
+
+/** A small player in brass and wood. Never autoplays; keyboard and screen-reader friendly. */
+export default function AudioBlock({ src, title = 'Audio' }) {
+  const ref = useRef(null)
+  const [playing, setPlaying] = useState(false)
+  const [time, setTime] = useState(0)
+  const [dur, setDur] = useState(0)
+
+  useEffect(() => {
+    const a = ref.current
+    if (!a) return
+    const sync = () => {
+      setTime(a.currentTime)
+      setDur(a.duration)
+    }
+    a.addEventListener('timeupdate', sync)
+    a.addEventListener('loadedmetadata', sync)
+    a.addEventListener('ended', () => setPlaying(false))
+    return () => a.pause()
+  }, [src])
+
+  const toggle = () => {
+    const a = ref.current
+    if (!a) return
+    if (a.paused) a.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    else {
+      a.pause()
+      setPlaying(false)
+    }
+  }
+
+  return (
+    <div className="rr-audio" role="group" aria-label={title}>
+      <audio ref={ref} src={src} preload="none" />
+      <button type="button" className="rr-audio-btn" onClick={toggle} aria-label={playing ? `Pausar ${title}` : `Reproducir ${title}`}>
+        {playing ? <Pause size={15} /> : <Play size={15} />}
+      </button>
+      <span className="rr-audio-title">{title}</span>
+      <input
+        type="range"
+        className="slider rr-audio-bar"
+        min={0}
+        max={dur || 0}
+        step={0.1}
+        value={time}
+        aria-label="Posición del audio"
+        onChange={(e) => {
+          if (ref.current) ref.current.currentTime = Number(e.target.value)
+          setTime(Number(e.target.value))
+        }}
+      />
+      <span className="rr-audio-time">
+        {fmt(time)} / {fmt(dur)}
+      </span>
+    </div>
+  )
+}

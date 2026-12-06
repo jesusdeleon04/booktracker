@@ -84,3 +84,60 @@ export const api = {
   similar: (params) => request('GET', '/discover/similar', { params }),
   explore: (kind, key, page = 1) => request('GET', '/explore', { params: { kind, key, page } }),
 }
+
+/** Uploaded books (the reader's personal copies). */
+export const bookFiles = {
+  /** multipart upload with progress: onProgress(0..1). Resolves with the API payload. */
+  upload(file, { cover, meta, onProgress, signal, bookId } = {}) {
+    return new Promise((resolve, reject) => {
+      const form = new FormData()
+      form.append('file', file, file.name)
+      if (cover) form.append('cover', cover, 'cover.jpg')
+      Object.entries(meta || {}).forEach(([k, v]) => v != null && v !== '' && form.append(k, typeof v === 'string' ? v : JSON.stringify(v)))
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', bookId ? `/api/books/${bookId}/file` : '/api/books/upload')
+      Object.entries(authHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v))
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total)
+      xhr.onerror = () => reject(new ApiError(errors.server, 0))
+      xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'))
+      xhr.onload = () => {
+        let payload = null
+        try {
+          payload = JSON.parse(xhr.responseText)
+        } catch {
+          /* not json */
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) resolve({ ...payload.data, created: xhr.status === 201 })
+        else reject(new ApiError(payload?.error || `Error ${xhr.status}`, xhr.status, payload))
+      }
+      signal?.addEventListener('abort', () => xhr.abort())
+      xhr.send(form)
+    })
+  },
+  remove: (bookId) => request('DELETE', `/books/${bookId}/file`),
+  savePosition: (bookId, body) => request('PUT', `/books/${bookId}/position`, { body }),
+  highlights: (bookId) => request('GET', `/books/${bookId}/highlights`),
+  addHighlight: (bookId, body) => request('POST', `/books/${bookId}/highlights`, { body }),
+  editHighlight: (bookId, id, body) => request('PATCH', `/books/${bookId}/highlights/${id}`, { body }),
+  removeHighlight: (bookId, id) => request('DELETE', `/books/${bookId}/highlights/${id}`),
+  /** Raw file URL (the browser sends no login header on its own: use fetchFile). */
+  fileUrl: (bookId) => `/api/books/${bookId}/file`,
+  async fetchFile(bookId, { signal, onProgress } = {}) {
+    const res = await fetch(`/api/books/${bookId}/file`, { signal, headers: await freshAuthHeaders() })
+    if (!res.ok) throw new ApiError(res.status === 404 ? 'Este libro no tiene archivo.' : errors.server, res.status)
+    const total = Number(res.headers.get('Content-Length')) || 0
+    if (!res.body || !onProgress || !total) return res.blob()
+    const reader = res.body.getReader()
+    const chunks = []
+    let got = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      got += value.length
+      onProgress(got / total)
+    }
+    return new Blob(chunks, { type: res.headers.get('Content-Type') || '' })
+  },
+  freshAuthHeaders: () => freshAuthHeaders(),
+}

@@ -47,6 +47,8 @@ def library_dicts(user_id, with_files=False):
         files = {f.book_id: f for f in BookFile.query.filter_by(user_id=user_id).all()}
         for d in out:
             d["file"] = file_to_dict(files[d["id"]]) if d["id"] in files else None
+            if d["file"] and not d["coverUrl"]:
+                d["coverUrl"] = d["file"]["coverUrl"]  # an uploaded book is shown with its own cover
     return out
 
 
