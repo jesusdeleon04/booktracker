@@ -1,6 +1,6 @@
 -- BookTracker · Sala de lectura: libros subidos (EPUB, PDF…) y subrayados.
 -- Solo aditivo: dos tablas nuevas, un bucket privado y sus políticas. No toca ni borra datos.
--- NO aplicada: pendiente de que la pidas (ver README, «Sala de lectura»).
+-- Re-ejecutable (idempotente): se puede aplicar dos veces sin error.
 -- Seguridad: igual que el resto. El servidor Flask es el único cliente de las tablas (RLS activado,
 -- sin políticas, sin permisos para anon/authenticated). Los archivos viven en un bucket PRIVADO con
 -- una carpeta por usuario (<auth.uid()>/<sha256>.<ext>); el servidor los guarda y los lee con el
@@ -59,14 +59,19 @@ revoke usage on all sequences in schema public from anon, authenticated;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('book-files', 'book-files', false, 52428800,
   array['application/epub+zip', 'application/pdf', 'application/x-mobipocket-ebook', 'application/x-fictionbook+xml'])
-on conflict (id) do nothing;
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
+drop policy if exists "Ver mis libros" on storage.objects;
 create policy "Ver mis libros" on storage.objects for select to authenticated
   using (bucket_id = 'book-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "Subir mis libros" on storage.objects;
 create policy "Subir mis libros" on storage.objects for insert to authenticated
   with check (bucket_id = 'book-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "Cambiar mis libros" on storage.objects;
 create policy "Cambiar mis libros" on storage.objects for update to authenticated
   using (bucket_id = 'book-files' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'book-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "Borrar mis libros" on storage.objects;
 create policy "Borrar mis libros" on storage.objects for delete to authenticated
   using (bucket_id = 'book-files' and (storage.foldername(name))[1] = (select auth.uid())::text);

@@ -4,7 +4,7 @@
 -- consulta. RLS activado sin políticas + sin permisos para anon/authenticated: la API pública de
 -- Supabase no puede leerlas ni escribirlas.
 
-CREATE TABLE public.social_profiles (
+create table if not exists public.social_profiles (
 	user_id INTEGER NOT NULL, 
 	username VARCHAR(30) NOT NULL, 
 	bio VARCHAR(400), 
@@ -29,7 +29,7 @@ CREATE TABLE public.social_profiles (
 	UNIQUE (avatar_token)
 );
 
-CREATE TABLE public.friend_links (
+create table if not exists public.friend_links (
 	id SERIAL NOT NULL, 
 	user_low INTEGER NOT NULL, 
 	user_high INTEGER NOT NULL, 
@@ -46,11 +46,11 @@ CREATE TABLE public.friend_links (
 	FOREIGN KEY(user_high) REFERENCES users (id) ON DELETE CASCADE, 
 	FOREIGN KEY(requested_by) REFERENCES users (id) ON DELETE CASCADE
 );
-CREATE INDEX ix_friend_links_requested_by ON public.friend_links (requested_by);
-CREATE INDEX ix_friend_links_user_high ON public.friend_links (user_high);
-CREATE INDEX ix_friend_links_user_low ON public.friend_links (user_low);
+create index if not exists ix_friend_links_requested_by ON public.friend_links (requested_by);
+create index if not exists ix_friend_links_user_high ON public.friend_links (user_high);
+create index if not exists ix_friend_links_user_low ON public.friend_links (user_low);
 
-CREATE TABLE public.user_blocks (
+create table if not exists public.user_blocks (
 	id SERIAL NOT NULL, 
 	blocker_id INTEGER NOT NULL, 
 	blocked_id INTEGER NOT NULL, 
@@ -61,10 +61,10 @@ CREATE TABLE public.user_blocks (
 	FOREIGN KEY(blocker_id) REFERENCES users (id) ON DELETE CASCADE, 
 	FOREIGN KEY(blocked_id) REFERENCES users (id) ON DELETE CASCADE
 );
-CREATE INDEX ix_user_blocks_blocked_id ON public.user_blocks (blocked_id);
-CREATE INDEX ix_user_blocks_blocker_id ON public.user_blocks (blocker_id);
+create index if not exists ix_user_blocks_blocked_id ON public.user_blocks (blocked_id);
+create index if not exists ix_user_blocks_blocker_id ON public.user_blocks (blocker_id);
 
-CREATE TABLE public.shared_books (
+create table if not exists public.shared_books (
 	id SERIAL NOT NULL, 
 	sender_id INTEGER NOT NULL, 
 	recipient_id INTEGER NOT NULL, 
@@ -101,12 +101,12 @@ CREATE TABLE public.shared_books (
 	FOREIGN KEY(recipient_id) REFERENCES users (id) ON DELETE CASCADE, 
 	FOREIGN KEY(saved_book_id) REFERENCES books (id) ON DELETE SET NULL
 );
-CREATE INDEX ix_shared_books_saved_book_id ON public.shared_books (saved_book_id);
-CREATE INDEX ix_shared_books_created_at ON public.shared_books (created_at);
-CREATE INDEX ix_shared_books_recipient_id ON public.shared_books (recipient_id);
-CREATE INDEX ix_shared_books_sender_id ON public.shared_books (sender_id);
+create index if not exists ix_shared_books_saved_book_id ON public.shared_books (saved_book_id);
+create index if not exists ix_shared_books_created_at ON public.shared_books (created_at);
+create index if not exists ix_shared_books_recipient_id ON public.shared_books (recipient_id);
+create index if not exists ix_shared_books_sender_id ON public.shared_books (sender_id);
 
-CREATE TABLE public.shared_poems (
+create table if not exists public.shared_poems (
 	id SERIAL NOT NULL, 
 	sender_id INTEGER NOT NULL, 
 	recipient_id INTEGER NOT NULL, 
@@ -145,11 +145,11 @@ CREATE TABLE public.shared_poems (
 	FOREIGN KEY(sender_id) REFERENCES users (id) ON DELETE CASCADE, 
 	FOREIGN KEY(recipient_id) REFERENCES users (id) ON DELETE CASCADE
 );
-CREATE INDEX ix_shared_poems_created_at ON public.shared_poems (created_at);
-CREATE INDEX ix_shared_poems_recipient_id ON public.shared_poems (recipient_id);
-CREATE INDEX ix_shared_poems_sender_id ON public.shared_poems (sender_id);
+create index if not exists ix_shared_poems_created_at ON public.shared_poems (created_at);
+create index if not exists ix_shared_poems_recipient_id ON public.shared_poems (recipient_id);
+create index if not exists ix_shared_poems_sender_id ON public.shared_poems (sender_id);
 
-CREATE TABLE public.letters (
+create table if not exists public.letters (
 	id SERIAL NOT NULL, 
 	sender_id INTEGER, 
 	sender_name VARCHAR(120) NOT NULL, 
@@ -174,12 +174,12 @@ CREATE TABLE public.letters (
 	FOREIGN KEY(source_writing_id) REFERENCES studio_writings (id) ON DELETE SET NULL, 
 	FOREIGN KEY(in_reply_to_id) REFERENCES letters (id) ON DELETE SET NULL
 );
-CREATE INDEX ix_letters_in_reply_to_id ON public.letters (in_reply_to_id);
-CREATE INDEX ix_letters_sender_id ON public.letters (sender_id);
-CREATE INDEX ix_letters_sent_at ON public.letters (sent_at);
-CREATE INDEX ix_letters_source_writing_id ON public.letters (source_writing_id);
+create index if not exists ix_letters_in_reply_to_id ON public.letters (in_reply_to_id);
+create index if not exists ix_letters_sender_id ON public.letters (sender_id);
+create index if not exists ix_letters_sent_at ON public.letters (sent_at);
+create index if not exists ix_letters_source_writing_id ON public.letters (source_writing_id);
 
-CREATE TABLE public.letter_recipients (
+create table if not exists public.letter_recipients (
 	id SERIAL NOT NULL, 
 	letter_id INTEGER NOT NULL, 
 	recipient_id INTEGER NOT NULL, 
@@ -192,11 +192,11 @@ CREATE TABLE public.letter_recipients (
 	FOREIGN KEY(letter_id) REFERENCES letters (id) ON DELETE CASCADE, 
 	FOREIGN KEY(recipient_id) REFERENCES users (id) ON DELETE CASCADE
 );
-CREATE INDEX ix_letter_recipients_delivered_at ON public.letter_recipients (delivered_at);
-CREATE INDEX ix_letter_recipients_letter_id ON public.letter_recipients (letter_id);
-CREATE INDEX ix_letter_recipients_recipient_id ON public.letter_recipients (recipient_id);
+create index if not exists ix_letter_recipients_delivered_at ON public.letter_recipients (delivered_at);
+create index if not exists ix_letter_recipients_letter_id ON public.letter_recipients (letter_id);
+create index if not exists ix_letter_recipients_recipient_id ON public.letter_recipients (recipient_id);
 
-CREATE TABLE public.notifications (
+create table if not exists public.notifications (
 	id SERIAL NOT NULL, 
 	user_id INTEGER NOT NULL, 
 	kind VARCHAR(24) NOT NULL, 
@@ -208,23 +208,23 @@ CREATE TABLE public.notifications (
 	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
 	FOREIGN KEY(actor_id) REFERENCES users (id) ON DELETE SET NULL
 );
-CREATE INDEX ix_notifications_actor_id ON public.notifications (actor_id);
-CREATE INDEX ix_notifications_created_at ON public.notifications (created_at);
-CREATE INDEX ix_notifications_user_id ON public.notifications (user_id);
+create index if not exists ix_notifications_actor_id ON public.notifications (actor_id);
+create index if not exists ix_notifications_created_at ON public.notifications (created_at);
+create index if not exists ix_notifications_user_id ON public.notifications (user_id);
 
-CREATE TABLE public.social_lookups (
+create table if not exists public.social_lookups (
 	id SERIAL NOT NULL, 
 	user_id INTEGER NOT NULL, 
 	created_at TIMESTAMP WITHOUT TIME ZONE, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
 );
-CREATE INDEX ix_social_lookups_created_at ON public.social_lookups (created_at);
-CREATE INDEX ix_social_lookups_user_id ON public.social_lookups (user_id);
+create index if not exists ix_social_lookups_created_at ON public.social_lookups (created_at);
+create index if not exists ix_social_lookups_user_id ON public.social_lookups (user_id);
 
 -- Una carta enviada no se puede modificar (solo se permite marcar/ocultar del remitente y que
 -- el remitente quede en NULL si borra su cuenta).
-create function public.letters_immutable() returns trigger
+create or replace function public.letters_immutable() returns trigger
 language plpgsql security invoker set search_path = '' as $$
 begin
   if new.subject is distinct from old.subject or new.content is distinct from old.content
@@ -237,6 +237,7 @@ begin
   return new;
 end;
 $$;
+drop trigger if exists letters_immutable on public.letters;
 create trigger letters_immutable before update on public.letters
   for each row execute function public.letters_immutable();
 revoke execute on function public.letters_immutable() from public, anon, authenticated;
