@@ -112,3 +112,32 @@ describe('menu button', () => {
     expect(pick).toHaveBeenCalled()
   })
 })
+
+describe('E5 · bringing writings from your library', () => {
+  it('lists your writings, cannot bring one twice, and hands the chosen ones back as guests', async () => {
+    const { default: LibraryDialog } = await import('../../components/studio/book/LibraryDialog')
+    const { api } = await import('../api')
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/studio/books') return { books: [{ id: 2, title: 'Versos' }, { id: 7, title: 'Este' }] }
+      return {
+        writings: [
+          { writingId: 11, title: 'Lluvia de agosto', words: 212, status: 'revised', bookId: 2, bookName: 'Versos', inThisBook: false, own: false },
+          { writingId: 12, title: 'Lluvia', words: 90, status: 'draft', bookId: 2, bookName: 'Versos', inThisBook: true, own: false },
+        ],
+      }
+    })
+    const onBring = vi.fn()
+    render(<LibraryDialog open onClose={() => {}} bookId={7} parts={[{ key: 'i1', title: 'Parte I' }]} onBring={onBring} />)
+    const first = await screen.findByText('Lluvia de agosto')
+    expect(screen.getByText(/ya está en este libro/)).toBeTruthy()
+    const boxes = screen.getAllByRole('checkbox')
+    expect(boxes[1].disabled).toBe(true)
+    fireEvent.click(first)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'i1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Traer 1 escrito' }))
+    expect(onBring).toHaveBeenCalledWith([{ writingId: 11, title: 'Lluvia de agosto', words: 212, status: 'revised', guest: true, home: 'Versos' }], 'i1')
+    expect(screen.queryByText('Este')).toBeNull() // this very book is not a source
+    expect(document.body.textContent).not.toMatch(/categor/i)
+    get.mockRestore()
+  })
+})

@@ -210,7 +210,12 @@ export default function OutlineBoard({ tree, change, unplaced, selectedKey, onSe
                   <GripVertical size={16} aria-hidden="true" />
                 </button>
                 <div className="min-w-0 flex-1 pt-1.5">
-                  {card.within && <span className="wk-level">{card.within}</span>}
+                  {(card.within || n.guest) && (
+                    <span className="wk-level">
+                      {card.within}
+                      {n.guest && <span className="wk-guest-card">{card.within ? ' · ' : ''}{copy.guestFrom(n.home)}</span>}
+                    </span>
+                  )}
                   <button type="button" className="wk-title font-display text-lg leading-snug" onClick={() => !card.loose && onSelect(card.key)} aria-current={selectedKey === card.key ? 'true' : undefined}>
                     {title}
                   </button>

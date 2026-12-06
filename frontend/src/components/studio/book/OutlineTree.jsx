@@ -216,7 +216,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                   <span className="min-w-0 flex-1">
                     <span className="wk-level">
                       {name}
-                      {n.guest ? ` · ${copy.guest}` : ''}
+                      {n.guest ? <span className="wk-guest" title={copy.guestFrom(n.home)}> · {copy.guest}</span> : ''}
                       {kids ? ` · ${kids}` : ''}
                       {n.kind === 'writing' && <span className="wk-words"> · {copy.words(n.words || 0)}</span>}
                     </span>

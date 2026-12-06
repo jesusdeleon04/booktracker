@@ -52,6 +52,7 @@ function Selected({ at, onChange }) {
       ) : (
         <p className="font-display text-2xl leading-tight">{title}</p>
       )}
+      {node.guest && <p className="wk-guest mt-1 text-sm">{copy.guestFrom(node.home)} · {copy.guestHint}</p>}
       {node.kind === 'writing' && (
         <p className="mt-1 font-mono text-[11px] text-ink-3">
           {copy.words(node.words || 0)} · {copy.status[node.status] || copy.status.draft}

@@ -232,6 +232,7 @@ export function place(tree, writing, parentKey = null) {
   const node = {
     key: tempKey(), kind: 'writing', writingId: writing.writingId, included: true, title: writing.title || '',
     words: writing.words || 0, guest: !!writing.guest, status: writing.status || 'draft', excerpt: writing.excerpt || '', children: [],
+    ...(writing.guest ? { home: writing.home || '' } : {}),
   }
   if (parentKey != null && find(tree, parentKey)?.node.kind === 'section') {
     const t = find(tree, parentKey)
@@ -290,14 +291,14 @@ export function adoptIds(local, sent, saved) {
 export function refreshFacts(tree, facts) {
   return tree.map((n) => {
     const f = n.kind === 'writing' ? facts.get(n.writingId) : null
-    const next = f ? { ...n, title: f.title, words: f.words, status: f.status, excerpt: f.excerpt ?? n.excerpt, guest: f.guest } : n
+    const next = f ? { ...n, title: f.title, words: f.words, status: f.status, excerpt: f.excerpt ?? n.excerpt, guest: f.guest, ...(f.home != null ? { home: f.home } : {}) } : n
     return { ...next, children: refreshFacts(n.children || [], facts) }
   })
 }
 
 export function factsOf(tree, map = new Map()) {
   for (const n of tree || []) {
-    if (n.kind === 'writing') map.set(n.writingId, { title: n.title, words: n.words, status: n.status, excerpt: n.excerpt, guest: n.guest })
+    if (n.kind === 'writing') map.set(n.writingId, { title: n.title, words: n.words, status: n.status, excerpt: n.excerpt, guest: n.guest, home: n.home })
     factsOf(n.children, map)
   }
   return map

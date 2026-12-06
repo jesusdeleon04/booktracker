@@ -475,3 +475,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* E5 · filters of the library dialog */
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.wk-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--text);
+}
+.wk-guest {
+  color: var(--dusk);
+}
+.wk-guest-card {
+  color: #3e5985;
+}

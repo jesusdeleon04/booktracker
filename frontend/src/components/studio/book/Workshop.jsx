@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowLeft, BookOpen, Check, CloudOff, LayoutGrid, List, PanelLeftOpen, RotateCcw } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, CloudOff, LayoutGrid, Library, List, PanelLeftOpen, RotateCcw } from 'lucide-react'
 import { Spinner } from '../../ui/Bits'
 import { Dialog } from '../../ui/Dialog'
 import CoverPicker from '../CoverPicker'
@@ -10,11 +10,12 @@ import OutlineTree from './OutlineTree'
 import OutlineBoard from './OutlineBoard'
 import PreviewPane from './PreviewPane'
 import PublishMenu from './PublishMenu'
+import LibraryDialog from './LibraryDialog'
 import { useBookStructure } from '../../../hooks/useBookStructure'
 import { useStudio } from '../../../store/useStudio'
 import { useStore } from '../../../store/useStore'
 import { api } from '../../../lib/api'
-import { find, flatten, update, writingIds } from '../../../lib/outline'
+import { find, flatten, place, update, writingIds } from '../../../lib/outline'
 import { treeOf } from '../../../lib/bookSaver'
 import { studioBook as copy } from '../../../lib/copy'
 import './workshop.css'
@@ -164,6 +165,7 @@ export default function Workshop() {
   const [share, setShare] = useState(null)
   const [coverOpen, setCoverOpen] = useState(false)
   const [lookOpen, setLookOpen] = useState(false)
+  const [bringOpen, setBringOpen] = useState(false)
   const tabRefs = useRef({})
 
   // the assembled book the preview draws: after loading and after every save
@@ -248,6 +250,9 @@ export default function Workshop() {
           </button>
         </div>
       </div>
+      <button type="button" className="btn btn-sm wk-touch mb-3 self-start" onClick={() => setBringOpen(true)}>
+        <Library size={14} aria-hidden="true" /> {copy.bring}
+      </button>
       {allOut && <p className="mb-2 text-sm text-accent">{copy.allExcluded}</p>}
       {view === 'list' ? (
         <OutlineTree tree={b.tree} change={b.change} collapsed={collapsed} setCollapsed={setCollapsed} selectedKey={selectedKey} onSelect={select} unplaced={b.unplaced} announce={setLive} />
@@ -342,6 +347,19 @@ export default function Workshop() {
       </p>
 
       <ConflictDialog b={b} />
+
+      <LibraryDialog
+        open={bringOpen}
+        onClose={() => setBringOpen(false)}
+        bookId={bookId}
+        parts={flatten(b.tree).filter((r) => r.node.kind === 'section' && r.depth <= 2).map((r) => ({ key: r.key, title: r.node.title }))}
+        onBring={(list, parentKey) => {
+          if (!list.length) return
+          b.change((t) => list.reduce((acc, w) => place(acc, w, parentKey), t))
+          setLive(copy.bringDone(list.length))
+          useStore.getState().toast(copy.bringDone(list.length), { tone: 'success' })
+        }}
+      />
 
       {social && share && (
         <Suspense fallback={null}>
