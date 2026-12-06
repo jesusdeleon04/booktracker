@@ -23,7 +23,7 @@ from sqlalchemy import and_, or_
 import config
 from models import Book, ReaderProfile, User, db
 from services.users import current_user
-from social_models import FriendLink, Notification, Publication, SocialProfile, UserBlock
+from social_models import BookGift, BookGiftRecipient, FriendLink, Notification, Publication, PublishedBook, SocialProfile, UserBlock
 
 VISIBILITY = ("everyone", "friends", "nobody")
 USERNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_.]{1,22})[a-z0-9]$")
@@ -35,6 +35,8 @@ LIMITS = {
     "share": (120, timedelta(days=1)),
     "letter": (60, timedelta(days=1)),
     "publication": (30, timedelta(days=1)),
+    "book_publication": (10, timedelta(days=1)),
+    "book_gift": (30, timedelta(days=1)),
     "comment": (100, timedelta(days=1)),
     "email_lookup_hour": (10, timedelta(hours=1)),
     "email_lookup_day": (30, timedelta(days=1)),
@@ -350,6 +352,49 @@ def can_view_profile(me, user):
     profile = ensure_profile(user)
     link = link_between(me.id, user.id)
     return profile.discoverable or (link is not None and link.status in ("accepted", "pending"))
+
+
+# ── books (published books and gifts) ─────────────────────────────────────
+
+
+def can_read_published_book(pb, me_id):
+    """Same rule as a published writing: the author, or an accepted, unblocked friend
+    while the book is addressed to friends and has not been withdrawn."""
+    if pb.author_id == me_id:
+        return True
+    return (pb.audience == "friends" and pb.withdrawn_at is None
+            and not blocked_between(me_id, pb.author_id) and are_friends(me_id, pb.author_id))
+
+
+def readable_published_books(me_id, author_id=None):
+    q = PublishedBook.query
+    if author_id is not None and author_id != me_id:
+        if blocked_between(me_id, author_id) or not are_friends(me_id, author_id):
+            return q.filter(db.false())
+        q = q.filter(PublishedBook.author_id == author_id)
+    else:
+        allowed = friend_ids(me_id) - hidden_ids(me_id)
+        if not allowed:
+            return q.filter(db.false())
+        q = q.filter(PublishedBook.author_id.in_(allowed))
+    q = q.filter(PublishedBook.audience == "friends", PublishedBook.withdrawn_at.is_(None))
+    return q.order_by(PublishedBook.published_at.desc(), PublishedBook.id.desc())
+
+
+def gift_envelope(gift, me_id):
+    """The recipient's own (not hidden) envelope, or None."""
+    return BookGiftRecipient.query.filter_by(gift_id=gift.id, recipient_id=me_id, hidden_at=None).first()
+
+
+def can_read_gift(gift, me_id):
+    """The sender always keeps the gift they sent (until they hide it); a recipient only while
+    the friendship stands and nobody blocked anybody (the rows stay, so it comes back with it)."""
+    if gift.sender_id == me_id:
+        return gift.sender_hidden_at is None
+    if gift.sender_id is None:
+        return gift_envelope(gift, me_id) is not None
+    return (gift_envelope(gift, me_id) is not None
+            and not blocked_between(me_id, gift.sender_id) and are_friends(me_id, gift.sender_id))
 
 
 # ── notifications & limits ────────────────────────────────────────────────

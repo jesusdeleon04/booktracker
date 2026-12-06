@@ -18,7 +18,7 @@ from werkzeug.exceptions import HTTPException  # noqa: E402
 import config  # noqa: E402
 from models import db  # noqa: E402
 from services import signals as activity  # noqa: E402
-from routes import book_files, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books  # noqa: E402
+from routes import book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books  # noqa: E402
 
 
 def _add_missing_columns():
@@ -81,6 +81,8 @@ def create_app(database_url=None):
     app.register_blueprint(social.bp)
     app.register_blueprint(letters.bp)
     app.register_blueprint(publications.bp)
+    app.register_blueprint(book_publications.bp)
+    app.register_blueprint(book_gifts.bp)
     app.register_blueprint(signals.bp)
 
     with app.app_context():

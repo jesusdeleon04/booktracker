@@ -412,6 +412,9 @@ def delete_category(category_id):
         )
     moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id})
     StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).delete()  # its sheet goes; the writings moved
+    from social_models import PublishedBook
+
+    PublishedBook.query.filter_by(source_category_id=cat.id).update({"source_category_id": None})  # the frozen copies stay
     db.session.delete(cat)
     db.session.commit()
     from services.epub_builder import purge_cache

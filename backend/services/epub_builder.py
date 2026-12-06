@@ -17,7 +17,7 @@ from xml.sax.saxutils import escape, quoteattr
 import config
 from services import epub_css
 
-GENERATOR_VERSION = "1"
+GENERATOR_VERSION = "2"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -243,7 +243,11 @@ def build_epub(book, load_media, dest_path, identifier=None):
         f'<navPoint id="np{i}" playOrder="{i}"><navLabel><text>{escape(label)}</text></navLabel><content src="{escape(h)}"/></navPoint>'
         for i, (h, label) in enumerate(nav_entries, start=1)
     )
-    uid = identifier or "urn:uuid:" + hashlib.sha256(json.dumps(book, sort_keys=True).encode()).hexdigest()[:32]
+    if identifier:
+        uid = identifier
+    else:  # a stable, well-formed UUID (version 4 layout) derived from the content
+        h = hashlib.sha256(json.dumps(book, sort_keys=True).encode()).hexdigest()
+        uid = "urn:uuid:" + f"{h[:8]}-{h[8:12]}-4{h[13:16]}-{'89ab'[int(h[16], 16) % 4]}{h[17:20]}-{h[20:32]}"
     files["toc.ncx"] = (
         '<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
         f'<head><meta name="dtb:uid" content={quoteattr(uid)}/></head><docTitle><text>{escape(title)}</text></docTitle><navMap>{ncx_points}</navMap></ncx>\n'
