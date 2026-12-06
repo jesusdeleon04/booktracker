@@ -250,6 +250,10 @@
 }
 
 .shelf-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   min-height: 1.5rem;
   margin: 0.5rem 0 0;
   text-align: center;
@@ -479,4 +483,34 @@
     justify-content: center;
     align-items: flex-end;
   }
+}
+
+/* a spine with an image: a cropped strip, a veil behind the title, the edition's fillets on top */
+.spine-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.spine-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.spine-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--veil), color-mix(in srgb, var(--veil) 70%, transparent) 50%, var(--veil));
+}
+.spine[data-image="true"]::before,
+.spine[data-image="true"]::after {
+  z-index: 1;
+}
+/* the whole cover of the chosen book, face on */
+.shelf-front {
+  height: 4.25rem;
+  width: auto;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: 3px 3px 7px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--brass);
 }

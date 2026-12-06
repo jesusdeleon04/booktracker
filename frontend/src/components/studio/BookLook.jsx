@@ -4,12 +4,10 @@ import { Dialog } from '../ui/Dialog'
 import { Spinner } from '../ui/Bits'
 import { SpineFace, spineStyle } from './BookShelf'
 import { CATEGORY_COLORS, prepareImage, studioApi } from '../../lib/studio'
-import { finishOf, parseHex, spineText } from '../../lib/shelf'
+import { finishOf, parseHex, spineText, thumbUrl } from '../../lib/shelf'
 import { look as copy } from '../../lib/copy'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
-
-const thumb = (url, w = 96) => (url && !url.includes('/file') ? `${url}?w=${w}` : url)
 
 /**
  * Personalise a book's cover: colour of the spine, an image, the ink and the framing.
@@ -156,9 +154,9 @@ export default function BookLook({ open, onClose, bookId }) {
               ))}
             </div>
             <p className="mt-2 text-sm text-ink-2" aria-live="polite">
-              {ink.ok ? copy.inkNote(ink.ink, ink.ratio) : copy.inkWarn(ink.ratio)}
+              {draft.image ? copy.inkOnImage : ink.ok ? copy.inkNote(ink.ink, ink.ratio) : copy.inkWarn(ink.ratio)}
             </p>
-            {ink.warn && ink.alternative && (
+            {!draft.image && ink.warn && ink.alternative && (
               <button type="button" className="btn btn-sm mt-2" onClick={() => patch({ text: ink.alternative })}>
                 {copy.inkUse(ink.alternative)}
               </button>
@@ -201,7 +199,7 @@ export default function BookLook({ open, onClose, bookId }) {
                             setPickImage(false)
                           }}
                         >
-                          <img src={thumb(img.url)} alt="" loading="lazy" />
+                          <img src={thumbUrl(img.url)} alt="" loading="lazy" />
                         </button>
                       </li>
                     ))}

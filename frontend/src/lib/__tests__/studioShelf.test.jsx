@@ -136,3 +136,25 @@ describe('the chosen book read as chapters', () => {
     await waitFor(() => expect(screen.getByText(/aún no tiene capítulos/)).toBeTruthy())
   })
 })
+
+describe('a spine with an image', () => {
+  const url = '/api/studio/media/' + 'b'.repeat(32)
+  const withCover = [{ id: 1, name: 'Poesía', color: '#B07A9E', count: 4, edition: 'clasica', cover: { id: 5, url }, look: { text: 'auto', crop: { x: 0.2, y: 0.8 } } }, { id: 2, name: 'Ideas', color: '#6F9BB5', count: 1 }]
+
+  it('shows a lazy thumbnail strip, framed as chosen, behind the title; a book without image keeps its colour', () => {
+    const { container } = render(<BookShelf books={withCover} looseCount={0} totalCount={5} selected={null} onSelect={() => {}} onCreate={() => {}} />)
+    const img = container.querySelector('.spine[data-image="true"] .spine-art img')
+    expect(img.getAttribute('src')).toBe(url + '?w=96') // never the original
+    expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.style.objectPosition).toBe('20% 80%')
+    expect(container.querySelector('.spine[data-image="true"] .spine-title').textContent).toBe('Poesía')
+    expect(container.querySelectorAll('.spine[data-image="true"]').length).toBe(1)
+  })
+
+  it('the chosen book shows its whole cover face on, from a 240 px thumbnail', () => {
+    const { container } = render(<BookShelf books={withCover} looseCount={0} totalCount={5} selected={1} onSelect={() => {}} onCreate={() => {}} />)
+    const front = container.querySelector('.shelf-front')
+    expect(front.getAttribute('src')).toBe(url + '?w=240')
+    expect(front.getAttribute('alt')).toBe('Portada de «Poesía»')
+  })
+})

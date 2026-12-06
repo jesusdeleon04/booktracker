@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { finishOf, perShelf, spineHeight, spineScale, spineText, spineThickness, toShelves } from '../../lib/shelf'
+import { SPINE_INK, finishOf, perShelf, spineHeight, spineScale, spineText, spineThickness, thumbUrl, toShelves } from '../../lib/shelf'
 import { shelf as copy } from '../../lib/copy'
 import './shelf.css'
 
@@ -10,9 +10,13 @@ export const LOOSE = 'loose'
 export function spineStyle(book, scale) {
   const finish = finishOf(book.edition)
   const ink = spineText(book.color, finish, book.look?.text)
+  // over an image the ink is light unless dark was asked for, and a veil of the opposite tone sits behind the title
+  const dark = book.look?.text === 'dark'
+  const onImage = !!book.cover?.url
   return {
     '--c': book.color,
-    '--ink': ink.hex,
+    '--ink': onImage ? (dark ? SPINE_INK.dark : SPINE_INK.light) : ink.hex,
+    '--veil': dark ? 'rgba(246, 236, 216, 0.72)' : 'rgba(20, 12, 6, 0.66)',
     '--fs': `${Math.round(11.5 * scale * 10) / 10}px`,
     width: Math.round(spineThickness(book.count) * scale),
     height: Math.round(spineHeight(book.id) * scale),
@@ -21,8 +25,22 @@ export function spineStyle(book, scale) {
 
 /** What is painted on a spine. */
 export function SpineFace({ book }) {
+  const crop = book.look?.crop || {}
   return (
     <>
+      {book.cover?.url && (
+        <span className="spine-art" aria-hidden="true">
+          <img
+            src={thumbUrl(book.cover.url, 96)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            style={{ objectPosition: `${Math.round((crop.x ?? 0.5) * 100)}% ${Math.round((crop.y ?? 0.5) * 100)}%` }}
+          />
+          <span className="spine-veil" />
+        </span>
+      )}
       <span className="spine-title">{book.name}</span>
       <span className="spine-hit" aria-hidden="true" />
     </>
@@ -36,6 +54,7 @@ const Spine = memo(function Spine({ book, scale, selected, tabbable, onPick, onF
     <button
       type="button"
       className={`spine spine-${finish}`}
+      data-image={!!book.cover?.url}
       data-shelf-item={book.id}
       data-selected={selected}
       aria-pressed={selected}
@@ -213,9 +232,10 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
         ))}
       </div>
 
-      <p className="shelf-caption" aria-live="polite">
-        {current ? copy.selected(current.name, current.kind, current.count, copy.editions[finishOf(current.edition)]) : ' '}
-      </p>
+      <div className="shelf-caption" aria-live="polite">
+        {current?.cover?.url && <img className="shelf-front" src={thumbUrl(current.cover.url, 240)} alt={copy.frontCover(current.name)} decoding="async" />}
+        <span>{current ? copy.selected(current.name, current.kind, current.count, copy.editions[finishOf(current.edition)]) : ' '}</span>
+      </div>
 
       {adding && (
         <form className="shelf-new" onSubmit={submit}>

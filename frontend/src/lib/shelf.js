@@ -145,3 +145,9 @@ export function spineText(color, finish, preferred = 'auto') {
   }
   return base
 }
+
+/** A small version of a studio image (the server shrinks it on the fly and the browser keeps it for good). */
+export function thumbUrl(url, w = 96) {
+  if (!url) return url
+  return url.includes('/api/studio/media/') && !url.includes('?') ? `${url}?w=${w}` : url
+}

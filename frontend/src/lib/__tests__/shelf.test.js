@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  contrastRatio, finishOf, hashId, parseHex, perShelf, spineBackdrop, spineScale, spineHeight, spineInk, spineText, spineThickness, toShelves,
+  contrastRatio, finishOf, hashId, parseHex, perShelf, spineBackdrop, spineScale, spineHeight, spineInk, spineText, spineThickness, thumbUrl, toShelves,
 } from '../shelf'
 
 describe('spines are stable and proportional', () => {
@@ -102,5 +102,17 @@ describe('spine ink per finish', () => {
     expect(spineText('#C0594A', 'mecanografiada').ink).toBe('dark')
     const old = spineText('#7C6A9C', 'antigua')
     expect(['gold', 'light']).toContain(old.ink)
+  })
+})
+
+
+describe('thumbnails', () => {
+  it('asks the server for a small version of a studio image, and leaves other urls alone', () => {
+    const url = '/api/studio/media/' + 'a'.repeat(32)
+    expect(thumbUrl(url)).toBe(url + '?w=96')
+    expect(thumbUrl(url, 240)).toBe(url + '?w=240')
+    expect(thumbUrl(url + '?w=96', 240)).toBe(url + '?w=96')
+    expect(thumbUrl('/api/studio/images/3/file')).toBe('/api/studio/images/3/file')
+    expect(thumbUrl(null)).toBeNull()
   })
 })
