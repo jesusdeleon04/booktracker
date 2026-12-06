@@ -29,7 +29,7 @@ Qué puede dar por cierto el Atlas (personajes, lugares, línea temporal…) sob
 - `baseVersion` es obligatorio: si no coincide, 409 con la ficha actual (`sheet`, árbol incluido). Nunca hay una escritura a ciegas.
 - **Reordenar, mover de parte, sangrar o sacar no cambia ningún id**: ni `book_items.id` ni `writing_id`. Un elemento solo pierde su id si se quita del índice (y entonces sus anclas de elemento caen en cascada, como dice §5).
 - Quitar un escrito del índice **no lo borra**. Si es propio del libro queda «sin colocar» (campo `unplaced` de la ficha) y se sigue leyendo al final del libro hasta que vuelva a tener sitio. Un invitado quitado deja de estar en el libro (su escrito sigue en el suyo).
-- Profundidad 4 → 422. Un escrito repetido aparece una sola vez (gana el primer sitio). Un escrito de otra persona → 400.
+- Profundidad 4 → 422. Un escrito repetido aparece una sola vez (gana el primer sitio). Un escrito de otra persona, o que no existe → 404 (la misma respuesta: nunca se confirma que un id exista). Los permisos del Estudio viven en `services/studio_access.py`.
 - Las filas de `book_items` de un tipo que este código no conoce **sobreviven** a un guardado de la estructura.
 
 ### Lo que la ficha devuelve además (sin cambios de esquema)
@@ -52,7 +52,7 @@ La interfaz llama a cada elemento según dónde está, no según algo guardado: 
 
 ## 4. Lo que el Atlas no hace
 
-- **No escribe dentro del texto de los escritos.** Ni marcas, ni menciones incrustadas. El texto es del escritor. Tampoco lo hace el taller del libro: reordenar o resumir nunca toca `studio_writings.content`.
+- **No escribe dentro del texto de los escritos.** Ni marcas, ni menciones incrustadas. El texto es del escritor. Tampoco lo hace el taller del libro: reordenar o resumir nunca toca `studio_writings.content`. La revisión (ortografía, puntuación y estilo) no deja marcas en el texto: los subrayados son una capa aparte en la pantalla, y el texto solo cambia cuando la persona acepta una sugerencia, como cualquier otra edición del editor. La revisión (ortografía, puntuación y estilo) no deja marcas en el texto: los subrayados son una capa aparte en la pantalla, y el texto solo cambia cuando la persona acepta una sugerencia, como cualquier otra edición del editor.
 - No guarda nada suyo en `book_items` ni en `studio_books`: usa tablas propias.
 - Las menciones, personajes, lugares y cronología del Atlas se anclan con claves foráneas a `book_id`, `writing_id` y, si procede, `item_id` (`book_items.id`), cada una con la política de borrado que corresponda (abajo). Una mención por posición dentro del texto debe llevar además la versión del escrito (`studio_writings.version`, que solo sube al cambiar el texto) para saber si el texto se movió.
 - Las copias congeladas (`book_copies`, publicaciones y obsequios) **no son un ancla**: no dependen del estudio y no se modifican nunca desde fuera.
@@ -69,4 +69,4 @@ La interfaz llama a cada elemento según dónde está, no según algo guardado: 
 
 ## 6. Rutas (por si hace falta nombrarlas)
 
-`/api/studio/books` (lista), `/api/studio/books/<id>` (ficha, estructura), `/api/studio/books/<id>/structure` (solo el árbol), `/api/studio/books/<id>/read` (libro ensamblado), `/api/studio/books/<id>/impact`, `/api/studio/writings/<id>/books`. Las rutas antiguas `/api/studio/categories…` siguen respondiendo y hacen lo mismo; en los cuerpos, `bookId` es el nombre nuevo de `categoryId` y se aceptan ambos.
+`/api/studio/books` (lista), `/api/studio/books/<id>` (ficha, estructura), `/api/studio/books/<id>/structure` (solo el árbol), `/api/studio/books/<id>/library` (tus escritos que pueden entrar como invitados: títulos y cifras, nunca el texto), `/api/studio/books/<id>/read` (libro ensamblado), `/api/studio/books/<id>/impact`, `/api/studio/writings/<id>/books`. Las rutas antiguas `/api/studio/categories…` siguen respondiendo y hacen lo mismo; en los cuerpos, `bookId` es el nombre nuevo de `categoryId` y se aceptan ambos.

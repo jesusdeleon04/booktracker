@@ -877,7 +877,7 @@ export default function StudioEditor() {
         </div>
       </header>
 
-      <main className={`relative z-10 mx-auto max-w-[880px] px-2 pt-20 pb-40 transition-transform duration-500 sm:px-6 ${panelOpen ? 'xl:-translate-x-[170px]' : ''}`}>
+      <main className={`relative z-10 mx-auto max-w-[880px] px-2 pt-20 pb-40 transition-transform duration-500 sm:px-6 ${panelOpen || proofOpen ? 'xl:-translate-x-[170px]' : ''}`}>
         <AnimatePresence>
           {notice && (
             <motion.div
@@ -1098,7 +1098,7 @@ export default function StudioEditor() {
 
       {/* Status line, typed at the bottom like a page footer */}
       {doc && (
-        <footer className={`studio-chrome pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 transition-transform duration-500 ${panelOpen ? 'xl:-translate-x-[170px]' : ''}`}>
+        <footer className={`studio-chrome pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 transition-transform duration-500 ${panelOpen || proofOpen ? 'xl:-translate-x-[170px]' : ''}`}>
           <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-line bg-bg/85 px-4 py-2 font-mono text-[11.5px] text-ink-2 shadow-[var(--shadow-pop)] backdrop-blur">
             {prefs.counters && (
               <>
