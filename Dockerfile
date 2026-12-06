@@ -17,7 +17,9 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 COPY backend/ backend/
 COPY --from=web /app/frontend/dist frontend/dist
-ENV BOOKTRACKER_DATA_DIR=/tmp/booktracker-data
+# CACHE_MAX_MB caps api_cache.db: on Cloud Run /tmp lives in the instance's RAM.
+ENV BOOKTRACKER_DATA_DIR=/tmp/booktracker-data CACHE_MAX_MB=64
 EXPOSE 10000
-# Render sets $PORT. Threads, not processes: one process keeps the in-memory caches shared.
+# Render sets $PORT (Cloud Run: 8080). Threads, not processes: one process keeps the in-memory caches shared.
+# `exec` makes gunicorn PID 1, so the platform's SIGTERM reaches it and it shuts down gracefully.
 CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 180 app:app"]

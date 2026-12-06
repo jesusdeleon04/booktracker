@@ -50,6 +50,18 @@ if SUPABASE_PUBLISHABLE_KEY.startswith("sb_secret_") or "service_role" in SUPABA
     raise RuntimeError("SUPABASE_PUBLISHABLE_KEY debe ser la clave publicable, nunca una clave secreta.")
 CACHE_DB_PATH = os.path.join(DATA_DIR, "api_cache.db")
 
+
+def _number(name, default):
+    try:
+        return float(os.environ.get(name, "").strip() or default)
+    except ValueError:
+        return float(default)
+
+
+# Size cap for api_cache.db, in MB. 0 = no cap (local use). The Docker image sets 64:
+# on Cloud Run the disk lives in the instance's RAM, so the cache must not grow forever.
+CACHE_MAX_MB = max(0.0, _number("CACHE_MAX_MB", 0))
+
 # Optional. Google Books' anonymous quota is shared worldwide and is usually
 # exhausted, so without a key the app relies on Open Library automatically.
 GOOGLE_BOOKS_API_KEY = os.environ.get("GOOGLE_BOOKS_API_KEY", "").strip()

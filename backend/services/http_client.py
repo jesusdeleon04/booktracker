@@ -3,7 +3,8 @@ Polite, cached HTTP client for the bibliographic APIs.
 
 * Responses are cached in a small SQLite file (`data/api_cache.db`) with a TTL,
   so repeated searches and recommendations are instant and we stay well below
-  the public APIs' rate limits.
+  the public APIs' rate limits. With CACHE_MAX_MB the file has a size cap and
+  the oldest entries go first (on Cloud Run this disk lives in RAM).
 * Concurrency per host is bounded (Open Library asks clients to be gentle).
 * A circuit breaker disables a source for a while after quota errors (Google
   Books answers 429 when the anonymous quota is exhausted), so the app falls
@@ -11,6 +12,7 @@ Polite, cached HTTP client for the bibliographic APIs.
 """
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -45,6 +47,15 @@ _breaker_lock = threading.Lock()
 _cache_init_lock = threading.Lock()
 _cache_ready = False
 
+# Size cap (config.CACHE_MAX_MB): every ~1 MB written, one thread checks the file and,
+# if it is over the cap, deletes the oldest entries (the expired ones are always the
+# oldest) down to 80 % of it. The others never wait for that: they skip the check.
+_TRIM_EVERY_BYTES = 1024 * 1024
+_TRIM_TARGET = 0.8
+_written = 0
+_written_lock = threading.Lock()
+_trim_lock = threading.Lock()
+
 MISS = object()
 
 
@@ -62,9 +73,74 @@ def _conn():
                 conn.execute(
                     "CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, url TEXT, status INTEGER, body TEXT, ts REAL)"
                 )
+                conn.execute("CREATE INDEX IF NOT EXISTS cache_ts ON cache (ts)")  # oldest first, for the size cap
                 conn.commit()
                 _cache_ready = True
+    if config.CACHE_MAX_MB:
+        # After a checkpoint the WAL file is cut back to this size instead of keeping its peak.
+        conn.execute("PRAGMA journal_size_limit=4194304")
     return conn
+
+
+def _live_bytes(conn):
+    """Bytes the rows really use (pages freed by DELETE are reused, not counted)."""
+    page = conn.execute("PRAGMA page_size").fetchone()[0]
+    pages = conn.execute("PRAGMA page_count").fetchone()[0]
+    free = conn.execute("PRAGMA freelist_count").fetchone()[0]
+    return (pages - free) * page
+
+
+def _note_written(nbytes):
+    """Count what was written; past ~1 MB, check the size cap (no-op without one)."""
+    global _written
+    if not config.CACHE_MAX_MB:
+        return
+    with _written_lock:
+        _written += nbytes
+        if _written < _TRIM_EVERY_BYTES:
+            return
+        _written = 0
+    enforce_limit()
+
+
+def enforce_limit():
+    """Delete the oldest entries until the cache is under 80 % of CACHE_MAX_MB.
+
+    Safe with many threads: only one trims at a time and the rest go on without
+    waiting. Any SQLite error is swallowed: the cache must never break a request."""
+    cap = int(config.CACHE_MAX_MB * 1024 * 1024)
+    if cap <= 0 or not _trim_lock.acquire(blocking=False):
+        return False
+    try:
+        conn = _conn()
+        try:
+            live = _live_bytes(conn)
+            if live <= cap:
+                return False
+            target = int(cap * _TRIM_TARGET)
+            for _ in range(50):  # bounded: each pass removes a proportional batch
+                if live <= target:
+                    break
+                rows = conn.execute("SELECT COUNT(*) FROM cache").fetchone()[0]
+                if not rows:
+                    break
+                batch = max(1, min(rows, int(rows * (1 - target / live)) + 1))
+                conn.execute("DELETE FROM cache WHERE k IN (SELECT k FROM cache ORDER BY ts LIMIT ?)", (batch,))
+                conn.commit()
+                live = _live_bytes(conn)
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            try:
+                if os.path.getsize(config.CACHE_DB_PATH) > cap * 1.5:
+                    conn.execute("VACUUM")  # rare: give the RAM of a much bigger file back
+            except OSError:
+                pass
+            return True
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+    finally:
+        _trim_lock.release()
 
 
 def _semaphore(host):
@@ -117,16 +193,18 @@ def _cache_put(url, status, value, memory=True):
     ts = time.time()
     if memory:
         _remember(k, value, ts)
+    body = json.dumps(value) if value is not None else "null"
     try:
         conn = _conn()
         conn.execute(
             "INSERT OR REPLACE INTO cache (k, url, status, body, ts) VALUES (?,?,?,?,?)",
-            (k, url, status, json.dumps(value) if value is not None else "null", ts),
+            (k, url, status, body, ts),
         )
         conn.commit()
         conn.close()
     except sqlite3.Error:
-        pass
+        return
+    _note_written(len(body) + len(url) + 64)
 
 
 def cache_lookup(key, ttl):
