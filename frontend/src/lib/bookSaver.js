@@ -193,7 +193,11 @@ export function createBookSaver({ bookId, api, storage = globalThis.localStorage
       if (local && (local.tree || local.form)) {
         const mineTree = local.tree ? refreshFacts(withKeys(local.tree), factsOf(st.tree, new Map((sheet.chapters || []).map((c) => [c.writingId, c])))) : st.tree
         const mineForm = local.form ? { ...st.form, ...local.form } : null
-        if (local.baseVersion === sheet.version) {
+        const sameSheet = !mineForm || SHEET_FIELDS.every((k) => k === 'cover' ? (mineForm.cover?.id ?? null) === (sheet.cover?.id ?? null) : (mineForm[k] ?? '') === (sheet[k] ?? ''))
+        if (signature(mineTree) === signature(st.tree) && sameSheet) {
+          // already on the server (the tab closed while the answer was on its way): nothing to decide
+          localCopy.clear(bookId, storage)
+        } else if (local.baseVersion === sheet.version) {
           // nothing changed on the server since: send what was left here
           st.tree = mineTree
           if (mineForm) st.form = mineForm

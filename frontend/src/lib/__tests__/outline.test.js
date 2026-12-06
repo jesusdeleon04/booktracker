@@ -187,3 +187,20 @@ describe('two places editing the same book', () => {
     expect(signature(merge(base, base, mine))).toBe(signature(mine))
   })
 })
+
+describe('where a drop lands', () => {
+  it('before, after and inside a row, counting the dragged node out', async () => {
+    const { dropPlace, ancestors } = await import('../outline')
+    const t = book()
+    expect(dropPlace(t, 'i105', 'i101', 'before')).toEqual({ parentKey: 'i1', index: 0, ok: true })
+    expect(dropPlace(t, 'i105', 'i3', 'inside')).toEqual({ parentKey: 'i3', index: 0, ok: true })
+    expect(dropPlace(t, 'i105', 'i3', 'after')).toEqual({ parentKey: 'i3', index: 0, ok: true }) // open section: first child
+    expect(dropPlace(t, 'i105', 'i3', 'after', new Set(['i3']))).toEqual({ parentKey: null, index: 2, ok: true })
+    expect(dropPlace(t, 'i105', 'i3', 'inside', new Set(['i3']))).toEqual({ parentKey: 'i3', index: 1, ok: true })
+    expect(dropPlace(t, 'i1', 'i104', 'before')).toMatchObject({ ok: false }) // a part inside a part: too deep
+    expect(dropPlace(t, 'i101', 'i103', 'after')).toEqual({ parentKey: 'i2', index: 2, ok: true })
+    // same parent, moving down: the index is counted after taking it out
+    expect(dropPlace(t, 'i1', 'i105', 'after')).toEqual({ parentKey: null, index: 2, ok: true })
+    expect(ancestors(t, 'i103')).toEqual(['i1', 'i2'])
+  })
+})

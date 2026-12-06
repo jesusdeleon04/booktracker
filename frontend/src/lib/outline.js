@@ -356,3 +356,39 @@ export function merge(base, mine, theirs) {
   walk(out)
   return twice ? null : withKeys(out)
 }
+
+// ── where a drop lands ───────────────────────────────────────────────────
+
+/** The sections that hold a node, outermost first. */
+export function ancestors(tree, key) {
+  const out = []
+  let at = find(tree, key)
+  while (at?.parent) {
+    out.unshift(at.parent.key)
+    at = find(tree, at.parent.key)
+  }
+  return out
+}
+
+/**
+ * Dropping `key` before, after or inside the row `rowKey` → { parentKey, index, ok } for `moveTo`
+ * (the index already counts the dragged node out). An open section's «after» is its first child.
+ */
+export function dropPlace(tree, key, rowKey, zone, collapsed = new Set()) {
+  const row = find(tree, rowKey)
+  if (!row || rowKey === key) return { ok: false }
+  let parentKey
+  let index
+  const open = row.node.kind === 'section' && !collapsed.has(rowKey) && row.node.children.length > 0
+  if (zone === 'inside' || (zone === 'after' && open)) {
+    parentKey = rowKey
+    index = zone === 'inside' && collapsed.has(rowKey) ? row.node.children.length : 0
+  } else {
+    parentKey = row.parent?.key ?? null
+    index = zone === 'before' ? row.index : row.index + 1
+  }
+  const self = find(tree, key)
+  if (!self) return { ok: false }
+  if ((self.parent?.key ?? null) === parentKey && self.index < index) index -= 1
+  return { parentKey, index, ok: canNest(tree, key, parentKey) }
+}

@@ -151,6 +151,17 @@ describe('without connection', () => {
     expect(again.s.items[1].included).toBe(false)
   })
 
+  it('a copy that already reached the server (tab closed before the answer) is dropped without asking', async () => {
+    const first = make(sheetV(1, items()))
+    first.saver.change((t) => update(t, 'i4', { included: false }))
+    first.saver.dispose() // copy left with baseVersion 1
+    const done = items()
+    done[1] = { ...done[1], included: false }
+    const again = make(sheetV(2, done))
+    expect(again.saver.state.status).toBe('idle')
+    expect(localCopy.read(7, storage)).toBeNull()
+  })
+
   it('reopening after the book changed elsewhere asks, and never drops the copy without a decision', async () => {
     const first = make(sheetV(1, items()))
     first.setOnline(false)
