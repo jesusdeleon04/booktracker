@@ -60,15 +60,19 @@ export default class PdfAdapter {
     return out
   }
 
+  #roomSpread = undefined
   get #numPages() {
     return this.#doc.numPages
   }
   get #spread() {
-    return this.#settings.spread !== 'single' && this.#settings.flow !== 'scrolled' && (this.#container?.clientWidth || 0) >= 900
+    if (this.#settings.spread === 'single' || this.#settings.flow === 'scrolled') return false
+    // the room measures the whole stage; this container shrinks in single-page mode, so it cannot decide alone
+    return this.#roomSpread ?? (this.#container?.clientWidth || 0) >= 900
   }
 
-  async render(container, { settings, locator }) {
+  async render(container, { settings, layout, locator }) {
     this.#container = container
+    if (layout && 'spread' in layout) this.#roomSpread = !!layout.spread
     this.#settings = settings || {}
     this.#stage = document.createElement('div')
     this.#stage.className = 'rr-pdf'
@@ -273,8 +277,11 @@ export default class PdfAdapter {
     await this.#layoutPaged()
   }
 
-  applySettings(settings) {
-    const redo = settings.flow !== this.#settings.flow || settings.spread !== this.#settings.spread || settings.pdfFilter !== this.#settings.pdfFilter
+  applySettings(settings, _edition, _theme, layout) {
+    const roomSpread = layout && 'spread' in layout ? !!layout.spread : this.#roomSpread
+    const redo =
+      settings.flow !== this.#settings.flow || settings.spread !== this.#settings.spread || settings.pdfFilter !== this.#settings.pdfFilter || roomSpread !== this.#roomSpread
+    this.#roomSpread = roomSpread
     this.#settings = settings
     if (redo && this.#stage) this.#layout()
   }

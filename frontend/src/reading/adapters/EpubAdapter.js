@@ -13,6 +13,23 @@ function markDropCaps(doc) {
   for (const p of first) if (/^[\p{L}¿¡«“"]/u.test((p.textContent || '').trim())) p.setAttribute('data-dc', '')
 }
 
+/**
+ * Paginator attributes for a set of reading settings. `twoPages` comes from the room (it measures the
+ * whole stage); the adapter's own container is narrower in single-page mode, so measuring it here
+ * would never let a single page grow back into a spread.
+ */
+export function layoutAttributes(settings, twoPages) {
+  const scrolled = settings.flow === 'scrolled'
+  const spread = !!twoPages && !scrolled
+  return {
+    flow: scrolled ? 'scrolled' : 'paginated',
+    gap: spread ? '8%' : '6%',
+    margin: '44px',
+    'max-column-count': spread ? '2' : '1',
+    'max-inline-size': `${(WIDTHS[settings.width] || 38) * 16}px`,
+  }
+}
+
 /** EPUB (and MOBI/AZW3/FB2) through foliate-js. Book scripts never run (see sanitize.js). */
 export default class EpubAdapter {
   capabilities = { reflow: true, toc: true, search: true, highlights: true, scroll: true, spread: true, edition: true }
@@ -46,7 +63,7 @@ export default class EpubAdapter {
     }
   }
 
-  async render(container, { settings, edition, theme, locator }) {
+  async render(container, { settings, edition, theme, layout, locator }) {
     this.#container = container
     this.#state = { settings, edition, theme }
     container.replaceChildren(this.#view)
@@ -65,25 +82,22 @@ export default class EpubAdapter {
       e.preventDefault()
       window.open(e.detail.href_, '_blank', 'noopener,noreferrer')
     })
-    this.applySettings(settings, edition, theme)
+    this.applySettings(settings, edition, theme, layout)
     await v.init({ lastLocation: locator || null, showTextStart: !locator })
     this.#highlights.forEach((h) => v.addAnnotation(h).catch(() => {}))
   }
 
-  applySettings(settings, edition, theme) {
+  applySettings(settings, edition, theme, layout) {
     this.#state = { settings, edition, theme }
     const r = this.#view?.renderer
     if (!r) return
-    const wide = this.#container ? this.#container.clientWidth >= 900 : true
-    const twoPages = settings.spread !== 'single' && wide && settings.flow !== 'scrolled'
-    r.setAttribute('flow', settings.flow === 'scrolled' ? 'scrolled' : 'paginated')
-    r.setAttribute('gap', twoPages ? '8%' : '6%')
-    r.setAttribute('margin', '44px')
-    r.setAttribute('max-column-count', twoPages ? '2' : '1')
-    r.setAttribute('max-inline-size', `${(WIDTHS[settings.width] || 38) * 16}px`)
+    const twoPages = layout && 'spread' in layout ? layout.spread : settings.spread !== 'single' && (this.#container ? this.#container.clientWidth >= 900 : true)
+    for (const [name, value] of Object.entries(layoutAttributes(settings, twoPages))) r.setAttribute(name, value)
     if (settings.noAnimation) r.removeAttribute('animated')
     else r.setAttribute('animated', '')
     this.#styleAll()
+    // foliate only re-paginates on its own for some attributes (flow, max-inline-size): columns, gap and margin need a nudge
+    r.render?.()
   }
 
   #css() {

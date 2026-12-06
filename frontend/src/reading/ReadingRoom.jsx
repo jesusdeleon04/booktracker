@@ -78,7 +78,7 @@ export default function ReadingRoom({
   const [announce, setAnnounce] = useState('')
 
   const latest = useRef({})
-  latest.current = { settings, edition, mode, highlights, onPosition, panel, focus, bookmarks, pos }
+  latest.current = { settings, edition, mode, spread, highlights, onPosition, panel, focus, bookmarks, pos }
   const caps = useMemo(() => {
     try {
       return assertAdapter(adapter).capabilities
@@ -138,7 +138,7 @@ export default function ReadingRoom({
     if (phase !== 'ready' || mounted.current || !pagesRef.current) return
     mounted.current = true
     adapter
-      .render(pagesRef.current, { settings: latest.current.settings, edition: latest.current.edition, theme: latest.current.mode, locator: initialLocator })
+      .render(pagesRef.current, { settings: latest.current.settings, edition: latest.current.edition, theme: latest.current.mode, layout: { spread: latest.current.spread }, locator: initialLocator })
       .then(() => adapter.setHighlights(latest.current.highlights))
       .catch((err) => {
         console.error(err)
@@ -152,8 +152,8 @@ export default function ReadingRoom({
   }, [phase, adapter])
 
   useEffect(() => {
-    if (phase === 'ready' && mounted.current) adapter.applySettings(settings, edition, mode)
-  }, [adapter, phase, settings, edition, mode])
+    if (phase === 'ready' && mounted.current) adapter.applySettings(settings, edition, mode, { spread })
+  }, [adapter, phase, settings, edition, mode, spread])
   useEffect(() => {
     if (phase === 'ready') adapter.setHighlights(highlights)
   }, [adapter, phase, highlights])

@@ -12,7 +12,8 @@
  *   next() / prev()
  *   position() → {locator, fraction, label, page?, chapter?}   `locator` is opaque to the room
  *   search(query, {signal}) → async iterable of {locator, excerpt, label}
- *   applySettings(settings, edition, theme)
+ *   applySettings(settings, edition, theme, layout)   layout: {spread} — whether the room shows two pages;
+ *                 the room measures the stage, so adapters must not decide that from their own (narrower) container
  *   setHighlights([{id, locator, color}])
  *   on(event, fn) → off     events: 'relocate' (position), 'select' ({locator, quote, rect, chapter, page}),
  *                           'highlight' ({id, rect}), 'input' ({type: 'next'|'prev'|'tap'|'key', key?}),
