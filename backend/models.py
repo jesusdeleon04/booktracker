@@ -301,6 +301,33 @@ class StudioAudio(db.Model):
     created_at = db.Column(db.DateTime, default=_now)
 
 
+class StudioBook(db.Model):
+    """The book sheet of a Writer's Studio category: how that category reads as a book.
+
+    One per (user, category). No row means the defaults (title = category name, every writing in the
+    personal order, Clásica edition). Deleting the category deletes the sheet, never the writings.
+    `chapters` is JSON: [{"writingId": n, "included": bool}] in the author's order.
+    """
+
+    __tablename__ = "studio_books"
+    __table_args__ = (db.UniqueConstraint("user_id", "category_id", name="uq_studio_book_category"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(200), default="")
+    subtitle = db.Column(db.String(200), default="")
+    author = db.Column(db.String(120), default="")
+    dedication = db.Column(db.Text, default="")
+    epigraph = db.Column(db.Text, default="")
+    preface = db.Column(db.Text, default="")
+    cover_image_id = db.Column(db.Integer, db.ForeignKey("studio_images.id", ondelete="SET NULL"))
+    edition = db.Column(db.String(24), default="clasica")
+    chapters = db.Column(db.Text, default="[]")
+    version = db.Column(db.Integer, default=1, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
 class BookHighlight(db.Model):
     """A passage the reader marked inside an uploaded book, with an optional note.
 

@@ -1,0 +1,7 @@
+Fuentes incluidas en los EPUB que genera Booktracker. Todas se distribuyen bajo la SIL Open Font License 1.1
+(https://openfontlicense.org), que permite incrustarlas en documentos y redistribuirlas con ellos:
+
+- EB Garamond (Georg Duffner, Octavio Pardo)
+- Cormorant Garamond (Christian Thalmann, Catharsis Fonts)
+- Courier Prime (Quote-Unquote Apps)
+- Instrument Sans (Instrument)

@@ -17,8 +17,9 @@ from datetime import datetime
 from flask import Blueprint, Response, request, send_from_directory
 
 import config
-from models import StudioCategory, StudioImage, Writing, db
+from models import StudioBook, StudioCategory, StudioImage, Writing, db
 from services import signals
+from services.studio_book import export_books, import_books
 from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
 from services.users import current_user
@@ -410,8 +411,12 @@ def delete_category(category_id):
             c for c in cats if c.id != cat.id
         )
     moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id})
+    StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).delete()  # its sheet goes; the writings moved
     db.session.delete(cat)
     db.session.commit()
+    from services.epub_builder import purge_cache
+
+    purge_cache(user.id, category_id)
     return ok({"id": category_id, "movedTo": target.id, "moved": moved})
 
 
@@ -560,12 +565,14 @@ def export_studio(user, with_images=False, with_audio=False):
             {**_full(w), "coverImageId": w.cover_image_id}
             for w in Writing.query.filter_by(user_id=user.id).order_by(Writing.position).all()
         ],
+        "books": export_books(user),
         "note": "Las imágenes van dentro de «images» y los audios dentro de «audios» (base64) cuando la copia se exporta con ellos.",
     }
 
 
 def import_studio(user, data):
     """Replace the studio with the content of a backup."""
+    StudioBook.query.filter_by(user_id=user.id).delete()
     Writing.query.filter_by(user_id=user.id).delete()
     StudioCategory.query.filter_by(user_id=user.id).delete()
     db.session.flush()
@@ -601,6 +608,7 @@ def import_studio(user, data):
         ensure_categories(user)
     fallback = _fallback_category(user)
     count = 0
+    writing_map = {}
     for w in data.get("writings") or []:
         cover_id = img_map.get(w.get("coverImageId"))
         row = Writing(
@@ -625,5 +633,8 @@ def import_studio(user, data):
                 except ValueError:
                     pass
         db.session.add(row)
+        db.session.flush()
+        writing_map[w.get("id")] = row.id
         count += 1
+    import_books(user, data.get("books"), id_map, img_map, writing_map)
     return count
