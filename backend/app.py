@@ -120,12 +120,29 @@ def create_app(database_url=None):
         current_user()  # aborts with 401/503
         return None
 
+    # What Flask says by default is English boilerplate; the reader gets the likely cause instead.
+    HTTP_MESSAGES = {
+        405: "El servidor no admite esta operación (405). Si acabas de actualizar la app, reinicia el servidor "
+             "(o vuelve a desplegarlo): lo que está en marcha es una versión anterior.",
+        413: "El archivo o la petición supera el tamaño que admite el servidor.",
+        408: "La petición tardó demasiado en llegar al servidor.",
+    }
+
     @app.errorhandler(Exception)
     def _error(exc):
+        from services.book_files import StorageError
+
+        if isinstance(exc, StorageError):
+            return jsonify({"ok": False, "error": exc.message}), exc.status
         if isinstance(exc, HTTPException):
             if exc.code == 404 and not _is_api():
                 return _spa("index.html")
-            return jsonify({"ok": False, "error": exc.description}), exc.code
+            message = HTTP_MESSAGES.get(exc.code) if _is_api() else None
+            if exc.code == 413 and _is_api():
+                from services.book_files import MAX_UPLOAD_MB
+
+                message = f"El archivo supera el máximo de {MAX_UPLOAD_MB} MB (o la petición es demasiado grande)."
+            return jsonify({"ok": False, "error": message or exc.description}), exc.code
         app.logger.exception(exc)
         db.session.rollback()
         return jsonify({"ok": False, "error": "Error interno del servidor."}), 500

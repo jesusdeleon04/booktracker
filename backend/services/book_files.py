@@ -6,6 +6,7 @@ fixed list of MIME types is ever served back.
 """
 import hashlib
 import io
+import json
 import os
 import posixpath
 import re
@@ -40,6 +41,15 @@ IMAGE_MIMES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
 class InvalidFile(ValueError):
     """The upload is not a book we accept; the message is shown to the reader."""
+
+
+class StorageError(Exception):
+    """The file store refused or could not be reached. `message` is safe to show the reader
+    (it never carries a token, a key or a header), `status` is the HTTP code to answer with."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status, self.message = status, message
 
 
 # ─── sniffing ────────────────────────────────────────────────────────────────
@@ -249,33 +259,73 @@ class SupabaseStorage:
     def __init__(self, token):
         self.token = token
 
-    def _url(self, key):
-        return f"{config.SUPABASE_URL}/storage/v1/object/{BUCKET}/{key}"
+    def _url(self, key, read=False):
+        if not config.SUPABASE_URL or not config.SUPABASE_PUBLISHABLE_KEY:
+            raise StorageError(503, "El servidor no tiene configurado Supabase (faltan SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY).")
+        if not self.token:
+            raise StorageError(401, "Tu sesión no llegó al servidor. Vuelve a iniciar sesión e inténtalo de nuevo.")
+        # reads of a private bucket go through the "authenticated" route; writes and deletes use the plain one
+        return f"{config.SUPABASE_URL}/storage/v1/object/{'authenticated/' if read else ''}{BUCKET}/{key}"
 
     def _headers(self, **extra):
         return {"Authorization": f"Bearer {self.token}", "apikey": config.SUPABASE_PUBLISHABLE_KEY, **extra}
 
     def put(self, key, src_path, mime):
-        with open(src_path, "rb") as fh:
-            res = requests.post(self._url(key), data=fh, headers=self._headers(**{"Content-Type": mime, "x-upsert": "true"}), timeout=120)
+        url = self._url(key)
+        try:
+            with open(src_path, "rb") as fh:
+                res = requests.post(url, data=fh, headers=self._headers(**{"Content-Type": mime, "x-upsert": "true"}), timeout=120)
+        except requests.Timeout:
+            raise StorageError(504, "Supabase Storage tardó demasiado en responder. Inténtalo de nuevo en un momento.")
+        except requests.RequestException:
+            raise StorageError(503, "No se pudo contactar con Supabase Storage. Inténtalo de nuevo en un momento.")
         if res.status_code >= 300:
-            raise RuntimeError(f"storage put failed: {res.status_code}")
+            raise explain_storage_error(res.status_code, res.text)
 
     def delete(self, key):
         try:
             requests.delete(self._url(key), headers=self._headers(), timeout=30)
-        except requests.RequestException:
+        except (requests.RequestException, StorageError):
             pass
 
     def exists(self, key):
-        res = requests.head(self._url(key), headers=self._headers(), timeout=30)
+        try:
+            res = requests.head(self._url(key, read=True), headers=self._headers(), timeout=30)
+        except requests.RequestException:
+            raise StorageError(503, "No se pudo contactar con Supabase Storage.")
         return res.status_code == 200
 
     def open_stream(self, key, range_header=None):
         headers = self._headers()
         if range_header:
             headers["Range"] = range_header
-        return requests.get(self._url(key), headers=headers, stream=True, timeout=60)
+        try:
+            return requests.get(self._url(key, read=True), headers=headers, stream=True, timeout=60)
+        except requests.RequestException:
+            raise StorageError(503, "No se pudo contactar con Supabase Storage.")
+
+
+def explain_storage_error(status, body):
+    """What Supabase Storage said, as a message for the reader (no secrets: only its own error text)."""
+    try:
+        data = json.loads(body)
+        detail = str(data.get("message") or data.get("error") or "")
+    except (ValueError, AttributeError):
+        detail = ""
+    detail = re.sub(r"\s+", " ", detail)[:160]
+    low = detail.lower()
+    if status == 404 and "bucket" in low:
+        return StorageError(503, f"El bucket «{BUCKET}» no existe en Supabase. Aplica la migración 20261206120000_book_files.sql. (Supabase: {detail})")
+    if status in (401,) or "jwt" in low or "expired" in low:
+        return StorageError(401, "Tu sesión de Supabase caducó o no es válida. Vuelve a iniciar sesión e inténtalo de nuevo.")
+    if status == 403 or "row-level security" in low or "policy" in low or "unauthorized" in low:
+        return StorageError(403, f"Supabase no permitió guardar el archivo: faltan o no coinciden las políticas del bucket «{BUCKET}» "
+                                 f"(migración 20261206120000_book_files.sql). (Supabase: {detail or status})")
+    if status == 413 or "too large" in low or "maximum allowed size" in low:
+        return StorageError(413, f"El archivo supera el tamaño máximo que admite el bucket «{BUCKET}» (50 MB).")
+    if status == 415 or "mime" in low:
+        return StorageError(415, f"El bucket «{BUCKET}» no admite este tipo de archivo. (Supabase: {detail})")
+    return StorageError(502, f"Supabase Storage respondió {status}{': ' + detail if detail else ''}.")
 
 
 def storage_for(token=None):

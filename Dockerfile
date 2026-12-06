@@ -20,4 +20,4 @@ COPY --from=web /app/frontend/dist frontend/dist
 ENV BOOKTRACKER_DATA_DIR=/tmp/booktracker-data
 EXPOSE 10000
 # Render sets $PORT. Threads, not processes: one process keeps the in-memory caches shared.
-CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 90 app:app"]
+CMD ["sh", "-c", "exec gunicorn --chdir backend --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 180 app:app"]

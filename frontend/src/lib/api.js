@@ -1,6 +1,6 @@
 // Thin fetch wrapper around the Booktracker API (/api is proxied to Flask in dev).
 import { supabase } from './supabase'
-import { errors } from './copy'
+import { errors, upload as uploadCopy } from './copy'
 
 let cachedToken = null
 if (supabase) {
@@ -88,7 +88,8 @@ export const api = {
 /** Uploaded books (the reader's personal copies). */
 export const bookFiles = {
   /** multipart upload with progress: onProgress(0..1). Resolves with the API payload. */
-  upload(file, { cover, meta, onProgress, signal, bookId } = {}) {
+  async upload(file, { cover, meta, onProgress, signal, bookId } = {}) {
+    const headers = await freshAuthHeaders() // a token that expired while the dialog was open is refreshed here
     return new Promise((resolve, reject) => {
       const form = new FormData()
       form.append('file', file, file.name)
@@ -96,7 +97,7 @@ export const bookFiles = {
       Object.entries(meta || {}).forEach(([k, v]) => v != null && v !== '' && form.append(k, typeof v === 'string' ? v : JSON.stringify(v)))
       const xhr = new XMLHttpRequest()
       xhr.open('POST', bookId ? `/api/books/${bookId}/file` : '/api/books/upload')
-      Object.entries(authHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v))
+      Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v))
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total)
       xhr.onerror = () => reject(new ApiError(errors.server, 0))
       xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'))
@@ -108,7 +109,7 @@ export const bookFiles = {
           /* not json */
         }
         if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) resolve({ ...payload.data, created: xhr.status === 201 })
-        else reject(new ApiError(payload?.error || `Error ${xhr.status}`, xhr.status, payload))
+        else reject(new ApiError(payload?.error || uploadCopy.failure(xhr.status), xhr.status, payload))
       }
       signal?.addEventListener('abort', () => xhr.abort())
       xhr.send(form)

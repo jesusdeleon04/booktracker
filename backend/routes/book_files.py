@@ -25,6 +25,8 @@ bp = Blueprint("book_files", __name__)
 
 def _owner(user):
     """First folder of a storage key (Supabase policies compare it with auth.uid())."""
+    if config.AUTH_REQUIRED and not user.supabase_uid:
+        raise svc.StorageError(409, "Tu cuenta aún no está enlazada con Supabase. Cierra sesión, vuelve a entrar e inténtalo de nuevo.")
     return user.supabase_uid if config.AUTH_REQUIRED else str(user.id)
 
 
@@ -66,11 +68,7 @@ def _store(user, book, path, sha, size, fmt, original_name, cover_bytes):
     """Save the bytes and (re)write the BookFile row for `book`."""
     storage = _storage()
     key = svc.storage_key(_owner(user), sha, fmt)
-    try:
-        storage.put(key, path, svc.FORMATS[fmt][0])
-    except Exception as exc:  # storage unreachable / refused
-        print(f"[book_files] storage put failed: {exc}")
-        return None
+    storage.put(key, path, svc.FORMATS[fmt][0])  # raises StorageError with the real reason
     cover, cover_mime = svc.thumbnail(cover_bytes)
     row = BookFile.query.filter_by(book_id=book.id, user_id=user.id).first()
     if row and row.sha256 != sha:
@@ -84,6 +82,16 @@ def _store(user, book, path, sha, size, fmt, original_name, cover_bytes):
     row.cover_data, row.cover_mime = cover, cover_mime
     row.cover_token = uuid.uuid4().hex if cover else None
     return row
+
+
+def _commit_or_cleanup(user, key):
+    """If the database refuses the row, do not leave the bytes orphaned in the bucket."""
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        _storage().delete(key)
+        raise
 
 
 def _read_upload():
@@ -152,11 +160,13 @@ def upload_new():
             have = BookFile.query.filter_by(book_id=book.id, user_id=user.id).first()
             return fail(f"«{book.title}» ya está en tu biblioteca con su archivo ({have.format.upper()}). "
                         "Quita ese archivo desde la ficha si prefieres usar este.", 409, bookId=book.id)
-        row = _store(user, book, path, sha, size, fmt, name, cover)
-        if row is None:
+        try:
+            row = _store(user, book, path, sha, size, fmt, name, cover)
+        except svc.StorageError as exc:
             db.session.rollback()
-            return fail("No se pudo guardar el archivo. Inténtalo de nuevo.", 502)
-        db.session.commit()
+            print(f"[book_files] storage refused the upload: {exc.status} {exc.message}")
+            return fail(exc.message, exc.status)
+        _commit_or_cleanup(user, row.storage_key)
         return ok({"book": _book_json(book), "duplicate": False, "attached": attached}, 201)
     finally:
         if os.path.exists(path):
@@ -183,11 +193,13 @@ def attach_file(book_id):
         cover_upload = request.files.get("cover")
         if cover_upload:
             cover = cover_upload.read(svc.MAX_COVER_BYTES + 1)
-        row = _store(user, book, path, sha, size, fmt, name, cover)
-        if row is None:
+        try:
+            row = _store(user, book, path, sha, size, fmt, name, cover)
+        except svc.StorageError as exc:
             db.session.rollback()
-            return fail("No se pudo guardar el archivo. Inténtalo de nuevo.", 502)
-        db.session.commit()
+            print(f"[book_files] storage refused the upload: {exc.status} {exc.message}")
+            return fail(exc.message, exc.status)
+        _commit_or_cleanup(user, row.storage_key)
         return ok({"book": _book_json(book)}, 201)
     finally:
         if os.path.exists(path):
