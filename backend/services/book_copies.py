@@ -11,7 +11,7 @@ import os
 import secrets
 
 from models import StudioImage, db
-from services import epub_builder, studio_book
+from services import book_look, epub_builder, studio_book
 from social_models import BookCopy, BookCopyMedia
 
 MAX_TEXT_CHARS = 2_000_000
@@ -90,6 +90,7 @@ def freeze(user, category, author_default, load_media, copy=None):
             cover_data, cover_mime, cover_w, cover_h = got[0], img.mime, img.width, img.height
             total += len(cover_data)
 
+    look = book_look.snapshot(user, category)
     if copy is None:
         copy = BookCopy(owner_id=user.id, title="")
         db.session.add(copy)
@@ -104,6 +105,7 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.edition = book["edition"]
     copy.chapters = chapters
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
+    copy.look = look
     copy.word_count, copy.chapter_count, copy.media_bytes = words, len(chapters), total
     db.session.flush()
     for _, row in new_media:
@@ -143,7 +145,18 @@ def read_payload(copy, base):
                   "dedication": copy.dedication or "", "epigraph": copy.epigraph or "", "preface": copy.preface or ""},
         "chapters": chapters,
         "wordCount": copy.word_count, "chapterCount": copy.chapter_count,
+        "look": book_look.clean(_look_value(copy)),
     }
+
+
+def _look_value(copy):
+    value = copy.look
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    return value
 
 
 def media_for(copy, token):

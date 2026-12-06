@@ -174,3 +174,27 @@ def test_nothing_here_writes_outside_a_temporary_database():
     assert config.DATABASE_URL.startswith("sqlite:///")
     assert "booktracker-tests-" in config.DATABASE_URL.replace("\\", "/") or "tmp" in config.DATABASE_URL.lower() or "temp" in config.DATABASE_URL.lower()
     assert not review_guard.looks_hosted(config.DATABASE_URL)
+
+
+def test_a_frozen_copy_keeps_the_spine_look_and_old_copies_have_none(c):
+    befriend(c, ANA, BEA)
+    cat, _, _ = make_book(c, ANA, with_media=False)
+    data(c.patch(ANA, look_url(cat), json={"color": "#445566", "text": "light", "crop": {"x": 0.2, "y": 0.8}}))
+    pb = data(publish(c, ANA, cat), 201)
+    read = data(c.get(BEA, f"/api/book-publications/{pb['id']}/read"))
+    assert read["look"] == {"color": "#445566", "text": "light", "crop": {"x": 0.2, "y": 0.8}}
+    # editing the original afterwards does not touch the copy
+    data(c.patch(ANA, look_url(cat), json={"color": "#112233"}))
+    assert data(c.get(BEA, f"/api/book-publications/{pb['id']}/read"))["look"]["color"] == "#445566"
+    # a copy made before the column existed (look NULL) or with junk reads as «no look»
+    from services import book_copies
+    from social_models import BookCopy
+
+    class Old:  # noqa: D401
+        look = None
+
+    assert book_copies._look_value(Old) is None
+    from services import book_look
+    assert book_look.clean(None) is None and book_look.clean({"color": "red"}) is None
+    assert book_look.clean({"color": "#aabbcc", "crop": {"x": "zz"}})["crop"] == {"x": 0.5, "y": 0.5}
+    assert BookCopy.__table__.c.look.nullable

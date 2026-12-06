@@ -55,6 +55,34 @@ def read(row):
     }
 
 
+def _safe_unit(value):
+    try:
+        return _unit(value)
+    except LookError:
+        return 0.5
+
+
+def snapshot(user, category):
+    """What a frozen copy keeps of the look: {color, text, crop}. The picture travels as the copy's own cover."""
+    row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
+    return {"color": category.color or DEFAULT_COLOR, **read(row)}
+
+
+def clean(value):
+    """A stored look made safe to show: None when there is nothing usable (old copies), never raises."""
+    if not isinstance(value, dict):
+        return None
+    color = value.get("color")
+    if not (isinstance(color, str) and HEX_RE.match(color)):
+        return None
+    crop = value.get("crop") if isinstance(value.get("crop"), dict) else {}
+    return {
+        "color": color,
+        "text": value.get("text") if value.get("text") in TEXTS else "auto",
+        "crop": {"x": _safe_unit(crop.get("x")), "y": _safe_unit(crop.get("y"))},
+    }
+
+
 def default_color(category, row=None):
     saved = _json_dict(row.extra).get("look") if row else None
     base = saved.get("base") if isinstance(saved, dict) else None

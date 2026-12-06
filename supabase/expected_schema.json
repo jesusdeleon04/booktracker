@@ -1470,6 +1470,44 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261212120000_book_copies_look",
+   "items": {
+    "table": {},
+    "column": {
+     "book_copies.look": "text | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
@@ -1528,6 +1566,7 @@
    "book_copies.edition": "character varying(24) | nulo=no | defecto=—",
    "book_copies.epigraph": "text | nulo=sí | defecto=—",
    "book_copies.id": "integer | nulo=no | defecto=nextval('book_copies_id_seq'::regclass)",
+   "book_copies.look": "text | nulo=sí | defecto=—",
    "book_copies.media_bytes": "bigint | nulo=sí | defecto=—",
    "book_copies.owner_id": "integer | nulo=sí | defecto=—",
    "book_copies.preface": "text | nulo=sí | defecto=—",

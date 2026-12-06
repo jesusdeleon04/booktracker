@@ -314,6 +314,7 @@ class BookCopy(db.Model):
     word_count = db.Column(db.Integer, default=0)
     chapter_count = db.Column(db.Integer, default=0)
     media_bytes = db.Column(db.BigInteger, default=0)
+    look = db.Column(JSONText)  # {color, text, crop}: how the spine looked when the copy was made (nullable)
     created_at = db.Column(db.DateTime, default=_now)
 
 
