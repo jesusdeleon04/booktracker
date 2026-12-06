@@ -64,6 +64,11 @@ def _lock_down_postgres():
                 conn.execute(text(f'revoke all on public."{table.name}" from {", ".join(sorted(roles))}'))
 
 
+def _chunks(body, size=256 * 1024):
+    for start in range(0, len(body), size):
+        yield body[start:start + size]
+
+
 def create_app(database_url=None):
     app = Flask(__name__, static_folder=None)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url or config.DATABASE_URL
@@ -71,6 +76,13 @@ def create_app(database_url=None):
     app.config["JSON_AS_ASCII"] = False
     app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024  # cover uploads and backups
     app.json.ensure_ascii = False
+    if config.TRUST_PROXY_HOPS:
+        # Render and Cloud Run answer HTTPS and forward plain HTTP: trust their
+        # X-Forwarded-Proto/Host/For so the scheme, host and client address are the real ones.
+        from werkzeug.middleware.proxy_fix import ProxyFix
+
+        hops = config.TRUST_PROXY_HOPS
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
     db.init_app(app)
 
     app.register_blueprint(library.bp)
@@ -106,10 +118,33 @@ def create_app(database_url=None):
 
     @app.get("/api/config")
     def _public_config():
+        from services.book_files import MAX_UPLOAD_MB
+
         return jsonify({"ok": True, "data": {
             "authRequired": config.AUTH_REQUIRED,
             "supabaseUrl": config.SUPABASE_URL or None,
+            "maxUploadMb": MAX_UPLOAD_MB,  # the upload dialog checks a book against it before sending
         }})
+
+    @app.after_request
+    def _stream_large_responses(resp):
+        """A big response goes out in chunks, without Content-Length.
+
+        Cloud Run refuses a non-streamed HTTP/1 response over 32 MiB; with
+        `Transfer-Encoding: chunked` (what gunicorn does when there is no
+        Content-Length) there is no limit. Smaller responses are left as they are."""
+        from flask import request
+
+        length = resp.content_length
+        if request.method == "HEAD" or length is None or length <= config.STREAM_ABOVE_BYTES:
+            return resp
+        if resp.is_sequence:  # the body is already in memory: hand it over in pieces
+            body = resp.get_data()
+            resp.response = _chunks(body)
+        resp.automatically_set_content_length = False
+        del resp.headers["Content-Length"]
+        resp.headers["X-Content-Length"] = str(length)  # so the reader still shows download progress
+        return resp
 
     @app.before_request
     def _require_login():
@@ -171,8 +206,18 @@ def create_app(database_url=None):
             )
         full = os.path.join(config.FRONTEND_DIST, path)
         if path and os.path.isfile(full):
-            return send_from_directory(config.FRONTEND_DIST, path)
-        return send_from_directory(config.FRONTEND_DIST, "index.html")
+            if path.startswith("assets/"):
+                # Vite puts a content hash in every file name under assets/: a new build
+                # means new names, so the browser can keep these for a year.
+                resp = send_from_directory(config.FRONTEND_DIST, path, max_age=31536000)
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                return resp
+            if path != "index.html":
+                return send_from_directory(config.FRONTEND_DIST, path)
+        # index.html names the current assets: always ask the server whether it changed
+        resp = send_from_directory(config.FRONTEND_DIST, "index.html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
     @app.get("/")
     @app.get("/<path:path>")

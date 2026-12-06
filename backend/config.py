@@ -62,6 +62,14 @@ def _number(name, default):
 # on Cloud Run the disk lives in the instance's RAM, so the cache must not grow forever.
 CACHE_MAX_MB = max(0.0, _number("CACHE_MAX_MB", 0))
 
+# Responses bigger than this (MB) are sent without Content-Length, in chunks
+# (Transfer-Encoding: chunked). Cloud Run refuses a non-streamed HTTP/1 response over 32 MiB.
+STREAM_ABOVE_BYTES = int(max(1.0, _number("STREAM_ABOVE_MB", 30)) * 1024 * 1024)
+
+# How many proxies in front of the app set X-Forwarded-For/Proto/Host (Render and Cloud
+# Run: one). 0 = trust none of those headers.
+TRUST_PROXY_HOPS = int(max(0.0, _number("TRUST_PROXY_HOPS", 1)))
+
 # Optional. Google Books' anonymous quota is shared worldwide and is usually
 # exhausted, so without a key the app relies on Open Library automatically.
 GOOGLE_BOOKS_API_KEY = os.environ.get("GOOGLE_BOOKS_API_KEY", "").strip()
