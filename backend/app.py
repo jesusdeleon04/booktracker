@@ -26,7 +26,9 @@ def _add_missing_columns():
     from sqlalchemy import inspect, text
 
     upgrades = {
-        "studio_writings": {"client_key": "VARCHAR(64)", "inspiration": "TEXT"},
+        "studio_writings": {"client_key": "VARCHAR(64)", "inspiration": "TEXT", "kind": "VARCHAR(24)", "tags": "TEXT",
+                            "status": "VARCHAR(12) NOT NULL DEFAULT 'draft'"},
+        "studio_books": {"kind": "VARCHAR(24)", "state": "VARCHAR(16)", "extra": "TEXT", "work_id": "INTEGER"},
         "users": {"supabase_uid": "VARCHAR(40)", "email": "VARCHAR(255)"},
         "studio_images": {"data": "BLOB", "token": "VARCHAR(40)"},
         "social_profiles": {"show_writings": "VARCHAR(8) NOT NULL DEFAULT 'friends'",

@@ -1,6 +1,6 @@
-"""A Writer's Studio category read as a book: the sheet, the assembled book and its EPUB.
+"""A Writer's Studio book (a category, same id) read as a book: the sheet, the assembled book and its EPUB.
 
-Everything is looked up by (category, signed-in user): somebody else's category is "not found" (404).
+Everything is looked up by (book, signed-in user): somebody else's book is "not found" (404).
 The EPUB is built on demand and kept in a cache folder until the book changes; the PDF is made by the
 browser. Permission to download a friend's book (Etapa 3) will be decided in `file_epub`.
 """
@@ -33,7 +33,7 @@ def get_sheet(category_id):
     user = current_user()
     cat = _category(user, category_id)
     if not cat:
-        return fail("Categoría no encontrada.", 404)
+        return fail("Libro no encontrado.", 404)
     return ok(studio_book.sheet(user, cat, _author(user)))
 
 
@@ -42,7 +42,7 @@ def put_sheet(category_id):
     user = current_user()
     cat = _category(user, category_id)
     if not cat:
-        return fail("Categoría no encontrada.", 404)
+        return fail("Libro no encontrado.", 404)
     data = request.get_json(silent=True) or {}
     try:
         row, error = studio_book.save(user, cat, data)
@@ -50,6 +50,9 @@ def put_sheet(category_id):
         return fail("La ficha del libro no es válida.")
     if error == "conflict":
         return fail("Este libro cambió en otra pestaña. Recarga para ver la última versión.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error == "stale-structure":
+        return fail("Este libro ya tiene estructura propia. Recarga la página para verla antes de guardar.", 409,
+                    sheet=studio_book.sheet(user, cat, _author(user)))
     if error:
         return fail(error)
     epub_builder.purge_cache(user.id, category_id)  # the next download is built from the new sheet
@@ -61,7 +64,7 @@ def read_book(category_id):
     user = current_user()
     cat = _category(user, category_id)
     if not cat:
-        return fail("Categoría no encontrada.", 404)
+        return fail("Libro no encontrado.", 404)
     return ok(studio_book.assemble(user, cat, _author(user)))
 
 
@@ -108,7 +111,7 @@ def file_epub(category_id):
     user = current_user()
     cat = _category(user, category_id)
     if not cat:
-        return fail("Categoría no encontrada.", 404)
+        return fail("Libro no encontrado.", 404)
     book = studio_book.assemble(user, cat, _author(user))
     if not book["chapters"]:
         return fail("Este libro todavía no tiene capítulos: incluye al menos un escrito.", 422)

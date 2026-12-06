@@ -12,7 +12,7 @@ import { letters as copy } from '../../lib/copy'
 
 const FILTERS = { all: 'Todas', unread: 'Sin abrir', read: 'Leídas' }
 
-/** Start a new letter: a private draft in the studio's "Cartas" category. */
+/** Start a new letter: a private draft in the studio's "Cartas" book when there is one, else a loose writing. */
 export async function startLetter(navigate, { to, replyTo, subject } = {}) {
   const ov = await studioApi.overview().catch(() => null)
   const cat = ov?.categories?.find((c) => c.name === 'Cartas')

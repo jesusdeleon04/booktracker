@@ -8,7 +8,8 @@ import WritingCard from '../../components/studio/WritingCard'
 
 const PublishDialog = lazy(() => import('../../components/social/PublishDialog'))
 import CoverPicker from '../../components/studio/CoverPicker'
-import CategoryManager from '../../components/studio/CategoryManager'
+import BookManager from '../../components/studio/BookManager'
+import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
@@ -21,6 +22,8 @@ const SORTS = {
   title: { label: 'Título (A–Z)', fn: (a, b) => displayTitle(a).localeCompare(displayTitle(b), 'es') },
   manual: { label: 'Orden personal', fn: (a, b) => (a.position ?? 0) - (b.position ?? 0) || (b.createdAt || '').localeCompare(a.createdAt || '') },
 }
+
+const LOOSE = 'loose' // the filter for writings that are in no book
 
 function readSort() {
   try {
@@ -87,8 +90,11 @@ export default function Studio() {
   const sorted = useMemo(() => [...writings].sort(SORTS[sort].fn), [writings, sort])
   const visible = useMemo(() => {
     const fq = fold(q)
-    return sorted.filter((w) => (!cat || w.categoryId === cat) && (!fq || fold(`${w.title} ${w.description}`).includes(fq)))
+    const inBook = (w) => !cat || (cat === LOOSE ? w.categoryId == null : w.categoryId === cat)
+    return sorted.filter((w) => inBook(w) && (!fq || fold(`${w.title} ${w.description}`).includes(fq)))
   }, [sorted, cat, q])
+  const looseCount = useMemo(() => writings.filter((w) => w.categoryId == null).length, [writings])
+  const booksOfDeleted = useWritingBooks(toDelete?.id, !!toDelete)
   const totalWords = writings.reduce((s, w) => s + (w.wordCount || 0), 0)
   const lastWritten = writings.reduce((m, w) => ((w.lastWrittenAt || '') > m ? w.lastWrittenAt : m), '')
   const manual = sort === 'manual' && !q && !cat
@@ -135,7 +141,7 @@ export default function Studio() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className="btn h-12" onClick={() => setManagerOpen(true)}>
-            <Settings2 size={16} /> Categorías
+            <Settings2 size={16} /> Libros
           </button>
           <button className="btn btn-primary h-12 px-6 text-base" onClick={() => navigate('/estudio/escrito/nuevo')}>
             <Feather size={18} /> Nuevo escrito
@@ -176,6 +182,13 @@ export default function Studio() {
           <button className="chip shrink-0" data-active={cat === null} onClick={() => setCat(null)}>
             Todos <span className="font-mono text-[11px] opacity-60">{writings.length}</span>
           </button>
+          {(looseCount > 0 || cat === LOOSE) && (
+            <button className="chip shrink-0" data-active={cat === LOOSE} onClick={() => setCat(cat === LOOSE ? null : LOOSE)} title={copy.looseHint}>
+              <span className="h-2 w-2 rounded-full border border-dashed border-ink-3" />
+              {copy.loose}
+              <span className="font-mono text-[11px] opacity-60">{looseCount}</span>
+            </button>
+          )}
           {categories.map((c) => (
             <button key={c.id} className="chip shrink-0" data-active={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
               <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
@@ -185,7 +198,7 @@ export default function Studio() {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          {cat && (
+          {typeof cat === 'number' && (
             <button className="btn h-10 shrink-0 rounded-full" onClick={() => navigate(`/estudio/libro/${cat}`)} title={bookCopy.openHint}>
               <BookOpen size={15} /> <span className="hidden sm:inline">{bookCopy.open}</span>
             </button>
@@ -241,7 +254,7 @@ export default function Studio() {
       ) : visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong p-10 text-center">
           <p className="font-display text-2xl">Ningún escrito coincide</p>
-          <p className="mt-2 text-sm text-ink-2">Prueba con otro título o quita el filtro de categoría.</p>
+          <p className="mt-2 text-sm text-ink-2">Prueba con otro título o quita el filtro de libro.</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
@@ -258,7 +271,7 @@ export default function Studio() {
               dropTarget={manual && overId === w.id && dragId !== w.id}
               onChangeCategory={async (id) => {
                 const res = await patchWriting(w.id, { categoryId: id })
-                if (res) toast(`Movido a «${catById[id]?.name}».`, { tone: 'success' })
+                if (res) toast(id == null ? 'Ahora es un escrito suelto.' : `Movido a «${catById[id]?.name}».`, { tone: 'success' })
               }}
               onCreateCategory={(name) => createCategory(name)}
               onCover={() => setCoverFor(w.id)}
@@ -294,7 +307,7 @@ export default function Studio() {
         </div>
       )}
 
-      <CategoryManager open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <BookManager open={managerOpen} onClose={() => setManagerOpen(false)} />
       {social && publishFor && (
         <Suspense fallback={null}>
           <PublishDialog open onClose={() => setPublishFor(null)} writingId={publishFor} />
@@ -313,7 +326,7 @@ export default function Studio() {
         open={!!toDelete}
         onClose={() => setToDelete(null)}
         title="¿Eliminar este escrito?"
-        message={`«${toDelete ? displayTitle(toDelete) : ''}» se borrará de tu estudio. Podrás deshacerlo durante unos segundos.`}
+        message={toDelete ? copy.deleteMessage(displayTitle(toDelete), booksOfDeleted || []) : ''}
         confirmLabel="Eliminar escrito"
         danger
         onConfirm={() => removeWriting(toDelete.id)}

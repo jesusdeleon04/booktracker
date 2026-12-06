@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
-import { CategoryList, CategoryStamp, Popover, WritingCover } from '../../components/studio/StudioBits'
+import { CategoryList, CategoryStamp, Popover, WritingCover, useWritingBooks } from '../../components/studio/StudioBits'
 import CoverPicker from '../../components/studio/CoverPicker'
 import InsertImageDialog from '../../components/studio/InsertImageDialog'
 import AudioDialog from '../../components/studio/AudioDialog'
@@ -35,7 +35,7 @@ import { clock, drafts, lastCategory, longDate, newClientKey, relativeTime, reme
 import { authHeaders } from '../../lib/api'
 import { typewriter } from '../../lib/typewriterSound'
 import { lettersApi, when } from '../../lib/social'
-import { brand, publish as publishCopy, studioMedia as mediaCopy } from '../../lib/copy'
+import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
 import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
 
@@ -237,6 +237,7 @@ export default function StudioEditor() {
   const textRef = useRef(null)
   const titleRef = useRef(null)
   const idRef = useRef(null)
+  const booksOfThis = useWritingBooks(idRef.current, confirmDelete)
   const versionRef = useRef(null)
   const clientKeyRef = useRef(null) // identity of a not-yet-created writing
   const createdAtRef = useRef(null) // identity of a created one (ids can be reused)
@@ -317,7 +318,6 @@ export default function StudioEditor() {
         // The page is going away: fire and forget; the local copy covers failures.
         if (!idRef.current) return
         const payload = { ...changed, ...caretRef.current, ...(hasChanges ? { baseVersion: versionRef.current } : {}) }
-        if (payload.categoryId == null) delete payload.categoryId
         const body = JSON.stringify(payload)
         if (body.length < 60000) {
           try {
@@ -351,7 +351,6 @@ export default function StudioEditor() {
           navigate(`/estudio/escrito/${res.id}`, { replace: true })
         } else {
           const body = { ...changed, ...caretRef.current }
-          if (body.categoryId == null) delete body.categoryId
           if (hasChanges) body.baseVersion = versionRef.current
           if (force) body.force = true
           res = await studioApi.patch(idRef.current, body)
@@ -478,13 +477,12 @@ export default function StudioEditor() {
   const relabel = useCallback((block, label) => update({ content: relabelBlock(docRef.current.content, block, label) }), [update])
   const removeMedia = useCallback((block) => update({ content: removeBlock(docRef.current.content, block) }), [update])
 
-  // A new writing starts in the last category used (or «Otros»).
+  // A new writing starts in the last book used; if that book no longer exists it starts loose (in no book).
   useEffect(() => {
     const d = docRef.current
     if (!d || idRef.current || !categories.length) return
-    if (d.categoryId != null && categories.some((c) => c.id === d.categoryId)) return
-    const fallback = categories.find((c) => c.name.toLowerCase() === 'otros') || categories[0]
-    docRef.current = { ...d, categoryId: fallback.id }
+    if (d.categoryId == null || categories.some((c) => c.id === d.categoryId)) return
+    docRef.current = { ...d, categoryId: null }
     setDoc(docRef.current)
   }, [categories, doc])
 
@@ -972,13 +970,14 @@ export default function StudioEditor() {
               />
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
                 <div className="relative">
-                  <button onClick={() => setCatOpen(!catOpen)} className="transition hover:scale-105" aria-label="Elegir categoría" aria-expanded={catOpen}>
-                    {category ? <CategoryStamp category={category} className="!text-[11.5px]" /> : <span className="stamp text-[var(--typed)]/60">Elegir categoría</span>}
+                  <button onClick={() => setCatOpen(!catOpen)} className="transition hover:scale-105" aria-label="Elegir libro" aria-expanded={catOpen}>
+                    {category ? <CategoryStamp category={category} className="!text-[11.5px]" /> : <span className="stamp text-[var(--typed)]/60">Suelto · elegir libro</span>}
                   </button>
                   <Popover open={catOpen} onClose={() => setCatOpen(false)} align="center" className="w-64">
                     <CategoryList
                       categories={categories}
-                      value={doc.categoryId}
+                      value={doc.categoryId ?? null}
+                      allowNone
                       onCreate={(name) => createCategory(name)}
                       onChange={(id) => {
                         update({ categoryId: id })
@@ -1122,11 +1121,12 @@ export default function StudioEditor() {
               </div>
             </div>
 
-            <p className="kicker mt-6 mb-2">Categoría</p>
+            <p className="kicker mt-6 mb-2">Libro</p>
             <div className="rounded-2xl border border-line p-1">
               <CategoryList
                 categories={categories}
-                value={doc.categoryId}
+                value={doc.categoryId ?? null}
+                allowNone
                 onCreate={(name) => createCategory(name)}
                 onChange={(id) => {
                   update({ categoryId: id })
@@ -1255,7 +1255,7 @@ export default function StudioEditor() {
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title="¿Eliminar este escrito?"
-        message="Se borrará de tu estudio. Podrás deshacerlo durante unos segundos desde el aviso que aparecerá."
+        message={studioCopy.deleteMessage((doc?.title || '').trim() || 'Este escrito', booksOfThis || [])}
         confirmLabel="Eliminar escrito"
         danger
         onConfirm={async () => {

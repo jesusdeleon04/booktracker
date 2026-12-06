@@ -198,7 +198,10 @@ class ReaderItem(db.Model):
 
 
 class StudioCategory(db.Model):
-    """A category for the user's own writings (Poesía, Cartas…)."""
+    """A book of the Writer's Studio (what the app used to call a category): Poesía, Relatos, a novel…
+
+    The id is the book's identity everywhere (its sheet, its structure, publications, the atlas). The
+    writings whose `category_id` is this id are its chapters; a writing with no book is "suelto"."""
 
     __tablename__ = "studio_categories"
     id = db.Column(db.Integer, primary_key=True)
@@ -244,6 +247,9 @@ class Writing(db.Model):
     version = db.Column(db.Integer, default=1, nullable=False)  # optimistic concurrency
     client_key = db.Column(db.String(64), index=True)  # makes creation idempotent
     inspiration = db.Column(db.Text)  # JSON reference to a poem from the poetry library (optional)
+    kind = db.Column(db.String(24))  # what it is: poema, cuento, ensayo, reflexión, carta, fragmento… (free text, optional)
+    tags = db.Column(db.Text)  # JSON list of short strings (optional)
+    status = db.Column(db.String(12), default="draft", server_default="draft", nullable=False)  # draft | revised | final
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now)  # set explicitly (caret moves don't count)
     last_written_at = db.Column(db.DateTime, default=_now)  # last change to the text itself
@@ -322,8 +328,38 @@ class StudioBook(db.Model):
     preface = db.Column(db.Text, default="")
     cover_image_id = db.Column(db.Integer, db.ForeignKey("studio_images.id", ondelete="SET NULL"))
     edition = db.Column(db.String(24), default="clasica")
-    chapters = db.Column(db.Text, default="[]")
+    chapters = db.Column(db.Text, default="[]")  # legacy flat order; `book_items` takes over once a structure is saved
+    kind = db.Column(db.String(24))  # type of the book: novela, poemario, relatos, ensayo… (free text)
+    state = db.Column(db.String(16))  # idea | escribiendo | revisando | terminado
+    extra = db.Column(db.Text)  # JSON, reserved (editorial design, labels…): readers ignore unknown keys
+    work_id = db.Column(db.Integer)  # reserved: an optional umbrella "work" the book belongs to
     version = db.Column(db.Integer, default=1, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
+class BookItem(db.Model):
+    """One node of a book's structure: a writing (chapter or scene), a section (part or named chapter)
+    or an editorial piece (dedication, preface…). `book_id` is the id of the book (studio_categories).
+
+    A tree of at most three levels (part → chapter → scene), enforced in `services/studio_book.py`,
+    never here. A `writing` item whose writing belongs to another book is a guest: a reference, not a copy.
+    """
+
+    __tablename__ = "book_items"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_id = db.Column(db.Integer, db.ForeignKey("book_items.id", ondelete="CASCADE"), index=True)
+    kind = db.Column(db.String(12), nullable=False)  # writing | section | matter (unknown kinds are ignored by readers)
+    writing_id = db.Column(db.Integer, db.ForeignKey("studio_writings.id", ondelete="CASCADE"), index=True)
+    matter_kind = db.Column(db.String(24))  # dedication | epigraph | preface | acknowledgements | about | afterword | custom
+    zone = db.Column(db.String(8), default="body")  # front | body | back
+    title = db.Column(db.String(300), default="")
+    body = db.Column(db.Text, default="")
+    position = db.Column(db.Integer, default=0)
+    included = db.Column(db.Boolean, default=True, nullable=False)
+    extra = db.Column(db.Text)  # JSON, reserved
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now)
 

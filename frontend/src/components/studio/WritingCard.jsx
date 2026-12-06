@@ -59,7 +59,8 @@ export default function WritingCard({
               {catMenu ? (
                 <CategoryList
                   categories={categories}
-                  value={writing.categoryId}
+                  value={writing.categoryId ?? null}
+                  allowNone
                   onCreate={onCreateCategory}
                   onChange={(id) => {
                     onChangeCategory(id)
@@ -73,7 +74,7 @@ export default function WritingCard({
                     Seguir escribiendo
                   </MenuItem>
                   <MenuItem icon={FolderInput} onClick={() => setCatMenu(true)}>
-                    Cambiar categoría
+                    Cambiar de libro
                   </MenuItem>
                   {onPublish && (
                     <MenuItem icon={Megaphone} onClick={() => { setMenu(false); onPublish() }}>
@@ -104,7 +105,7 @@ export default function WritingCard({
         </div>
         <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-2">
           {category && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: category.color }} />}
-          <span className="truncate">{category?.name || 'Sin categoría'}</span>
+          <span className="truncate">{category?.name || 'Suelto'}</span>
           <span className="text-ink-3">· {writing.wordCount.toLocaleString('es-ES')} palabras</span>
         </p>
         {writing.description && <p className="mt-1.5 font-serif text-[14.5px] leading-snug text-ink-2 italic line-clamp-2">{writing.description}</p>}

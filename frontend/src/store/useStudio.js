@@ -4,7 +4,7 @@ import { useStore } from './useStore'
 
 const toast = (...args) => useStore.getState().toast(...args)
 
-/** Writer's Studio state: writings (summaries), categories and the image library. */
+/** Writer's Studio state: writings (summaries), books (the server's categories) and the image library. */
 export const useStudio = create((set, get) => ({
   status: 'idle', // idle | loading | ready | error
   error: null,
@@ -86,6 +86,9 @@ export const useStudio = create((set, get) => ({
                 content: full.content,
                 description: full.description,
                 categoryId: full.categoryId,
+                kind: full.kind,
+                tags: full.tags,
+                status: full.status,
                 coverImageId: full.cover?.id,
                 caret: full.caret,
               })
@@ -130,9 +133,10 @@ export const useStudio = create((set, get) => ({
       return null
     }
   },
-  deleteCategory: async (id, moveTo) => {
+  /** Delete a book: its writings become loose (res.movedTo = null) or move to `moveTo`. */
+  deleteCategory: async (id, opts) => {
     try {
-      const res = await studioApi.deleteCategory(id, moveTo)
+      const res = await studioApi.deleteCategory(id, opts)
       set((s) => {
         const writings = s.writings.map((w) => (w.categoryId === id ? { ...w, categoryId: res.movedTo } : w))
         return { writings, categories: recount(s.categories.filter((c) => c.id !== id), writings) }
@@ -174,6 +178,6 @@ export const useStudio = create((set, get) => ({
 
 function recount(categories, writings) {
   const counts = {}
-  writings.forEach((w) => (counts[w.categoryId] = (counts[w.categoryId] || 0) + 1))
+  writings.forEach((w) => w.categoryId != null && (counts[w.categoryId] = (counts[w.categoryId] || 0) + 1))
   return categories.map((c) => ({ ...c, count: counts[c.id] || 0 }))
 }

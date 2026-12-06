@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Plus } from 'lucide-react'
-import { displayTitle } from '../../lib/studio'
+import { displayTitle, studioApi } from '../../lib/studio'
 
-/** Category as a crooked rubber stamp in the category's ink colour. */
+/** The books a writing is in (its own and those holding it as a guest), asked of the server while `active`. */
+export function useWritingBooks(id, active) {
+  const [books, setBooks] = useState(null)
+  useEffect(() => {
+    if (!active || !id) {
+      setBooks(null)
+      return undefined
+    }
+    let alive = true
+    studioApi
+      .writingBooks(id)
+      .then((r) => alive && setBooks(r.books))
+      .catch(() => alive && setBooks([]))
+    return () => {
+      alive = false
+    }
+  }, [id, active])
+  return books
+}
+
+/** A book as a crooked rubber stamp in its ink colour. */
 export function CategoryStamp({ category, className = '', style }) {
   if (!category) return null
   return (
@@ -108,8 +128,8 @@ export function Popover({ open, onClose, children, className = '', align = 'left
   )
 }
 
-/** Category list with inline "new category". */
-export function CategoryList({ categories, value, onChange, onCreate }) {
+/** The list of books to put a writing in, with inline "new book" and, optionally, "no book" (a loose writing). */
+export function CategoryList({ categories, value, onChange, onCreate, allowNone = false }) {
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const submit = async (e) => {
@@ -125,6 +145,17 @@ export function CategoryList({ categories, value, onChange, onCreate }) {
   }
   return (
     <div className="max-h-80 overflow-y-auto">
+      {allowNone && (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition hover:bg-surface-2"
+        >
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-dashed border-ink-3" />
+          <span className="flex-1">Suelto (sin libro)</span>
+          {value == null && <Check size={15} className="text-accent" />}
+        </button>
+      )}
       {categories.map((c) => (
         <button
           key={c.id}
@@ -140,14 +171,14 @@ export function CategoryList({ categories, value, onChange, onCreate }) {
       {onCreate &&
         (adding ? (
           <form onSubmit={submit} className="flex gap-1.5 p-1.5">
-            <input autoFocus className="field h-9 py-1 text-sm" placeholder="Nombre de la categoría" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+            <input autoFocus className="field h-9 py-1 text-sm" placeholder="Nombre del libro" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
             <button className="btn btn-primary btn-sm h-9" disabled={!name.trim()}>
               Crear
             </button>
           </form>
         ) : (
           <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-ink-2 transition hover:bg-surface-2 hover:text-ink">
-            <Plus size={14} /> Nueva categoría
+            <Plus size={14} /> Nuevo libro
           </button>
         ))}
     </div>

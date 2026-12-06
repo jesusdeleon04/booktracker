@@ -9,9 +9,15 @@ export const studioApi = {
   patch: (id, data) => api.patch(`/studio/writings/${id}`, data),
   remove: (id) => api.del(`/studio/writings/${id}`),
   order: (ids) => api.post('/studio/order', { ids }),
-  createCategory: (data) => api.post('/studio/categories', data),
-  updateCategory: (id, data) => api.patch(`/studio/categories/${id}`, data),
-  deleteCategory: (id, moveTo) => api.del(`/studio/categories/${id}${moveTo ? `?moveTo=${moveTo}` : ''}`),
+  // A book is what the server still calls a category (same id): these are the book routes, twins of the older ones.
+  createCategory: (data) => api.post('/studio/books', data),
+  updateCategory: (id, data) => api.patch(`/studio/books/${id}`, data),
+  bookImpact: (id) => api.get(`/studio/books/${id}/impact`),
+  deleteCategory: (id, { moveTo, retire } = {}) => {
+    const qs = [moveTo ? `moveTo=${moveTo}` : '', retire ? 'retire=1' : ''].filter(Boolean).join('&')
+    return api.del(`/studio/books/${id}${qs ? `?${qs}` : ''}`)
+  },
+  writingBooks: (id) => api.get(`/studio/writings/${id}/books`),
   images: () => api.get('/studio/images'),
   deleteImage: (id, force = false) => api.del(`/studio/images/${id}${force ? '?force=1' : ''}`),
   async uploadImage(blob, { width, height, name = 'portada' } = {}) {
@@ -161,6 +167,7 @@ export function lastCategory() {
 }
 export function rememberCategory(id) {
   try {
+    if (id == null) return localStorage.removeItem('bt-studio-last-category')
     localStorage.setItem('bt-studio-last-category', String(id))
   } catch {
     /* ignore */

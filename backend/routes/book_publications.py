@@ -109,6 +109,7 @@ def _full(pb, user):
         "threads": _threads(pb, user),
         "canDownload": mine or bool(pb.download_allowed),
         "sourceCategoryId": pb.source_category_id if mine else None,
+        "sourceBookId": pb.source_category_id if mine else None,  # the same number: the book is the category
     })
     if mine:
         rows = PublishedBookReaction.query.filter_by(book_id=pb.id).order_by(PublishedBookReaction.created_at).all()
@@ -134,7 +135,7 @@ def publish():
     user = S.require_social()
     S.ensure_profile(user)
     data = _payload()
-    category = _category(user, data.get("categoryId"))
+    category = _category(user, data.get("bookId", data.get("categoryId")))
     if not category:
         return fail("Ese libro no está en tu estudio.", 404)
     audience = data.get("audience")
@@ -186,6 +187,7 @@ def list_books():
 
 
 @bp.get("/by-category/<int:category_id>")
+@bp.get("/by-book/<int:category_id>")
 def by_category(category_id):
     user = S.require_social()
     pb = PublishedBook.query.filter_by(author_id=user.id, source_category_id=category_id).first()

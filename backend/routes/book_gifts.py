@@ -56,7 +56,7 @@ def send():
     user = S.require_social()
     profile = S.ensure_profile(user)
     data = _payload()
-    category = bp_pub._category(user, data.get("categoryId"))
+    category = bp_pub._category(user, data.get("bookId", data.get("categoryId")))
     if not category:
         return fail("Ese libro no está en tu estudio.", 404)
     key = str(data.get("clientKey") or "").strip()[:64] or secrets.token_hex(16)

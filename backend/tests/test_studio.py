@@ -29,7 +29,8 @@ def data(resp):
 def test_default_categories_and_create(client):
     overview = data(client.get("/api/studio"))
     names = [c["name"] for c in overview["categories"]]
-    assert names[:3] == ["Poesía", "Pensamientos", "Reflexiones"] and "Otros" in names and len(names) == 10
+    # a brand-new account starts with four ordinary books, and no "Otros"
+    assert names == ["Poesía", "Pensamientos", "Reflexiones", "Relatos"]
     poesia = overview["categories"][0]["id"]
 
     r = client.post("/api/studio/writings", json={"title": "Nocturno", "content": "La luna\nsobre el agua", "categoryId": poesia})
@@ -37,10 +38,9 @@ def test_default_categories_and_create(client):
     w = data(r)
     assert w["wordCount"] == 5 and w["charCount"] == len("La luna\nsobre el agua") and w["version"] == 1
 
-    # Without a category it lands in "Otros"
+    # Without a book it is a loose writing
     w2 = data(client.post("/api/studio/writings", json={"content": "algo"}))
-    otros = next(c["id"] for c in overview["categories"] if c["name"] == "Otros")
-    assert w2["categoryId"] == otros
+    assert w2["categoryId"] is None and w2["bookId"] is None
 
 
 def test_autosave_versions_and_conflicts(client):
@@ -88,6 +88,13 @@ def test_categories_crud_moves_writings(client):
     r = data(client.delete(f"/api/studio/categories/{new['id']}?moveTo={poesia}"))
     assert r["movedTo"] == poesia and r["moved"] == 1
     assert data(client.get(f"/api/studio/writings/{w['id']}"))["categoryId"] == poesia
+
+    # Without `moveTo` the writings are never deleted: they become loose
+    other = data(client.post("/api/studio/books", json={"name": "Cuaderno"}))
+    w3 = data(client.post("/api/studio/writings", json={"content": "Otro", "bookId": other["id"]}))
+    r = data(client.delete(f"/api/studio/books/{other['id']}"))
+    assert r["movedTo"] is None and r["moved"] == 1
+    assert data(client.get(f"/api/studio/writings/{w3['id']}"))["categoryId"] is None
 
 
 def test_cover_upload_validation_and_library(client):

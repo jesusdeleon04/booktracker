@@ -200,6 +200,14 @@ export const studio = {
     body: 'Basta con escribir la primera línea. Poemas, relatos, cartas que nunca enviarás, ideas de medianoche: todo se guarda solo mientras escribes, y vuelves exactamente donde lo dejaste.',
     cta: 'Empezar a escribir',
   },
+  loose: 'Sueltos',
+  looseHint: 'Escritos que aún no están en ningún libro.',
+  /** What deleting a writing says: which books it leaves, and that published copies do not change. */
+  deleteMessage: (title, books = []) => {
+    const names = books.map((b) => `«${b.name}»${b.guest ? ' (invitado)' : ''}`)
+    const where = names.length === 0 ? 'No está en ningún libro.' : `Desaparecerá también de ${names.length === 1 ? 'este libro' : 'estos libros'}: ${names.join(', ')}.`
+    return `«${title}» se borrará de tu estudio. ${where} Las copias ya publicadas o enviadas no cambian. Podrás deshacerlo durante unos segundos.`
+  },
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,7 +224,7 @@ export const publish = {
   action: 'Publicar en Tertulia',
   manage: 'Publicado en Tertulia',
   title: 'Publicar en Tertulia',
-  intro: 'Esto es lo que verán. Tu escrito se publica tal cual: con su título, su categoría, sus saltos de línea y su portada.',
+  intro: 'Esto es lo que verán. Tu escrito se publica tal cual: con su título, su libro, sus saltos de línea y su portada.',
   titleLabel: 'Título',
   introLabel: 'Unas palabras de presentación (opcional)',
   introPlaceholder: 'Puedes dejarlo vacío: el escrito habla solo.',
@@ -417,12 +425,12 @@ export const studioMedia = {
   backupMediaSize: (mb, over) => `Pesan unos ${mb} MB en la copia.${over ? ' Es más de lo que se puede restaurar de una vez (32 MB): guárdala solo como archivo.' : ''}`,
 }
 
-/** La ficha del libro de una categoría del Estudio (un libro hecho de tus escritos). */
+/** La ficha de un libro del Estudio (un libro hecho de tus escritos: cada escrito es un capítulo). */
 export const studioBook = {
   publish: 'Publicar en la Tertulia',
   sendToFriends: 'Enviar a amigos',
-  open: 'Abrir como libro',
-  openHint: 'Lee esta categoría como un libro, con capítulos y edición.',
+  open: 'Abrir libro',
+  openHint: 'Ordena sus capítulos, elige portada y edición, y léelo como un libro.',
   kicker: 'Tu libro',
   back: 'Volver al estudio',
   saved: 'Guardado',
@@ -444,8 +452,8 @@ export const studioBook = {
   coverRemove: 'Quitar',
   editionLabel: 'Edición',
   chaptersLabel: 'Capítulos',
-  chaptersHint: 'Cada escrito de la categoría es un capítulo. Arrastra para ordenar; desmarca los que no entran.',
-  noChapters: 'Esta categoría aún no tiene escritos. Escribe uno y volverá aquí como capítulo.',
+  chaptersHint: 'Cada escrito del libro es un capítulo. Arrastra para ordenar; desmarca los que no entran.',
+  noChapters: 'Este libro aún no tiene escritos. Escribe uno y volverá aquí como capítulo.',
   allExcluded: 'Ningún capítulo entra todavía. Marca al menos uno para poder leer o descargar el libro.',
   words: (n) => `${n.toLocaleString('es-ES')} palabras`,
   untitled: 'Sin título',
@@ -502,7 +510,7 @@ export const tertuliaBooks = {
   received: 'Recibidos',
   sentBox: 'Enviados',
   emptyFeed: ['Aún no hay libros', 'Cuando un amigo publique un libro, aparecerá aquí.'],
-  emptyMine: ['Todavía no has publicado ningún libro', 'Abre una categoría del estudio como libro y publícala cuando esté lista.'],
+  emptyMine: ['Todavía no has publicado ningún libro', 'Abre uno de tus libros del estudio y publícalo cuando esté listo.'],
   emptyReceived: ['Ningún libro en el buzón', 'Los libros que tus amigos te envíen llegarán aquí.'],
   emptySent: ['No has enviado ningún libro', 'Desde la ficha de un libro puedes enviárselo a tus amigos.'],
   read: 'Leer en la sala',
