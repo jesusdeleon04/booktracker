@@ -267,7 +267,9 @@ AL TERMINAR dime, en lenguaje sencillo:
 - [x] **Etapa 1 — Preparar el código** (6 de diciembre de 2026). Rama `migracion-cloud-run`, sin push todavía.
   - La rama **parte de `sala-de-lectura`**, no de `main`: allí están los libros subidos, el audio del Estudio, los EPUB y `MAX_UPLOAD_MB`, que es lo que la Etapa 1 tenía que preparar.
 - [ ] **Etapa 2 — Cloud Run en paralelo.** Aplazada (falta activar la facturación de Google Cloud).
-  - **Requisito previo:** publicar antes `sala-de-lectura` en `main` con sus migraciones de Supabase aplicadas, siguiendo [`docs/publicar-en-render.md`](publicar-en-render.md). Si no, Cloud Run arrancaría con código que espera columnas que la base de producción aún no tiene.
+  - **Requisito previo:** publicar antes `sala-de-lectura` en `main`, siguiendo [`docs/publicar-en-render.md`](publicar-en-render.md).
+  - [x] Migraciones de `sala-de-lectura` aplicadas en la base de producción (**6 de diciembre de 2026**): `studio_audio`, `studio_books`, `libros_tertulia`, `libros_cuenta_borrada`, `libros_categorias` y `book_copies_look`. Con ellas están aplicadas las 14 de `supabase/migrations/`. Verificado: columna `book_copies.look`, bucket `studio-audio` con sus políticas, trigger de borrado de cuenta, RLS activado en todas las tablas y sin alertas de seguridad nuevas.
+  - [ ] Publicar `sala-de-lectura` en `main`.
 - [ ] Etapa 3 — Cambio definitivo
 
 ### Lo que dejó preparado la Etapa 1

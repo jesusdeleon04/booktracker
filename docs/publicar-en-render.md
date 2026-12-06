@@ -4,7 +4,12 @@ Estado: la app está lista para publicarse. Esta guía **no ejecuta nada por ti*
 
 ## 1. Antes de empezar
 
-- Supabase "booktracker" (`xoygqiwdvkpysiedeixr`) ya tiene aplicadas todas las migraciones de `supabase/migrations/` (incluidas gustos, Gutenberg y archivos/bucket `book-files`).
+- Supabase "booktracker" (`xoygqiwdvkpysiedeixr`) tiene aplicadas las **14 migraciones** de `supabase/migrations/` (comprobado contra el esquema real el **6 de diciembre de 2026**):
+  - Ya estaban: las 8 primeras, hasta `book_files` (incluidas gustos, Gutenberg y el bucket `book-files`).
+  - Aplicadas el 6 de diciembre de 2026: `studio_audio` (bucket `studio-audio`), `studio_books`, `libros_tertulia`, `libros_cuenta_borrada`, `libros_categorias` y `book_copies_look`.
+  - `libros_cuenta_borrada` instala un trigger: al borrar una fila de `users` se eliminan sus libros publicados y sus copias congeladas (las enviadas como obsequio se conservan).
+  - Esas seis quedaron registradas en Supabase con la hora de aplicación (`20261206210013` a `20261206210109`), no con el número del archivo: se reconocen por el nombre. Si algún día usas `supabase db push`, repara antes el historial con `supabase migration repair`.
+  - Varias de sus tablas ya existían antes, creadas por fuera de las migraciones; por eso `download_allowed` en `published_books` y `book_gifts` no tiene valor por defecto en la base. La app siempre envía el valor.
 - Esta guía supone que el trabajo está en la rama `sala-de-lectura` y que Render despliega desde `main`.
 
 ## 2. Llevar el trabajo a `main` (tú, en tu terminal)
@@ -58,4 +63,4 @@ Notas del plan gratuito: el servicio se duerme tras unos minutos sin tráfico (p
   git push origin main
   ```
   (`git log --merges -3` te muestra el hash.) Revertir no toca Supabase.
-- **Base de datos**: la app ya **no** crea ni altera tablas en Postgres al arrancar (salvo `BOOKTRACKER_ALLOW_SCHEMA_SYNC=1`): aplica antes las migraciones nuevas de `supabase/migrations`. Las migraciones son aditivas e idempotentes; no hace falta deshacerlas. Los archivos subidos se pueden borrar desde la app o desde Storage.
+- **Base de datos**: la app ya **no** crea ni altera tablas en Postgres al arrancar (salvo `BOOKTRACKER_ALLOW_SCHEMA_SYNC=1`): aplica antes las migraciones nuevas de `supabase/migrations`. Las migraciones son aditivas e idempotentes; no hace falta deshacerlas (lo único que borra datos es el trigger de `libros_cuenta_borrada`, y solo cuando se elimina un usuario). Los archivos subidos se pueden borrar desde la app o desde Storage.
