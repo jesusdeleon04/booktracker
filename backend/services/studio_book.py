@@ -15,7 +15,7 @@ import json
 from datetime import datetime
 
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
-from services import epub_css
+from services import book_look, epub_css
 from services.studio_blocks import parse_blocks
 
 MAX_TITLE = 200
@@ -425,6 +425,7 @@ def shelf(user, categories):
             "kind": (b.kind if b else None) or "", "state": (b.state if b else None) or "",
             "edition": epub_css.get_edition(b.edition if b else None)["id"],
             "cover": {"url": f"/api/studio/media/{cover.token}"} if cover else None,
+            "look": book_look.read(b),
             **stats.get(c.id, {"count": 0, "words": 0, "draft": 0, "revised": 0, "final": 0}),
         })
     return out

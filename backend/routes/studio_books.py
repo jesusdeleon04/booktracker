@@ -9,7 +9,7 @@ import os
 from flask import Blueprint, request, send_file
 
 from models import StudioAudio, StudioCategory, StudioImage, db
-from services import epub_builder, social, studio_book
+from services import book_look, epub_builder, social, studio_book
 from services.users import current_user
 
 from .common import fail, ok
@@ -130,3 +130,32 @@ def file_epub(category_id):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "private, no-store"
     return resp
+
+
+@bp.get("/api/studio/books/<int:category_id>/look")
+@bp.get("/api/studio/categories/<int:category_id>/look")
+def get_look(category_id):
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    return ok(book_look.get(user, cat))
+
+
+@bp.patch("/api/studio/books/<int:category_id>/look")
+@bp.patch("/api/studio/categories/<int:category_id>/look")
+def patch_look(category_id):
+    """Colour, cover image and settings of the spine. Partial: only the keys sent change; the sheet's
+    text, chapters and every other key of `extra` are left as they are."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    try:
+        result, cover_changed = book_look.apply(user, cat, request.get_json(silent=True) or {})
+    except book_look.LookError as err:
+        db.session.rollback()
+        return fail(str(err))
+    if cover_changed:
+        epub_builder.purge_cache(user.id, category_id)  # the next download carries the new cover
+    return ok(result)

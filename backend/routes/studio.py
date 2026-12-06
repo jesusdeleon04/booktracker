@@ -23,7 +23,7 @@ from flask import Blueprint, Response, request, send_from_directory
 
 import config
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
-from services import signals
+from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
 from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
@@ -641,7 +641,16 @@ def image_media(token):
     img = StudioImage.query.filter_by(token=token).first() if len(token) == 32 else None
     if not img or not img.data:
         return fail("Imagen no encontrada.", 404)
-    resp = Response(bytes(img.data), mimetype=img.mime)
+    data, mime = bytes(img.data), img.mime
+    size = thumbs.allowed_size(request.args.get("w")) if "w" in request.args else None
+    if size:
+        small = thumbs.make(img.token, data, size)
+        if small:
+            data, mime = small
+        elif thumbs.available():
+            return fail("No se pudo preparar la miniatura de esta imagen.", 422)
+        # no Pillow: the original is served (the shelf still works, only heavier)
+    resp = Response(data, mimetype=mime)
     resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     return resp
