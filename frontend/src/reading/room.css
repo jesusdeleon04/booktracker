@@ -789,3 +789,81 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ── front matter of a studio book ───────────────────────────────────── */
+.rr-prose p {
+  white-space: pre-line; /* verses keep their line breaks */
+}
+.rr-front {
+  text-align: center;
+  margin-bottom: 4rem;
+}
+.rr-titlepage h1 {
+  font-family: var(--ed-display);
+  font-weight: 500;
+  font-size: 2.3rem;
+  line-height: 1.1;
+  text-wrap: balance;
+  margin: 1.2rem 0 0.6rem;
+}
+.rr-cover {
+  display: block;
+  max-height: 55vh;
+  max-width: 100%;
+  margin: 0 auto 1.2rem;
+  border-radius: 3px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+.rr-subtitle,
+.rr-prose .rr-subtitle {
+  font-style: italic;
+  color: var(--ed-soft);
+  text-indent: 0;
+}
+.rr-author,
+.rr-prose .rr-author {
+  margin-top: 2rem;
+  letter-spacing: 0.14em;
+  text-indent: 0;
+}
+.rr-dedication,
+.rr-epigraph {
+  font-style: italic;
+  margin: 3rem 0 3rem auto;
+  max-width: 24rem;
+}
+.rr-dedication p,
+.rr-epigraph p {
+  text-indent: 0;
+  text-align: right;
+}
+.rr-epigraph {
+  color: var(--ed-soft);
+}
+.rr-epigraph p {
+  text-align: left;
+}
+.rr-index ol {
+  list-style: none;
+  padding: 0;
+  margin: 1.4rem 0 0;
+  text-align: left;
+}
+.rr-index li {
+  margin: 0.5rem 0;
+}
+.rr-index-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rr-index-link:hover,
+.rr-index-link:focus-visible {
+  color: var(--ed-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

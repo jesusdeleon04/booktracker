@@ -18,7 +18,7 @@ import sansItalic from '@expo-google-fonts/instrument-sans/400Regular_Italic/Ins
 import { lifespan, pubLine } from './poetry'
 import { parseBlocks } from './studioBlocks'
 
-const hex = (h) => {
+export const hex = (h) => {
   const n = parseInt(h.slice(1), 16)
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255)
 }
@@ -48,11 +48,11 @@ export const PDF_STYLES = {
   },
 }
 
-const PAGE = { w: 419.53, h: 595.28 } // A5 in points
-const M = { top: 62, bottom: 66, left: 54, right: 46 }
+export const PAGE = { w: 419.53, h: 595.28 } // A5 in points
+export const M = { top: 62, bottom: 66, left: 54, right: 46 }
 
 const cache = new Map()
-async function fontBytes(url) {
+export async function fontBytes(url) {
   if (!cache.has(url)) {
     cache.set(
       url,
@@ -67,7 +67,7 @@ async function fontBytes(url) {
 
 export class UnsupportedScriptError extends Error {}
 
-function wrap(text, font, size, maxWidth) {
+export function wrap(text, font, size, maxWidth) {
   const words = text.split(/(\s+)/)
   const lines = []
   let current = ''
@@ -95,7 +95,7 @@ function wrap(text, font, size, maxWidth) {
   })
 }
 
-function sanitize(s) {
+export function sanitize(s) {
   // Drop zero-width marks; spell out Latin ligatures (U+FB00-FB06), which fontkit spaces badly.
   return (s || '').replace(/\t/g, '    ').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/[\ufb00-\ufb06]/g, (c) => c.normalize('NFKC'))
 }
@@ -279,7 +279,7 @@ export function fitImage(w, h, maxW, maxH) {
 }
 
 /** Fetch a studio image and give pdf-lib something it can embed (png/jpg as is; webp/gif through a canvas). */
-async function loadStudioImage(doc, token) {
+export async function loadStudioImage(doc, token) {
   const res = await fetch(`/api/studio/media/${token}`)
   if (!res.ok) throw new Error('missing')
   const blob = await res.blob()

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import ReadingRoom from '../reading/ReadingRoom'
-import { authHeaders, bookFiles } from '../lib/api'
+import { api, authHeaders, bookFiles } from '../lib/api'
+import StudioBookAdapter from '../reading/adapters/StudioBookAdapter'
 import { useStore } from '../store/useStore'
 import { room as copy } from '../lib/copy'
 
@@ -19,7 +20,8 @@ const loadBookmarks = (id) => {
 export default function ReadPage() {
   const { tipo, id } = useParams()
   if (tipo === 'libro') return <ReadBook bookId={Number(id)} />
-  return <Missing text="Todavía no se pueden leer así los escritos del Estudio." />
+  if (tipo === 'estudio') return <ReadStudioBook categoryId={Number(id)} />
+  return <Missing text={copy.notFound} />
 }
 
 function Missing({ text, to = '/biblioteca' }) {
@@ -32,6 +34,70 @@ function Missing({ text, to = '/biblioteca' }) {
         </Link>
       </div>
     </div>
+  )
+}
+
+/** A Writer's Studio category read as a book: the server assembles it (and only for its owner). */
+function ReadStudioBook({ categoryId }) {
+  const navigate = useNavigate()
+  const theme = useStore((s) => s.profile?.theme) || 'night'
+  const [adapter] = useState(() => new StudioBookAdapter())
+  const [meta, setMeta] = useState(null)
+  const key = `bt-studio-book-pos-${categoryId}`
+  const initial = useRef(null)
+  if (initial.current === null) {
+    try {
+      initial.current = JSON.parse(localStorage.getItem(key) || 'null') || false
+    } catch {
+      initial.current = false
+    }
+  }
+  const [bookmarks, setBookmarks] = useState(() => loadBookmarks(`studio-${categoryId}`))
+  const timer = useRef(null)
+
+  const loadSource = useCallback(async () => {
+    const book = await api.get(`/studio/books/${categoryId}/read`)
+    setMeta(book)
+    if (!book.chapters.length) throw new Error('Este libro todavía no tiene capítulos. Elige qué escritos entran en su ficha.')
+    return { book }
+  }, [categoryId])
+
+  const onPosition = useCallback(
+    (p) => {
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => {
+        try {
+          localStorage.setItem(key, JSON.stringify(p.locator))
+        } catch {
+          /* private mode */
+        }
+      }, 800)
+    },
+    [key],
+  )
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  return (
+    <ReadingRoom
+      adapter={adapter}
+      loadSource={loadSource}
+      title={meta?.title || ''}
+      author={meta?.author || ''}
+      edition={meta?.edition}
+      theme={theme}
+      initialLocator={initial.current || undefined}
+      bookmarks={bookmarks}
+      onBookmarks={(list) => {
+        setBookmarks(list)
+        try {
+          localStorage.setItem(bmKey(`studio-${categoryId}`), JSON.stringify(list))
+        } catch {
+          /* private mode */
+        }
+      }}
+      onPosition={onPosition}
+      onClose={() => navigate(`/estudio/libro/${categoryId}`)}
+    />
   )
 }
 

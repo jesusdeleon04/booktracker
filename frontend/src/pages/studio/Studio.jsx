@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRight, Feather, Search, Settings2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, BookOpen, Feather, Search, Settings2, TriangleAlert } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import WritingCard from '../../components/studio/WritingCard'
@@ -12,7 +12,7 @@ import CategoryManager from '../../components/studio/CategoryManager'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
-import { studio as copy } from '../../lib/copy'
+import { studio as copy, studioBook as bookCopy } from '../../lib/copy'
 
 const SORTS = {
   updated: { label: 'Última modificación', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
@@ -185,6 +185,11 @@ export default function Studio() {
           ))}
         </div>
         <div className="flex items-center gap-2">
+          {cat && (
+            <button className="btn h-10 shrink-0 rounded-full" onClick={() => navigate(`/estudio/libro/${cat}`)} title={bookCopy.openHint}>
+              <BookOpen size={15} /> <span className="hidden sm:inline">{bookCopy.open}</span>
+            </button>
+          )}
           <div className="relative flex-1 lg:w-64 lg:flex-none">
             <Search size={15} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
             <input className="field h-10 rounded-full pl-10" placeholder="Buscar por título…" value={q} onChange={(e) => setQ(e.target.value)} />

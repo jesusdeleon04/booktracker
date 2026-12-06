@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
+import { audioBlobUrl } from '../../lib/studioMedia'
 
 const fmt = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00')
 
@@ -9,6 +10,9 @@ export default function AudioBlock({ src, title = 'Audio' }) {
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [dur, setDur] = useState(0)
+  // the studio's audios are only served with the session: they are fetched with it and played as a blob
+  const needsSession = typeof src === 'string' && src.startsWith('/api/')
+  const [resolved, setResolved] = useState(false)
 
   useEffect(() => {
     const a = ref.current
@@ -29,9 +33,17 @@ export default function AudioBlock({ src, title = 'Audio' }) {
     }
   }, [src])
 
-  const toggle = () => {
+  const toggle = async () => {
     const a = ref.current
     if (!a) return
+    if (needsSession && !resolved) {
+      try {
+        a.src = await audioBlobUrl(src)
+        setResolved(true)
+      } catch {
+        return
+      }
+    }
     if (a.paused) a.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
     else {
       a.pause()
@@ -41,7 +53,7 @@ export default function AudioBlock({ src, title = 'Audio' }) {
 
   return (
     <div className="rr-audio" role="group" aria-label={title}>
-      <audio ref={ref} src={src} preload="none" />
+      <audio ref={ref} src={needsSession ? undefined : src} preload="none" />
       <button type="button" className="rr-audio-btn" onClick={toggle} aria-label={playing ? `Pausar ${title}` : `Reproducir ${title}`}>
         {playing ? <Pause size={15} /> : <Play size={15} />}
       </button>
