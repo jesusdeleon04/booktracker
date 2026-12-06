@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, BookOpen, Check, CloudOff, LayoutGrid, Library, List, PanelLeftOpen, RotateCcw } from 'lucide-react'
 import { Spinner } from '../../ui/Bits'
 import { Dialog } from '../../ui/Dialog'
@@ -167,6 +167,19 @@ export default function Workshop() {
   const [lookOpen, setLookOpen] = useState(false)
   const [bringOpen, setBringOpen] = useState(false)
   const tabRefs = useRef({})
+  const [query, setQuery] = useSearchParams()
+
+  // «Ver en la vista del libro» from a chapter: choose it, and on a phone open the preview
+  useEffect(() => {
+    const wid = Number(query.get('ver'))
+    if (!wid || !b.tree.length) return
+    const row = flatten(b.tree).find((r) => r.node.kind === 'writing' && r.node.writingId === wid)
+    if (row) {
+      setSelectedKey(row.key)
+      setTab('preview')
+    }
+    setQuery({}, { replace: true })
+  }, [query, b.tree]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // the assembled book the preview draws: after loading and after every save
   useEffect(() => {

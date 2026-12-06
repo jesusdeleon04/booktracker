@@ -7,6 +7,7 @@ import {
   CloudOff,
   Download,
   Image as ImageIcon,
+  Info,
   Music2,
   Paperclip,
   LoaderCircle,
@@ -38,6 +39,9 @@ import { lettersApi, when } from '../../lib/social'
 import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
 import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
+import BookStrip from '../../components/studio/book/BookStrip'
+import '../../components/studio/book/book-strip.css'
+import { studioBook as bookCopy } from '../../lib/copy'
 
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
@@ -190,7 +194,9 @@ function PdfDialog({ open, onClose, getDoc, author }) {
 }
 
 export default function StudioEditor() {
-  const { id: routeId } = useParams()
+  const { id: routeId, bookId: bookParam } = useParams()
+  // Writing inside a book (E6): the same typewriter, with the book's strip above the sheet.
+  const inBook = Number(bookParam) || null
   const navigate = useNavigate()
   const categories = useStudio((s) => s.categories)
   const studioStatus = useStudio((s) => s.status)
@@ -238,6 +244,7 @@ export default function StudioEditor() {
   const titleRef = useRef(null)
   const idRef = useRef(null)
   const booksOfThis = useWritingBooks(idRef.current, confirmDelete)
+  const booksNow = useWritingBooks(idRef.current, phase === 'ready' && !!idRef.current) // for the guest notice
   const versionRef = useRef(null)
   const clientKeyRef = useRef(null) // identity of a not-yet-created writing
   const createdAtRef = useRef(null) // identity of a created one (ids can be reused)
@@ -339,7 +346,8 @@ export default function StudioEditor() {
       try {
         let res
         if (!idRef.current) {
-          res = await studioApi.create({ ...pick(d), caret: caretSent, clientKey: clientKeyRef.current })
+          const after = inBook ? params.get('despues') : null // «Nuevo capítulo aquí»: right after the one you were on
+          res = await studioApi.create({ ...pick(d), caret: caretSent, clientKey: clientKeyRef.current, ...(after ? { after: Number(after) } : {}) })
           idRef.current = res.id
           createdAtRef.current = res.createdAt
           if (res.categoryId != null && docRef.current.categoryId == null) {
@@ -348,7 +356,7 @@ export default function StudioEditor() {
           }
           snapshot.categoryId = snapshot.categoryId ?? res.categoryId
           drafts.move('new', res.id, { writingCreatedAt: res.createdAt })
-          navigate(`/estudio/escrito/${res.id}`, { replace: true })
+          navigate(inBook ? `/estudio/libro/${inBook}/escrito/${res.id}` : `/estudio/escrito/${res.id}`, { replace: true })
         } else {
           const body = { ...changed, ...caretRef.current }
           if (hasChanges) body.baseVersion = versionRef.current
@@ -515,7 +523,7 @@ export default function StudioEditor() {
         sentRef.current = { title: '', content: '', description: '', categoryId: null, coverImageId: null }
         const initial = local
           ? pick(local)
-          : { title: '', content: '', description: '', categoryId: lastCategory(), coverImageId: null }
+          : { title: '', content: '', description: '', categoryId: inBook || lastCategory(), coverImageId: null }
         docRef.current = initial
         setDoc(initial)
         setCover(null)
@@ -748,8 +756,8 @@ export default function StudioEditor() {
       {/* Top bar */}
       <header className={`studio-chrome studio-top fixed inset-x-0 top-0 z-30 ${hideChrome ? '' : 'max-md:border-b max-md:border-line max-md:bg-bg/90 max-md:backdrop-blur-md md:bg-gradient-to-b md:from-bg md:via-bg/85 md:to-transparent'}`}>
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-          <Link to="/estudio" className="btn btn-ghost btn-sm" aria-label="Volver al estudio">
-            <ArrowLeft size={16} /> <span className="hidden sm:inline">Estudio</span>
+          <Link to={inBook ? `/estudio/libro/${inBook}` : '/estudio'} className="btn btn-ghost btn-sm" aria-label={inBook ? bookCopy.backToIndex : 'Volver al estudio'}>
+            <ArrowLeft size={16} /> <span className="hidden sm:inline">{inBook ? bookCopy.backToBook : 'Estudio'}</span>
           </Link>
           <div className="mx-auto hidden min-w-0 px-2 sm:block">
             <SaveBadge state={save} isNew={isNew} />
@@ -922,6 +930,23 @@ export default function StudioEditor() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {inBook && <BookStrip bookId={inBook} writingId={idRef.current} />}
+
+        {phase === 'ready' && booksNow && (() => {
+          // The same text lives in more than one book: say where, before anyone edits it.
+          const own = booksNow.find((x) => x.own)
+          const guestHere = inBook && booksNow.some((x) => x.id === inBook && x.guest)
+          if (!guestHere && booksNow.length < 2) return null
+          return (
+            <div className="studio-chrome bk-guest" role="note">
+              <Info size={16} className="mt-0.5 shrink-0 text-dusk" aria-hidden="true" />
+              <span>
+                {guestHere ? bookCopy.guestBandHere(own?.name) : bookCopy.guestBandMany(booksNow.map((x) => x.name))} {bookCopy.guestBandNote}
+              </span>
+            </div>
+          )
+        })()}
 
         {letterMode && phase === 'ready' && (
           <div className="studio-chrome mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-sm">

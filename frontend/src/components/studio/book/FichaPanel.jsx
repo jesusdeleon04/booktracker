@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ChevronDown, ImagePlus, PenLine, X } from 'lucide-react'
 import { EDITION_LIST } from '../../../reading/editions'
 import { look as lookCopy, studioBook as copy } from '../../../lib/copy'
@@ -37,6 +37,7 @@ function Group({ title, open, onToggle, children }) {
 
 /** The item chosen in the index: its name, its summary for the cards, whether it is read. */
 function Selected({ at, onChange }) {
+  const { categoryId: bookId } = useParams()
   if (!at) return <p className="rounded-2xl border border-dashed border-line-strong p-4 text-sm text-ink-2">{copy.pickSomething}</p>
   const { node, depth } = at
   const name = copy.levels[levelName(node, depth)]
@@ -72,8 +73,8 @@ function Selected({ at, onChange }) {
         </Field>
         <p className="mt-1 text-right font-mono text-[11px] text-ink-3">{summary.length}/{SUMMARY_MAX}</p>
       </div>
-      {node.kind === 'writing' && !node.guest && (
-        <Link to={`/estudio/escrito/${node.writingId}`} className="btn btn-sm wk-touch mt-2">
+      {node.kind === 'writing' && (
+        <Link to={bookId ? `/estudio/libro/${bookId}/escrito/${node.writingId}` : `/estudio/escrito/${node.writingId}`} className="btn btn-sm wk-touch mt-2">
           <PenLine size={14} /> {copy.openWriting}
         </Link>
       )}

@@ -141,3 +141,15 @@ describe('E5 · bringing writings from your library', () => {
     get.mockRestore()
   })
 })
+
+describe('E6 · the chapters of a book in reading order', () => {
+  it('structure first (with guests), then what is «sin colocar»; a legacy book keeps its list', async () => {
+    const { readingOrder } = await import('../../components/studio/book/BookStrip')
+    const sheet = {
+      items: [{ id: 1, kind: 'section', title: 'Parte I', children: [{ id: 2, kind: 'writing', writingId: 10, title: 'Uno', children: [] }] }, { id: 3, kind: 'writing', writingId: 11, title: 'Invitado', guest: true, children: [] }],
+      unplaced: [{ writingId: 12, title: 'Suelto' }],
+    }
+    expect(readingOrder(sheet).map((c) => [c.writingId, c.itemId, c.parent])).toEqual([[10, 2, 'Parte I'], [11, 3, ''], [12, null, '']])
+    expect(readingOrder({ items: null, chapters: [{ writingId: 5, title: 'A' }] }).map((c) => c.writingId)).toEqual([5])
+  })
+})

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowDown, ArrowUp, ChevronRight, CornerDownRight, CornerUpLeft, FolderPlus, GripVertical, MoreHorizontal, PenLine, Plus, Trash2, Type } from 'lucide-react'
 import MenuButton from './MenuButton'
 import { usePointerDrag, zoneOf } from './usePointerDrag'
@@ -21,6 +21,8 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
   const [over, setOver] = useState(null) // pointer: { rowKey, zone, ok, key }
   const [renaming, setRenaming] = useState(null)
   const navigate = useNavigate()
+  const { categoryId: bookId } = useParams()
+  const chapterUrl = (wid) => (bookId ? `/estudio/libro/${bookId}/escrito/${wid}` : `/estudio/escrito/${wid}`)
   const scroller = useRef(null)
   const refocus = useRef(null)
   const view = grab?.draft || tree
@@ -177,7 +179,8 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                     setRenaming(key)
                   },
                 },
-                n.kind === 'writing' && !n.guest && { label: copy.openWriting, icon: PenLine, onSelect: () => navigate(`/estudio/escrito/${n.writingId}`) },
+                n.kind === 'writing' && { label: copy.openWriting, icon: PenLine, onSelect: () => navigate(chapterUrl(n.writingId)) },
+                n.kind === 'writing' && n.id != null && bookId && { label: copy.newChapterHere, icon: Plus, onSelect: () => navigate(`/estudio/libro/${bookId}/escrito/nuevo?despues=${n.id}`) },
                 {
                   label: n.guest ? copy.removeGuest : copy.remove, icon: Trash2, hint: n.kind === 'writing' && !n.guest ? copy.removeHint : undefined,
                   onSelect: () => {
@@ -299,7 +302,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                     <span className="block truncate">{w.title || copy.untitled}</span>
                     <span className="wk-meta">{copy.words(w.words || 0)}</span>
                   </span>
-                  <Link to={`/estudio/escrito/${w.writingId}`} className="wk-btn wk-touch" aria-label={`${copy.openWriting}: ${w.title || copy.untitled}`}>
+                  <Link to={chapterUrl(w.writingId)} className="wk-btn wk-touch" aria-label={`${copy.openWriting}: ${w.title || copy.untitled}`}>
                     <PenLine size={14} />
                   </Link>
                   <button type="button" className="btn btn-sm wk-touch" onClick={() => (change((t) => place(t, w)), announce(`«${w.title || copy.untitled}» ${copy.addToBook.toLowerCase()}.`))} aria-label={copy.addToBookOf(w.title || copy.untitled)}>
