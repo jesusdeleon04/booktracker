@@ -9,7 +9,7 @@ from collections import OrderedDict
 try:  # Pillow is optional at import time
     from PIL import Image, ImageOps
 
-    Image.MAX_IMAGE_PIXELS = 40_000_000
+    Image.MAX_IMAGE_PIXELS = 8_000_000  # Pillow refuses at twice this: ~16 MP, about 125 MB decoded, safe on 512 MB
 except ImportError:  # pragma: no cover
     Image = None
 
