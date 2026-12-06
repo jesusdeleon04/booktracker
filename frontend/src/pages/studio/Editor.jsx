@@ -8,6 +8,7 @@ import {
   Download,
   Image as ImageIcon,
   Info,
+  SpellCheck,
   Music2,
   Paperclip,
   LoaderCircle,
@@ -40,8 +41,9 @@ import { brand, publish as publishCopy, studio as studioCopy, studioMedia as med
 import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
 import BookStrip from '../../components/studio/book/BookStrip'
+import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import '../../components/studio/book/book-strip.css'
-import { studioBook as bookCopy } from '../../lib/copy'
+import { proof as proofCopy, studioBook as bookCopy } from '../../lib/copy'
 
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
@@ -226,6 +228,8 @@ export default function StudioEditor() {
   const [prefs, setPrefsState] = useState(studioPrefs.read)
   const [focusMode, setFocusMode] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
+  const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
@@ -855,7 +859,19 @@ export default function StudioEditor() {
               <Mail size={15} /> <span className="hidden sm:inline">Enviar carta</span>
             </button>
           )}
-          <button className={`btn btn-sm ${panelOpen ? 'bg-surface-2' : ''}`} onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}>
+          <button
+            className={`btn btn-sm ${proofOpen ? 'bg-surface-2' : ''}`}
+            onClick={() => {
+              setProofOpen(!proofOpen)
+              setPanelOpen(false)
+            }}
+            aria-expanded={proofOpen}
+            aria-label={proofCopy.openLabel}
+            disabled={!doc}
+          >
+            <SpellCheck size={15} /> <span className="hidden sm:inline">{proofCopy.open}</span>
+          </button>
+          <button className={`btn btn-sm ${panelOpen ? 'bg-surface-2' : ''}`} onClick={() => (setPanelOpen(!panelOpen), setProofOpen(false))} aria-expanded={panelOpen}>
             <PanelRight size={15} /> <span className="hidden sm:inline">Detalles</span>
           </button>
         </div>
@@ -1048,12 +1064,13 @@ export default function StudioEditor() {
                   }}
                   onFocus={() => refreshCaret()}
                   placeholder="Empieza a escribir. Todo se guarda solo, palabra a palabra."
-                  spellCheck
+                  spellCheck={!proofOpen}
                   className="typewriter-input autosize relative min-h-[45vh]"
                   style={{ fontSize, lineHeight: LINE }}
                   aria-label="Texto del escrito"
                   rows={8}
                 />
+                {proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
                 {doc.content.includes('[[') && (
                   <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
                 )}
@@ -1103,6 +1120,27 @@ export default function StudioEditor() {
           </div>
         </footer>
       )}
+
+      <ProofPanel
+        open={proofOpen && !!doc}
+        onClose={() => {
+          setProofOpen(false)
+          textRef.current?.focus()
+        }}
+        text={doc?.content || ''}
+        writingId={idRef.current}
+        onFindings={(data, at) => setProofFound(data ? { data, at } : null)}
+        onApply={(next) => update({ content: next })}
+        onFocusRange={(start, end) => {
+          const el = textRef.current
+          if (!el) return
+          el.focus()
+          el.setSelectionRange(start, end)
+          const top = measureCaret(el, start)
+          window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY + top - window.innerHeight / 3), behavior: 'auto' })
+          refreshCaret()
+        }}
+      />
 
       {/* Details panel */}
       <AnimatePresence>

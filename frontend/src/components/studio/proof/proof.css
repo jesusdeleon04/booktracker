@@ -1,0 +1,102 @@
+/* E7 · the review of a writing: a panel at the side (bottom on a phone) and underlines on the sheet */
+.proof-panel {
+  position: fixed;
+  z-index: 40;
+  inset: auto 0 0 0;
+  max-height: 58dvh;
+  overflow-y: auto;
+  padding: 1rem 1.1rem calc(1rem + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  border-radius: 26px 26px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+@media (min-width: 768px) {
+  .proof-panel {
+    inset: 5rem 1rem 1rem auto;
+    width: 360px;
+    max-height: none;
+    border-radius: 26px;
+  }
+}
+.proof-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 2px;
+}
+.proof-tabs [role='tab'] {
+  height: 2.2rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.proof-tabs [role='tab'][aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.proof-list {
+  display: grid;
+  gap: 0.6rem;
+}
+.proof-item {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-2);
+}
+.proof-item.is-style {
+  border-style: dashed;
+  background: transparent;
+}
+.proof-what {
+  min-width: 0;
+  text-align: left;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.proof-what:hover {
+  text-decoration: underline;
+}
+.proof-method {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  text-align: right;
+}
+@media (pointer: coarse) {
+  .proof-touch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* the underline layer: same letters as the textarea, invisible, only the marks show */
+.proof-layer {
+  position: absolute;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  color: transparent;
+  overflow: hidden;
+}
+.proof-layer mark {
+  background: transparent;
+  color: transparent;
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+}
+.proof-mark-error {
+  text-decoration-style: wavy;
+  text-decoration-color: #b3261e;
+  text-decoration-thickness: 1.5px;
+}
+.proof-mark-style {
+  text-decoration-style: dotted;
+  text-decoration-color: #3e5985;
+  text-decoration-thickness: 2px;
+}

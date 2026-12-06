@@ -103,3 +103,12 @@ describe('applying is always the person’s choice, and never blind', () => {
     expect(t.slice(f.start, f.end)).toBe('  ')
   })
 })
+
+describe('the words of the review', () => {
+  it('never claim the system understands the text, nor call it AI', async () => {
+    const { proof } = await import('../copy')
+    const all = Object.values(proof).map((v) => (typeof v === 'function' ? v('x', 'y') : typeof v === 'object' ? Object.values(v).join(' ') : v)).join(' ')
+    expect(all).not.toMatch(/entiend|comprend|inteligencia|\bIA\b|\bAI\b|piensa/i)
+    expect(all).toMatch(/no sale de la app/)
+  })
+})

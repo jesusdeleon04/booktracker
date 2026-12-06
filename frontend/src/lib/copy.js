@@ -699,3 +699,37 @@ export const tertuliaBooks = {
   by: (name) => `de ${name}`,
   chapters: (n) => `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Revisar un escrito (E7): todo en este dispositivo                    */
+/* Nunca decir que el sistema «entiende» el texto ni hablar de IA.      */
+/* ------------------------------------------------------------------ */
+export const proof = {
+  open: 'Revisar',
+  openLabel: 'Revisar ortografía, puntuación y estilo',
+  title: 'Revisión',
+  close: 'Cerrar la revisión',
+  local: 'Se revisa en este dispositivo con reglas y un diccionario. El texto no sale de la app.',
+  tabs: { errors: 'Errores', style: 'Sugerencias' },
+  loadingDictionary: 'Preparando el diccionario…',
+  dictionaryFailed: 'No se pudo cargar el diccionario: solo se aplican las reglas.',
+  updating: 'Revisando lo nuevo…',
+  noErrors: 'No hay errores a la vista.',
+  noStyle: 'Ninguna sugerencia de estilo.',
+  method: (m, category) => `${m}: ${category}`,
+  show: (t) => `Ver «${t}» en el texto`,
+  replaceWith: (a, b) => `Cambiar «${a}» por «${b}»`,
+  space: 'un espacio',
+  insert: (s) => `Añadir «${s}»`,
+  suggest: 'Ver sugerencias',
+  ignore: 'Ignorar',
+  dontSuggest: 'No volver a sugerir',
+  addWord: 'Añadir a mi diccionario',
+  applied: (a, b) => `Cambiado «${a}» por «${b}».`,
+  ignored: (a) => `«${a}» no se volverá a señalar en este escrito.`,
+  remembered: (a) => `«${a}» está ahora en tu diccionario.`,
+  changedHere: 'El texto cambió ahí desde la revisión: no se ha tocado nada. Se revisa de nuevo en un momento.',
+  footer: 'Nada se cambia sin que pulses una opción. Cada aviso dice cómo se encontró.',
+}
+
