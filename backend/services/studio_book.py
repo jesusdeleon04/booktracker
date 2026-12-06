@@ -14,9 +14,12 @@ Readers ignore what they do not know: unknown item kinds, unknown keys in `extra
 import json
 from datetime import datetime
 
+from sqlalchemy import func
+from sqlalchemy.orm import load_only
+
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
 from services import book_look, epub_css
-from services.studio_blocks import parse_blocks
+from services.studio_blocks import parse_blocks, strip_media
 
 MAX_TITLE = 200
 MAX_FRONT = 4000  # dedication, epigraph; the preface may be longer
@@ -29,6 +32,9 @@ ITEM_KINDS = ("writing", "section", "matter")
 MATTER_KINDS = ("dedication", "epigraph", "preface", "acknowledgements", "about", "afterword", "custom")
 ZONES = ("front", "body", "back")
 STATES = ("idea", "escribiendo", "revisando", "terminado")
+EXCERPT_READ = 600  # characters read from the database per writing for its card: never the whole text
+EXCERPT_LEN = 140
+_LIGHT = (Writing.id, Writing.user_id, Writing.category_id, Writing.title, Writing.word_count, Writing.status, Writing.position)
 
 
 # ── reading the structure ─────────────────────────────────────────────────
@@ -76,14 +82,16 @@ def _walk(kids, parent=None, depth=1, seen=None):
         yield from _walk(kids, r.id, depth + 1, seen)
 
 
-def entries(user_id, category_id, row=None):
-    """[{writing, included, guest, item}] in reading order: the leaves of the book's chapters."""
-    own = Writing.query.filter_by(user_id=user_id, category_id=category_id).order_by(Writing.position, Writing.id).all()
+def entries(user_id, category_id, row=None, light=False, rows=None):
+    """[{writing, included, guest, item}] in reading order: the leaves of the book's chapters.
+    `light` leaves the text in the database (the sheet needs titles and counts, not 100 chapters of prose)."""
+    q = Writing.query.options(load_only(*_LIGHT)) if light else Writing.query
+    own = q.filter_by(user_id=user_id, category_id=category_id).order_by(Writing.position, Writing.id).all()
     out, seen = [], set()
-    rows = item_rows(user_id, category_id)
+    rows = item_rows(user_id, category_id) if rows is None else rows
     if rows:
         kids = _children_map(rows)
-        by_id = {w.id: w for w in Writing.query.filter(
+        by_id = {w.id: w for w in q.filter(
             Writing.user_id == user_id, Writing.id.in_([r.writing_id for r in rows if r.writing_id])).all()}
         hidden = set()  # a section left out takes its whole subtree with it
         for r, _depth in _walk(kids):
@@ -117,23 +125,44 @@ def chapter_list(user_id, category_id, row=None):
     return [(e["writing"], e["included"]) for e in entries(user_id, category_id, row)]
 
 
-def _tree(user_id, category_id, row):
-    """The structure as nested dicts for the editor. `None` while the book is still on its legacy flat list."""
-    rows = item_rows(user_id, category_id)
+def excerpts(user_id, ids):
+    """{writing id: the first words of its text} reading only the first characters of each writing."""
+    ids = [i for i in ids if i]
+    if not ids:
+        return {}
+    rows = db.session.query(Writing.id, func.substr(Writing.content, 1, EXCERPT_READ)).filter(
+        Writing.user_id == user_id, Writing.id.in_(ids)).all()
+    out = {}
+    for wid, head in rows:
+        text = " ".join(strip_media(head or "").split())
+        out[wid] = text if len(text) <= EXCERPT_LEN else text[:EXCERPT_LEN].rsplit(" ", 1)[0] + "…"
+    return out
+
+
+def _tree(user_id, category_id, row, rows=None, heads=None):
+    """The structure as nested dicts for the editor. `None` while the book is still on its legacy flat list.
+    Every node carries its `extra` as it is stored, so a page that saves it back keeps keys it does not know."""
+    rows = item_rows(user_id, category_id) if rows is None else rows
     if not rows:
         return None
     kids = _children_map(rows)
     ids = {r.writing_id for r in rows if r.writing_id}
-    writings = {w.id: w for w in Writing.query.filter(Writing.user_id == user_id, Writing.id.in_(ids or [0])).all()}
+    writings = {w.id: w for w in Writing.query.options(load_only(*_LIGHT)).filter(
+        Writing.user_id == user_id, Writing.id.in_(ids or [0])).all()}
+    heads = heads if heads is not None else {}
     seen = set()
 
     def node(r, depth):
         seen.add(r.id)
         d = {"id": r.id, "kind": r.kind, "included": bool(r.included), "title": r.title or "", "children": []}
+        extra = _json_dict(r.extra)
+        if extra:
+            d["extra"] = extra
         if r.kind == "writing":
             w = writings.get(r.writing_id)
             d.update({"writingId": r.writing_id, "title": (w.title if w else "") or "", "words": (w.word_count if w else 0) or 0,
-                      "guest": bool(w and w.category_id != category_id), "status": (w.status if w else None) or "draft"})
+                      "guest": bool(w and w.category_id != category_id), "status": (w.status if w else None) or "draft",
+                      "excerpt": heads.get(r.writing_id, "")})
         elif r.kind == "matter":
             d.update({"matterKind": r.matter_kind or "custom", "zone": r.zone or "front", "body": r.body or ""})
         if depth < MAX_DEPTH:
@@ -144,9 +173,14 @@ def _tree(user_id, category_id, row):
 
 
 def sheet(user, category, author_default=""):
+    """The book's sheet for the workshop: what the author saved, the structure (`items`, or `None` on the
+    legacy list), the flat `chapters` and `unplaced`: own writings with no place in the structure yet
+    (they are read at the end of the book until they get one). Writings come with a short `excerpt`."""
     row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
     cover = db.session.get(StudioImage, row.cover_image_id) if row and row.cover_image_id else None
-    ents = entries(user.id, category.id, row)
+    rows = item_rows(user.id, category.id)
+    ents = entries(user.id, category.id, row, light=True, rows=rows)
+    heads = excerpts(user.id, [e["writing"].id for e in ents])
     return {
         "categoryId": category.id,
         "bookId": category.id,
@@ -164,12 +198,18 @@ def sheet(user, category, author_default=""):
         "workId": row.work_id if row else None,
         "version": row.version if row else 0,
         "saved": row is not None,
-        "structure": "items" if has_structure(user.id, category.id) else "legacy",
-        "items": _tree(user.id, category.id, row),
+        "structure": "items" if rows else "legacy",
+        "items": _tree(user.id, category.id, row, rows=rows, heads=heads),
         "chapters": [
             {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0,
-             "included": e["included"], "guest": e["guest"], "status": e["writing"].status or "draft"}
+             "included": e["included"], "guest": e["guest"], "status": e["writing"].status or "draft",
+             "excerpt": heads.get(e["writing"].id, "")}
             for e in ents
+        ],
+        "unplaced": [
+            {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0,
+             "status": e["writing"].status or "draft", "excerpt": heads.get(e["writing"].id, "")}
+            for e in ents if rows and e["item"] is None and not e["guest"]
         ],
     }
 
@@ -313,7 +353,7 @@ def write_tree(user_id, book_id, nodes):
         row.parent_id = parent.id if parent is not None else None
     db.session.flush()
     for rid, row in existing.items():
-        if rid not in used:
+        if rid not in used and row.kind in ITEM_KINDS:  # rows of a kind this code does not know stay as they are
             db.session.delete(row)
     db.session.flush()
 
@@ -396,6 +436,32 @@ def save(user, category, data):
     row.updated_at = datetime.utcnow()
     if nodes is not None:
         write_tree(user.id, category.id, nodes)
+    db.session.commit()
+    return row, None
+
+
+def save_structure(user, category, data):
+    """Only the structure: order, nesting, inclusion, section titles and each item's `extra`. The rest of
+    the sheet (title, front matter, cover…) is not read, so a page with an older sheet cannot undo it.
+    Returns (row, error or None); "conflict" when `baseVersion` is not the stored version."""
+    row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
+    current = row.version if row else 0
+    if data.get("baseVersion") is None or int(data["baseVersion"]) != current:
+        return None, "conflict"
+    if not isinstance(data.get("items"), list):
+        return None, "La estructura del libro no es válida."
+    mine = {w for (w,) in db.session.query(Writing.id).filter_by(user_id=user.id).all()}
+    nodes, error = normalise_tree(data["items"], mine)
+    if error:
+        return None, error
+    if row is None:
+        row = StudioBook(user_id=user.id, category_id=category.id, version=0, title="", subtitle="", author="",
+                         dedication="", epigraph="", preface="", edition="clasica")
+        db.session.add(row)
+    row.chapters = json.dumps(_flat_chapters(nodes))
+    row.version = current + 1
+    row.updated_at = datetime.utcnow()
+    write_tree(user.id, category.id, nodes)
     db.session.commit()
     return row, None
 

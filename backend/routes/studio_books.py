@@ -59,6 +59,30 @@ def put_sheet(category_id):
     return ok(studio_book.sheet(user, cat, _author(user)))
 
 
+@bp.put("/api/studio/books/<int:category_id>/structure")
+@bp.put("/api/studio/categories/<int:category_id>/structure")
+def put_structure(category_id):
+    """Only the order and nesting of the book (the workshop's index). The rest of the sheet is untouched,
+    so a tab with an older title cannot undo a newer one. On 409 the current sheet comes back, structure
+    included, for the page to reconcile."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    data = request.get_json(silent=True) or {}
+    try:
+        row, error = studio_book.save_structure(user, cat, data)
+    except (TypeError, ValueError):
+        db.session.rollback()
+        return fail("La estructura del libro no es válida.")
+    if error == "conflict":
+        return fail("Este libro cambió en otro sitio.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error:
+        return fail(error, 422 if "niveles" in error else 400)
+    epub_builder.purge_cache(user.id, category_id)
+    return ok(studio_book.sheet(user, cat, _author(user)))
+
+
 @bp.get("/api/studio/books/<int:category_id>/read")
 def read_book(category_id):
     user = current_user()
