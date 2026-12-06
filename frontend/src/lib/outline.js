@@ -14,8 +14,12 @@ let counter = 0
 const tempKey = () => `t${Date.now().toString(36)}${(counter++).toString(36)}`
 
 /** Gives every node a key (kept when it already has one). */
+export const KINDS = ['writing', 'section', 'matter']
+
+/** Gives every node a key (kept when it already has one). Kinds this code does not know are left out of
+ *  the editor; the server keeps their rows as they are. */
 export function withKeys(tree) {
-  return (tree || []).map((n) => ({
+  return (tree || []).filter((n) => KINDS.includes(n.kind)).map((n) => ({
     ...n,
     key: n.key || (n.id != null ? `i${n.id}` : tempKey()),
     children: withKeys(n.children || []),
