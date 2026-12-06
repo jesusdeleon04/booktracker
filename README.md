@@ -40,6 +40,7 @@ Copia `backend/.env.example` a `backend/.env`. Todo funciona sin configurar nada
 - **Estadísticas**: libros y páginas por año, progreso del reto anual, leídos, en curso y pendientes, valoración media, la evolución mensual dibujada como una estantería, la evolución anual, los géneros y autores más leídos, la distribución de calificaciones y los récords del año.
 - **Writer's Studio**: tu estudio de escritura con editor de máquina de escribir; se describe más abajo.
 - **Biblioteca de poesía**: antología digital con poemas de fuentes reales, lector editorial, colección personal en Supabase y PDF; se describe más abajo.
+- **Sala de lectura**: sube tus EPUB y PDF y léelos en una sala de biblioteca con ediciones, subrayados con nota y posición recordada; se describe más abajo.
 - **Perfil**: arquetipo, afinidades, preferencias editables, géneros y autores favoritos, reto anual, tema **Noche** (oscuro) o **Papel** (claro), exportar e importar en JSON, repetir el onboarding y borrar los datos.
 - Diseño responsive con barra de navegación inferior en móvil, transiciones entre pantallas, estados vacíos y notificaciones con «Deshacer».
 
@@ -144,6 +145,7 @@ Añade un objeto a `EDITIONS` en `reading/editions/index.js` (`paper`, `type`, `
 - `PoemView`, `WritingView` y `LetterView` no se han migrado a la sala.
 - Libros del Estudio y de amigos: falta la ruta que alimente a `StudioBookAdapter`.
 - MOBI/AZW3/FB2 sin probar.
+- Desvíos respecto al plan aprobado: (1) el archivo se sube al servidor Flask, que valida y lo reenvía a Supabase con tu token, en lugar de subirse directo desde el navegador; (2) los marcos de foliate-js usan `sandbox="allow-same-origin allow-scripts"`, así que los scripts del libro no se bloquean por el sandbox sino por el saneado del marcado y una CSP en cada sección.
 - foliate-js está incluido en `frontend/vendor/foliate-js/` (commit fijado, licencia MIT); `pdf.js` y `comic-book.js` están sustituidos por stubs.
 
 ### Pruebas
