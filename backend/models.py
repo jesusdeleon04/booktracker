@@ -252,3 +252,51 @@ class Writing(db.Model):
 # Social tables live in their own module; importing it here registers them with the
 # same metadata (create_all, tests) wherever `models` is used.
 import social_models  # noqa: E402,F401
+
+
+class BookFile(db.Model):
+    """An ebook or PDF the reader uploaded for one of their books (a personal copy).
+
+    The bytes never live in the database: `storage_key` points into the storage
+    backend (a folder on disk locally, a private Supabase bucket when hosted).
+    """
+
+    __tablename__ = "book_files"
+    __table_args__ = (db.UniqueConstraint("user_id", "sha256", name="uq_book_file_hash"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True)
+    sha256 = db.Column(db.String(64), nullable=False)
+    format = db.Column(db.String(8), nullable=False)  # epub | pdf | mobi | fb2
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    original_name = db.Column(db.String(255))
+    storage_key = db.Column(db.String(300), nullable=False)
+    cover_token = db.Column(db.String(40), index=True)  # unguessable, like studio images
+    cover_data = db.deferred(db.Column(db.LargeBinary))  # small JPEG/PNG thumbnail
+    cover_mime = db.Column(db.String(30))
+    position = db.Column(JSONText)  # exact locator (EPUB CFI / PDF page)
+    fraction = db.Column(db.Float)  # 0..1
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+
+class BookHighlight(db.Model):
+    """A passage the reader marked inside an uploaded book, with an optional note.
+
+    Contract for later: any highlight may be sent to the Writer's Studio atlas as
+    a research source or a personal note, keeping book, chapter/page and date.
+    It is never sent anywhere automatically.
+    """
+
+    __tablename__ = "book_highlights"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("books.id", ondelete="CASCADE"), nullable=False, index=True)
+    locator = db.Column(JSONText, nullable=False)
+    quote = db.Column(db.Text, nullable=False)
+    note = db.Column(db.Text)
+    color = db.Column(db.String(12), default="amber")
+    chapter = db.Column(db.String(300))
+    page = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)

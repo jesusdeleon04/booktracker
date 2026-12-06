@@ -3,9 +3,9 @@ from datetime import date
 
 from flask import jsonify
 
-from models import Book, Interaction, ShelfItem, Shelf
+from models import Book, BookFile, Interaction, ShelfItem, Shelf
 from services import collab, signals
-from services.serializers import book_to_dict, iso, profile_to_dict
+from services.serializers import book_to_dict, file_to_dict, iso, profile_to_dict
 from services.taste import build_taste
 from services.users import current_profile, current_user
 
@@ -37,10 +37,17 @@ def shelf_map(user_id):
     return out
 
 
-def library_dicts(user_id):
+def library_dicts(user_id, with_files=False):
+    """The reader's books. Uploaded copies are listed only for the app itself
+    (`with_files`): the taste engine and the JSON export carry metadata only."""
     smap = shelf_map(user_id)
     books = Book.query.filter_by(user_id=user_id).order_by(Book.added_at.desc()).all()
-    return [book_to_dict(b, smap.get(b.id, [])) for b in books]
+    out = [book_to_dict(b, smap.get(b.id, [])) for b in books]
+    if with_files:
+        files = {f.book_id: f for f in BookFile.query.filter_by(user_id=user_id).all()}
+        for d in out:
+            d["file"] = file_to_dict(files[d["id"]]) if d["id"] in files else None
+    return out
 
 
 def interaction_dicts(user_id):

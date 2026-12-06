@@ -2,9 +2,9 @@
 from flask import Blueprint, request
 from sqlalchemy import or_
 
-from models import Book, Shelf, ShelfItem, db
+from models import Book, BookFile, Shelf, ShelfItem, db
 from services import catalog, signals
-from services.serializers import book_to_dict, shelf_to_dict
+from services.serializers import book_to_dict, file_to_dict, shelf_to_dict
 from services.taxonomy import GENRE_BY_KEY, detect_genres
 from services.text import clean_title, dedupe_key, is_latin, isbn_digits, loose_key, subject_terms
 from services.users import current_profile, current_user
@@ -184,7 +184,10 @@ def _get_book(book_id):
 
 
 def _book_json(book):
-    return book_to_dict(book, shelf_map(book.user_id).get(book.id, []))
+    d = book_to_dict(book, shelf_map(book.user_id).get(book.id, []))
+    f = BookFile.query.filter_by(book_id=book.id, user_id=book.user_id).first()
+    d["file"] = file_to_dict(f) if f else None
+    return d
 
 
 def _record_changes(book, before):
@@ -213,7 +216,7 @@ def _record_changes(book, before):
 
 @bp.get("/api/books")
 def list_books():
-    return ok(library_dicts(current_user().id))
+    return ok(library_dicts(current_user().id, with_files=True))
 
 
 @bp.post("/api/books")
@@ -272,6 +275,9 @@ def delete_book(book_id):
     if not book:
         return fail("Libro no encontrado.", 404)
     signals.forget_book(book.user_id, book_to_dict(book))
+    from .book_files import purge_book_files
+
+    purge_book_files(book)  # the uploaded copy goes with the book
     db.session.delete(book)
     db.session.commit()
     return ok({"id": book_id})

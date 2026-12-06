@@ -45,6 +45,21 @@ def book_to_dict(b, shelf_ids=None):
     }
 
 
+def file_to_dict(f):
+    """The uploaded copy of a book, as the app sees it (never the storage key)."""
+    return {
+        "id": f.id,
+        "format": f.format,
+        "sizeBytes": f.size_bytes,
+        "name": f.original_name or "",
+        "coverUrl": f"/api/books/file-cover/{f.cover_token}" if f.cover_token and f.cover_mime else "",
+        "position": f.position,
+        "fraction": f.fraction,
+        "uploadedAt": iso(f.created_at),
+        "updatedAt": iso(f.updated_at),
+    }
+
+
 def shelf_to_dict(s):
     return {
         "id": s.id,
