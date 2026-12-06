@@ -254,7 +254,8 @@ export default class StudioBookAdapter {
     if (this.#paged) {
       const pages = this.#pages
       const page = this.#page()
-      fraction = pages > 1 ? page / (pages - 1) : 1
+      // one page only (or not laid out yet): the start, so a later reflow never jumps to the end
+      fraction = pages > 1 ? page / (pages - 1) : 0
       const box = s.getBoundingClientRect()
       const edge = s.scrollLeft + s.clientWidth - 2
       for (const sec of sections) if (sec.getBoundingClientRect().left - box.left + s.scrollLeft <= edge) cur = sec
