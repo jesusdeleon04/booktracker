@@ -52,7 +52,7 @@ export async function buildBookPdf(book, { fetchImage } = {}) {
     const images = new Map() // embedded images belong to one document, so each pass embeds its own
     const getImage = (d, src, token) => {
       const key = token || src
-      if (!images.has(key)) images.set(key, (fetchImage ? fetchImage(d, src) : loadStudioImage(d, token || src.split('/').pop())).catch(() => null))
+      if (!images.has(key)) images.set(key, (fetchImage ? fetchImage(d, src) : loadStudioImage(d, src?.startsWith('/api/book-') ? src : token || src.split('/').pop())).catch(() => null))
       return images.get(key)
     }
     const [titleF, , body, italic] = await Promise.all([st.fonts.title, st.fonts.titleItalic, st.fonts.body, st.fonts.italic].map(async (u) => doc.embedFont(await fontBytes(u), { subset: false })))

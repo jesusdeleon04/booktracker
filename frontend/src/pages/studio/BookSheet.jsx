@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Download, GripVertical, ImagePlus, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Download, GripVertical, ImagePlus, Send, Users, X } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import CoverPicker from '../../components/studio/CoverPicker'
 import StudioBookAdapter from '../../reading/adapters/StudioBookAdapter'
@@ -11,6 +11,8 @@ import { useStore } from '../../store/useStore'
 import { studioBook as copy } from '../../lib/copy'
 
 const SAVE_DELAY = 900
+const PublishBookDialog = lazy(() => import('../../components/social/BookShareDialogs').then((m) => ({ default: m.PublishBookDialog })))
+const SendBookDialog = lazy(() => import('../../components/social/BookShareDialogs').then((m) => ({ default: m.SendBookDialog })))
 
 /** The live preview: the same adapter the reading room uses, mounted here without the room's chrome. */
 function Preview({ book, editionId }) {
@@ -61,6 +63,8 @@ export default function BookSheet() {
   const { categoryId } = useParams()
   const navigate = useNavigate()
   const toast = useStore((s) => s.toast)
+  const social = useStore((s) => s.authRequired)
+  const [share, setShare] = useState(null) // publish | send
   const [form, setForm] = useState(null)
   const [read, setRead] = useState(null) // the assembled book (server truth) the preview draws
   const [status, setStatus] = useState('loading') // loading | idle | dirty | saving | conflict | error
@@ -245,6 +249,16 @@ export default function BookSheet() {
         <button className="btn btn-sm" onClick={downloadPdf} disabled={!included || busy}>
           {busy === 'pdf' ? <Spinner size={14} /> : <Download size={15} />} {busy === 'pdf' ? copy.preparing : copy.downloadPdf}
         </button>
+        {social && (
+          <>
+            <button className="btn btn-sm" onClick={() => setShare('publish')} disabled={!included}>
+              <Users size={15} /> {copy.publish}
+            </button>
+            <button className="btn btn-sm" onClick={() => setShare('send')} disabled={!included}>
+              <Send size={15} /> {copy.sendToFriends}
+            </button>
+          </>
+        )}
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -355,6 +369,16 @@ export default function BookSheet() {
           {stablePreview && stablePreview.chapters.length ? <Preview book={stablePreview} editionId={form.edition} /> : <p className="rounded-[22px] border border-dashed border-line-strong p-10 text-center text-ink-2">{copy.emptyBook}</p>}
         </div>
       </div>
+
+      {social && share && (
+        <Suspense fallback={null}>
+          {share === 'publish' ? (
+            <PublishBookDialog open onClose={() => setShare(null)} categoryId={Number(categoryId)} title={form.title} flush={flush} />
+          ) : (
+            <SendBookDialog open onClose={() => setShare(null)} categoryId={Number(categoryId)} title={form.title} flush={flush} />
+          )}
+        </Suspense>
+      )}
 
       <CoverPicker
         open={coverOpen}

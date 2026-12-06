@@ -71,6 +71,52 @@ export const publicationsApi = {
   deleteComment: (id, commentId) => api.del(`/publications/${id}/comments/${commentId}`),
 }
 
+export const bookPublicationsApi = {
+  publish: (body) => api.post('/book-publications', body),
+  list: (params) => api.get('/book-publications', params),
+  byCategory: (categoryId) => api.get(`/book-publications/by-category/${categoryId}`),
+  get: (id) => api.get(`/book-publications/${id}`),
+  update: (id, body) => api.patch(`/book-publications/${id}`, body),
+  withdraw: (id) => api.post(`/book-publications/${id}/withdraw`),
+  refresh: (id) => api.post(`/book-publications/${id}/refresh`),
+  remove: (id) => api.del(`/book-publications/${id}`),
+  react: (id, reaction) => api.post(`/book-publications/${id}/react`, { reaction }),
+  comment: (id, body, threadUserId) => api.post(`/book-publications/${id}/comments`, { body, threadUserId }),
+  deleteComment: (id, commentId) => api.del(`/book-publications/${id}/comments/${commentId}`),
+}
+
+export const bookGiftsApi = {
+  send: (body) => api.post('/book-gifts', body),
+  list: (params) => api.get('/book-gifts', params),
+  get: (id) => api.get(`/book-gifts/${id}`),
+  read: (id) => api.post(`/book-gifts/${id}/read`),
+  hide: (id) => api.post(`/book-gifts/${id}/hide`),
+}
+
+/** The API prefix of a shared book: `publicado` (published in the Tertulia) or `obsequio` (a gift). */
+export const bookBase = (kind, id) => (kind === 'obsequio' ? `/api/book-gifts/${id}` : `/api/book-publications/${id}`)
+
+/** Private covers need the session: fetched and shown from memory. */
+export async function privateBlobUrl(url) {
+  const res = await fetch(url, { headers: authHeaders() })
+  if (!res.ok) throw new ApiError('No se pudo cargar la imagen.', res.status)
+  return URL.createObjectURL(await res.blob())
+}
+
+/** Downloads the EPUB of a shared book (the server refuses it unless the author allowed it). */
+export async function downloadSharedEpub(kind, id, title = 'libro') {
+  const res = await fetch(`${bookBase(kind, id)}/file.epub`, { headers: authHeaders() })
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new ApiError(body?.error || 'No se pudo preparar el EPUB.', res.status)
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(await res.blob())
+  a.download = `${String(title).replace(/[\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'libro'}.epub`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+}
+
 export const AUDIENCES = {
   private: { label: 'Privado', hint: 'Solo tú puedes leerlo. Sigue en tu estudio y nadie más lo ve.' },
   friends: { label: 'Amigos', hint: 'Lo leen tus amigos de la Tertulia, nadie más.' },
@@ -159,6 +205,12 @@ export function noticeText(n) {
       return { who, text: 'ha respondido a uno de tus escritos.', to: `/tertulia/escritos/${n.refId}` }
     case 'pub_reply':
       return { who, text: 'te ha respondido en su escrito.', to: `/tertulia/escritos/${n.refId}` }
+    case 'book_gift':
+      return { who, text: 'te ha enviado un libro.', to: `/tertulia/libros/obsequio/${n.refId}` }
+    case 'pubbook_comment':
+      return { who, text: 'ha respondido a uno de tus libros.', to: `/tertulia/libros/publicado/${n.refId}` }
+    case 'pubbook_reply':
+      return { who, text: 'te ha respondido en su libro.', to: `/tertulia/libros/publicado/${n.refId}` }
     case 'book_reply':
       return { who, text: 'respondió a tu recomendación.', to: '/tertulia/obsequios?caja=enviados' }
     case 'poem_reply':

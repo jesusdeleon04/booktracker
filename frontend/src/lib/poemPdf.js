@@ -6,6 +6,7 @@
 // this module refuses to build an empty or reference-only PDF.
 import { PDFDocument, rgb, degrees } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
+import { authHeaders } from './api'
 import ebRegular from '@expo-google-fonts/eb-garamond/400Regular/EBGaramond_400Regular.ttf?url'
 import ebItalic from '@expo-google-fonts/eb-garamond/400Regular_Italic/EBGaramond_400Regular_Italic.ttf?url'
 import cormorantMedium from '@expo-google-fonts/cormorant-garamond/500Medium/CormorantGaramond_500Medium.ttf?url'
@@ -279,8 +280,10 @@ export function fitImage(w, h, maxW, maxH) {
 }
 
 /** Fetch a studio image and give pdf-lib something it can embed (png/jpg as is; webp/gif through a canvas). */
-export async function loadStudioImage(doc, token) {
-  const res = await fetch(`/api/studio/media/${token}`)
+export async function loadStudioImage(doc, tokenOrUrl) {
+  // a friend's frozen book serves its pictures only with the session; the author's own use the token URL
+  const priv = typeof tokenOrUrl === 'string' && tokenOrUrl.startsWith('/api/book-')
+  const res = await fetch(priv ? tokenOrUrl : `/api/studio/media/${tokenOrUrl}`, priv ? { headers: authHeaders() } : undefined)
   if (!res.ok) throw new Error('missing')
   const blob = await res.blob()
   const buf = new Uint8Array(await blob.arrayBuffer())

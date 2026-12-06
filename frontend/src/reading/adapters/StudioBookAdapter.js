@@ -4,6 +4,7 @@ import { createEmitter } from './contract'
 import { chapterNumber, getEdition } from '../editions'
 import ImageBlock from '../blocks/ImageBlock'
 import AudioBlock from '../blocks/AudioBlock'
+import SessionImg from '../blocks/SessionImg'
 
 /**
  * A Writer's Studio category (or a book a friend sends) read as a book.
@@ -75,7 +76,7 @@ export default class StudioBookAdapter {
     // title page (with the cover when the author chose one)
     sections.push(
       h('section', { key: 'front-title', id: 'rr-ch-front-title', 'data-chapter': 'front-title', className: 'rr-chapter rr-front rr-titlepage' }, [
-        front.cover?.url && h('img', { key: 'c', className: 'rr-cover', src: front.cover.url, alt: '' }),
+        front.cover?.url && h(SessionImg, { key: 'c', className: 'rr-cover', src: front.cover.url, alt: '' }),
         h('h1', { key: 't' }, book.title || ''),
         book.subtitle && h('p', { key: 's', className: 'rr-subtitle' }, book.subtitle),
         book.author && h('p', { key: 'a', className: 'rr-author' }, book.author),

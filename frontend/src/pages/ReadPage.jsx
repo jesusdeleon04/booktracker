@@ -21,6 +21,8 @@ export default function ReadPage() {
   const { tipo, id } = useParams()
   if (tipo === 'libro') return <ReadBook bookId={Number(id)} />
   if (tipo === 'estudio') return <ReadStudioBook categoryId={Number(id)} />
+  if (tipo === 'tertulia-libro') return <ReadSharedBook kind="publicado" id={Number(id)} />
+  if (tipo === 'obsequio-libro') return <ReadSharedBook kind="obsequio" id={Number(id)} />
   return <Missing text={copy.notFound} />
 }
 
@@ -39,11 +41,33 @@ function Missing({ text, to = '/biblioteca' }) {
 
 /** A Writer's Studio category read as a book: the server assembles it (and only for its owner). */
 function ReadStudioBook({ categoryId }) {
+  return (
+    <ReadAssembled
+      endpoint={`/studio/books/${categoryId}/read`}
+      storeKey={`studio-${categoryId}`}
+      closeTo={`/estudio/libro/${categoryId}`}
+    />
+  )
+}
+
+/** A friend's frozen book (published in the Tertulia, or a gift): the server answers only if the reader may read it. */
+function ReadSharedBook({ kind, id }) {
+  const gift = kind === 'obsequio'
+  return (
+    <ReadAssembled
+      endpoint={gift ? `/book-gifts/${id}/read-payload` : `/book-publications/${id}/read`}
+      storeKey={`shared-${kind}-${id}`}
+      closeTo={`/tertulia/libros/${kind}/${id}`}
+    />
+  )
+}
+
+function ReadAssembled({ endpoint, storeKey, closeTo }) {
   const navigate = useNavigate()
   const theme = useStore((s) => s.profile?.theme) || 'night'
   const [adapter] = useState(() => new StudioBookAdapter())
   const [meta, setMeta] = useState(null)
-  const key = `bt-studio-book-pos-${categoryId}`
+  const key = `bt-studio-book-pos-${storeKey}`
   const initial = useRef(null)
   if (initial.current === null) {
     try {
@@ -52,15 +76,15 @@ function ReadStudioBook({ categoryId }) {
       initial.current = false
     }
   }
-  const [bookmarks, setBookmarks] = useState(() => loadBookmarks(`studio-${categoryId}`))
+  const [bookmarks, setBookmarks] = useState(() => loadBookmarks(storeKey))
   const timer = useRef(null)
 
   const loadSource = useCallback(async () => {
-    const book = await api.get(`/studio/books/${categoryId}/read`)
+    const book = await api.get(endpoint)
     setMeta(book)
     if (!book.chapters.length) throw new Error('Este libro todavía no tiene capítulos. Elige qué escritos entran en su ficha.')
     return { book }
-  }, [categoryId])
+  }, [endpoint])
 
   const onPosition = useCallback(
     (p) => {
@@ -90,13 +114,13 @@ function ReadStudioBook({ categoryId }) {
       onBookmarks={(list) => {
         setBookmarks(list)
         try {
-          localStorage.setItem(bmKey(`studio-${categoryId}`), JSON.stringify(list))
+          localStorage.setItem(bmKey(storeKey), JSON.stringify(list))
         } catch {
           /* private mode */
         }
       }}
       onPosition={onPosition}
-      onClose={() => navigate(`/estudio/libro/${categoryId}`)}
+      onClose={() => navigate(closeTo)}
     />
   )
 }
