@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRight, BookOpen, Feather, Search, Settings2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, BookOpen, Feather, Search, TriangleAlert } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import WritingCard from '../../components/studio/WritingCard'
@@ -9,6 +9,7 @@ import WritingCard from '../../components/studio/WritingCard'
 const PublishDialog = lazy(() => import('../../components/social/PublishDialog'))
 import CoverPicker from '../../components/studio/CoverPicker'
 import BookManager from '../../components/studio/BookManager'
+import BookShelf from '../../components/studio/BookShelf'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
@@ -53,6 +54,7 @@ export default function Studio() {
   const error = useStudio((s) => s.error)
   const writings = useStudio((s) => s.writings)
   const categories = useStudio((s) => s.categories)
+  const shelfExtras = useStudio((s) => s.shelf)
   const resume = useStudio((s) => s.resume)
   const load = useStudio((s) => s.load)
   const patchWriting = useStudio((s) => s.patchWriting)
@@ -86,6 +88,11 @@ export default function Studio() {
     }
   }
 
+  // one entry per book for the shelf: live name, colour and count + the sheet's edition and kind
+  const books = useMemo(() => {
+    const extras = Object.fromEntries((shelfExtras || []).map((b) => [b.id, b]))
+    return categories.map((c) => ({ ...c, edition: extras[c.id]?.edition, kind: extras[c.id]?.kind || '', state: extras[c.id]?.state || '', cover: extras[c.id]?.cover || null, count: c.count || 0 }))
+  }, [categories, shelfExtras])
   const catById = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories])
   const sorted = useMemo(() => [...writings].sort(SORTS[sort].fn), [writings, sort])
   const visible = useMemo(() => {
@@ -140,9 +147,6 @@ export default function Studio() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn h-12" onClick={() => setManagerOpen(true)}>
-            <Settings2 size={16} /> Libros
-          </button>
           <button className="btn btn-primary h-12 px-6 text-base" onClick={() => navigate('/estudio/escrito/nuevo')}>
             <Feather size={18} /> Nuevo escrito
           </button>
@@ -176,27 +180,18 @@ export default function Studio() {
         </motion.section>
       )}
 
+      <BookShelf
+        books={books}
+        looseCount={looseCount}
+        totalCount={writings.length}
+        selected={cat}
+        onSelect={setCat}
+        onCreate={(name) => createCategory(name)}
+        onManage={() => setManagerOpen(true)}
+      />
+
       {/* Toolbar */}
-      <div className="mb-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          <button className="chip shrink-0" data-active={cat === null} onClick={() => setCat(null)}>
-            Todos <span className="font-mono text-[11px] opacity-60">{writings.length}</span>
-          </button>
-          {(looseCount > 0 || cat === LOOSE) && (
-            <button className="chip shrink-0" data-active={cat === LOOSE} onClick={() => setCat(cat === LOOSE ? null : LOOSE)} title={copy.looseHint}>
-              <span className="h-2 w-2 rounded-full border border-dashed border-ink-3" />
-              {copy.loose}
-              <span className="font-mono text-[11px] opacity-60">{looseCount}</span>
-            </button>
-          )}
-          {categories.map((c) => (
-            <button key={c.id} className="chip shrink-0" data-active={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
-              <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-              {c.name}
-              <span className="font-mono text-[11px] opacity-60">{c.count || 0}</span>
-            </button>
-          ))}
-        </div>
+      <div className="mb-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
         <div className="flex items-center gap-2">
           {typeof cat === 'number' && (
             <button className="btn h-10 shrink-0 rounded-full" onClick={() => navigate(`/estudio/libro/${cat}`)} title={bookCopy.openHint}>

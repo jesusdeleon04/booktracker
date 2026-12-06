@@ -210,6 +210,24 @@ export const studio = {
   },
 }
 
+/** The shelf of «Mis libros» in the Studio. */
+export const shelf = {
+  title: 'Mis libros',
+  all: 'Todos',
+  loose: 'Sueltos',
+  looseHint: 'Escritos que aún no están en ningún libro.',
+  newBook: 'Nuevo libro',
+  newBookName: 'Nombre del libro',
+  create: 'Crear libro',
+  cancel: 'Cancelar',
+  slot: 'Un hueco en la balda para un libro nuevo',
+  empty: 'Tu estantería está vacía. Crea tu primer libro y empieza a llenarla.',
+  chapters: (n) => `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
+  spineLabel: (name, kind, n) => `${name}, ${kind || 'libro'}, ${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
+  editions: { antigua: 'Antigua', clasica: 'Clásica', moderna: 'Moderna', mecanografiada: 'Mecanografiada', horaAzul: 'Hora azul' },
+  selected: (name, kind, n, edition) => [name, kind, `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`, edition && `edición ${edition}`].filter(Boolean).join(' · '),
+}
+
 /* ------------------------------------------------------------------ */
 /* Correspondencia y tertulia                                          */
 /* ------------------------------------------------------------------ */

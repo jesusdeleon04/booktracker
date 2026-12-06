@@ -100,3 +100,42 @@ export function spineInk(color, preferred = 'auto') {
     alternative: ok ? null : best === wanted ? null : best,
   }
 }
+
+// ── what a spine is painted on, to pick its ink ─────────────────────────────
+
+const toHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`
+
+/** `a` mixed with `b` (`t` = how much of `b`, 0–1). Mirrors CSS color-mix in srgb closely enough to pick an ink. */
+export function mixHex(a, b, t) {
+  const x = parseHex(a) || [140, 121, 100]
+  const y = parseHex(b) || [255, 255, 255]
+  return toHex(x.map((v, i) => v * (1 - t) + y[i] * t))
+}
+
+const GOLD = '#e8c872'
+
+/** The colour a spine ends up painted, per finish (kept in step with shelf.css). */
+export function spineBackdrop(color, finish) {
+  switch (finishOf(finish)) {
+    case 'antigua':
+      return mixHex(color, '#1c1008', 0.45)
+    case 'moderna':
+      return mixHex(color, '#ffffff', 0.45)
+    case 'mecanografiada':
+      return '#eadfc6'
+    case 'horaAzul':
+      return mixHex('#22304f', color, 0.4)
+    default:
+      return color
+  }
+}
+
+/** The ink of a spine: automatic by contrast, or the person's choice when it is readable. */
+export function spineText(color, finish, preferred = 'auto') {
+  const backdrop = spineBackdrop(color, finish)
+  const base = spineInk(backdrop, preferred)
+  if (finishOf(finish) === 'antigua' && preferred === 'auto' && contrastRatio(GOLD, backdrop) >= MIN_BODY_CONTRAST) {
+    return { ...base, ink: 'gold', hex: GOLD, ratio: Math.round(contrastRatio(GOLD, backdrop) * 10) / 10, ok: true, warn: false }
+  }
+  return base
+}

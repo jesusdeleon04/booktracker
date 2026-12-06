@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  contrastRatio, finishOf, hashId, parseHex, perShelf, spineHeight, spineInk, spineThickness, toShelves,
+  contrastRatio, finishOf, hashId, parseHex, perShelf, spineBackdrop, spineHeight, spineInk, spineText, spineThickness, toShelves,
 } from '../shelf'
 
 describe('spines are stable and proportional', () => {
@@ -76,5 +76,26 @@ describe('contrast', () => {
     for (const c of ['#B07A9E', '#93ABD4', '#A1B47F', '#E9A34F', '#6F9BB5', '#C0594A', '#7C6A9C']) {
       expect(spineInk(c).ratio).toBeGreaterThanOrEqual(3) // large spine titles need 3:1
     }
+  })
+})
+
+describe('spine ink per finish', () => {
+  const FACTORY = ['#B07A9E', '#93ABD4', '#A1B47F', '#E9A34F', '#6F9BB5', '#C0594A', '#7C6A9C']
+  const FINISH = ['antigua', 'clasica', 'moderna', 'mecanografiada', 'horaAzul']
+
+  it('every factory colour reads in every finish (3:1 for large spine titles)', () => {
+    for (const c of FACTORY) {
+      for (const f of FINISH) {
+        const t = spineText(c, f)
+        expect(t.ratio, `${c} ${f}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  it('the paper finish is always dark ink; the old finish prefers gold when it reads', () => {
+    expect(spineBackdrop('#C0594A', 'mecanografiada')).toBe('#eadfc6')
+    expect(spineText('#C0594A', 'mecanografiada').ink).toBe('dark')
+    const old = spineText('#7C6A9C', 'antigua')
+    expect(['gold', 'light']).toContain(old.ink)
   })
 })

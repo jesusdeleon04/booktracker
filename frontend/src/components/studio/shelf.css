@@ -1,0 +1,265 @@
+/* «Mis libros»: shelves of wood with real books. All colours come from the app's own tokens
+   (Noche and Papel) or are derived from each book's colour with color-mix. */
+
+.bookshelf {
+  --wood-hi: color-mix(in srgb, var(--brass) 48%, var(--surface-3));
+  --wood-mid: color-mix(in srgb, var(--brass) 26%, var(--surface-2));
+  --wood-lo: color-mix(in srgb, #000 38%, var(--wood-mid));
+  margin-bottom: 2rem;
+}
+
+.bookshelf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.bookshelf-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--text); /* ink, never the muted grey: it must read on Papel */
+  margin-right: 0.25rem;
+}
+.bookshelf-chips {
+  display: flex;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+}
+.bookshelf-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* the room: warm lamplight from the left, vignette at the edges */
+.shelf-room {
+  position: relative;
+  border-radius: 10px;
+  padding: 14px 12px 0;
+  background:
+    radial-gradient(ellipse 65% 80% at 10% 0%, var(--lamp), transparent 72%),
+    linear-gradient(90deg, color-mix(in srgb, #000 22%, var(--wood-mid)), transparent 6%, transparent 94%, color-mix(in srgb, #000 22%, var(--wood-mid))),
+    var(--surface);
+  box-shadow: inset 0 0 46px var(--vignette);
+}
+.shelf-unit {
+  position: relative;
+}
+.shelf-row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  min-height: 150px;
+  padding: 0 6px;
+}
+.shelf-row[data-spread="true"] {
+  justify-content: space-around;
+  gap: 0;
+  min-height: 134px;
+}
+.shelf-board {
+  height: 13px;
+  margin: 0 -12px 12px;
+  background:
+    repeating-linear-gradient(92deg, transparent 0 23px, rgba(0, 0, 0, 0.09) 23px 24px),
+    var(--wood),
+    linear-gradient(180deg, var(--wood-hi), var(--wood-mid) 38%, var(--wood-lo));
+  background-blend-mode: normal;
+  box-shadow: 0 7px 9px -3px rgba(0, 0, 0, 0.45);
+}
+.shelf-unit:last-child .shelf-board {
+  margin-bottom: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+/* a book */
+.spine {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 1px 1px;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: var(--font-display);
+  box-shadow: 3px 2px 4px rgba(0, 0, 0, 0.38);
+  transition: transform 0.25s var(--ease-book, ease), box-shadow 0.25s;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), transparent 38%, rgba(255, 255, 255, 0.06) 62%, rgba(0, 0, 0, 0.22)), var(--c);
+}
+.spine-title {
+  writing-mode: vertical-rl;
+  max-height: 88%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  position: relative;
+  z-index: 1;
+}
+/* touch target: at least 44 px wide and tall even when the spine is thin */
+.spine-hit {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: 50%;
+  width: max(100%, 44px);
+  transform: translateX(-50%);
+}
+.bookshelf:not([data-narrow="true"]) .spine-hit {
+  width: 100%;
+}
+.spine:hover {
+  transform: translateY(-4px);
+}
+.spine:focus-visible,
+.pile:focus-visible,
+.shelf-slot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* the chosen book comes forward and glows at the edge */
+.spine[data-selected="true"] {
+  transform: translateY(-10px) translateX(-1px);
+  box-shadow: 0 0 0 1.5px var(--brass), 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent), 3px 3px 6px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+}
+
+/* finishes: they follow the book's edition */
+.spine-antigua {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 30%, rgba(255, 255, 255, 0.1) 60%, rgba(0, 0, 0, 0.3)),
+    color-mix(in srgb, var(--c) 55%, #1c1008);
+}
+.spine-antigua::before,
+.spine-antigua::after,
+.spine-clasica::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-top: 1px solid #d9b45a;
+  border-bottom: 1px solid #d9b45a;
+  pointer-events: none;
+}
+.spine-antigua::before {
+  top: 9%;
+}
+.spine-antigua::after {
+  bottom: 9%;
+}
+.spine-clasica::before {
+  top: 8%;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.spine-moderna {
+  background: color-mix(in srgb, var(--c) 55%, #fff);
+}
+.spine-mecanografiada {
+  font-family: var(--font-mono);
+  background: linear-gradient(0deg, var(--c) 0 14%, #eadfc6 14%);
+}
+.spine-horaAzul {
+  background: linear-gradient(180deg, #22304f, color-mix(in srgb, var(--c) 40%, #22304f));
+}
+
+/* loose writings: a pile of sheets */
+.pile {
+  position: relative;
+  flex: none;
+  width: 74px;
+  height: 46px;
+  margin-right: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.pile::after {
+  content: "";
+  position: absolute;
+  inset: -12px -4px;
+}
+.pile i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9px;
+  background: var(--paper);
+  border: 0.5px solid rgba(0, 0, 0, 0.28);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.32);
+}
+.pile i:nth-child(1) { bottom: 0; transform: rotate(-1deg); }
+.pile i:nth-child(2) { bottom: 9px; left: 5px; transform: rotate(2deg); }
+.pile i:nth-child(3) { bottom: 18px; transform: rotate(-2deg); }
+.pile i:nth-child(4) { bottom: 27px; left: 3px; transform: rotate(1deg); }
+.pile[data-selected="true"] i:nth-child(4) {
+  box-shadow: 0 0 0 1.5px var(--brass), 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* a gap on the shelf for a new book */
+.shelf-slot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 116px;
+  margin-left: 6px;
+  border: 1.5px dashed var(--text-2);
+  border-radius: 3px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.shelf-slot:hover {
+  color: var(--text);
+  border-color: var(--text);
+}
+.shelf-slot::after {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+
+.shelf-lamp {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.shelf-caption {
+  min-height: 1.5rem;
+  margin: 0.5rem 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.shelf-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.shelf-new .field {
+  flex: 1 1 14rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spine,
+  .spine[data-selected="true"] {
+    transition: none;
+  }
+  .spine:hover {
+    transform: none;
+  }
+}

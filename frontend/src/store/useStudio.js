@@ -10,6 +10,7 @@ export const useStudio = create((set, get) => ({
   error: null,
   writings: [],
   categories: [],
+  shelf: [], // per-book extras for the shelf: edition, kind, state, cover (merged by id with `categories`)
   resume: null,
   images: null,
 
@@ -17,7 +18,7 @@ export const useStudio = create((set, get) => ({
     if (!quiet) set({ status: get().status === 'ready' ? 'ready' : 'loading', error: null })
     try {
       const data = await studioApi.overview()
-      set({ writings: data.writings, categories: data.categories, resume: data.resume, status: 'ready' })
+      set({ writings: data.writings, categories: data.categories, shelf: data.books || [], resume: data.resume, status: 'ready' })
       return data
     } catch (err) {
       set({ status: 'error', error: err.message })
