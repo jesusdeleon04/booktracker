@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRight, BookOpen, Feather, Search, TriangleAlert } from 'lucide-react'
+import { ArrowRight, Feather, Search, TriangleAlert } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import WritingCard from '../../components/studio/WritingCard'
@@ -10,11 +10,12 @@ const PublishDialog = lazy(() => import('../../components/social/PublishDialog')
 import CoverPicker from '../../components/studio/CoverPicker'
 import BookManager from '../../components/studio/BookManager'
 import BookShelf from '../../components/studio/BookShelf'
+import ChapterList from '../../components/studio/ChapterList'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
-import { studio as copy, studioBook as bookCopy } from '../../lib/copy'
+import { studio as copy } from '../../lib/copy'
 
 const SORTS = {
   updated: { label: 'Última modificación', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
@@ -105,6 +106,7 @@ export default function Studio() {
   const totalWords = writings.reduce((s, w) => s + (w.wordCount || 0), 0)
   const lastWritten = writings.reduce((m, w) => ((w.lastWrittenAt || '') > m ? w.lastWrittenAt : m), '')
   const manual = sort === 'manual' && !q && !cat
+  const chosenBook = typeof cat === 'number' ? books.find((b) => b.id === cat) : null
   const resumeWriting = resume && writings.find((w) => w.id === resume.id)
   const hasDraft = newDraft && (newDraft.content?.trim() || newDraft.title?.trim())
 
@@ -190,14 +192,10 @@ export default function Studio() {
         onManage={() => setManagerOpen(true)}
       />
 
-      {/* Toolbar */}
+      {/* Toolbar (a chosen book is read as chapters, in its own order, instead) */}
+      {!chosenBook && (
       <div className="mb-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
         <div className="flex items-center gap-2">
-          {typeof cat === 'number' && (
-            <button className="btn h-10 shrink-0 rounded-full" onClick={() => navigate(`/estudio/libro/${cat}`)} title={bookCopy.openHint}>
-              <BookOpen size={15} /> <span className="hidden sm:inline">{bookCopy.open}</span>
-            </button>
-          )}
           <div className="relative flex-1 lg:w-64 lg:flex-none">
             <Search size={15} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-3" />
             <input className="field h-10 rounded-full pl-10" placeholder="Buscar por título…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -211,6 +209,7 @@ export default function Studio() {
           </select>
         </div>
       </div>
+      )}
       {sort === 'manual' && (q || cat) && <p className="-mt-4 mb-6 text-xs text-ink-3">Quita la búsqueda y el filtro para reordenar arrastrando.</p>}
       {manual && writings.length > 1 && <p className="-mt-4 mb-6 text-xs text-ink-3">Arrastra las portadas para ordenar tu biblioteca a tu gusto.</p>}
 
@@ -246,6 +245,8 @@ export default function Studio() {
             </button>
           </div>
         </div>
+      ) : chosenBook ? (
+        <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} />
       ) : visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong p-10 text-center">
           <p className="font-display text-2xl">Ningún escrito coincide</p>

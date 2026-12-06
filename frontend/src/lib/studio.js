@@ -12,6 +12,7 @@ export const studioApi = {
   // A book is what the server still calls a category (same id): these are the book routes, twins of the older ones.
   createCategory: (data) => api.post('/studio/books', data),
   updateCategory: (id, data) => api.patch(`/studio/books/${id}`, data),
+  book: (id) => api.get(`/studio/books/${id}`),
   bookImpact: (id) => api.get(`/studio/books/${id}/impact`),
   deleteCategory: (id, { moveTo, retire } = {}) => {
     const qs = [moveTo ? `moveTo=${moveTo}` : '', retire ? 'retire=1' : ''].filter(Boolean).join('&')

@@ -95,3 +95,44 @@ describe('«Mis libros» shelf', () => {
     expect(container.querySelectorAll('.spine').length).toBe(25)
   })
 })
+
+import { MemoryRouter } from 'react-router'
+import ChapterList from '../../components/studio/ChapterList'
+import { studioApi } from '../studio'
+
+describe('the chosen book read as chapters', () => {
+  it('numbers the writings in the book order, shows words and status, and offers «Abrir libro»', async () => {
+    vi.spyOn(studioApi, 'book').mockResolvedValue({
+      categoryId: 1, kind: 'poemario', edition: 'antigua',
+      chapters: [
+        { writingId: 10, title: 'Nocturno', words: 210, included: true, guest: false, status: 'final' },
+        { writingId: 11, title: 'Marea', words: 340, included: true, guest: true, status: 'draft' },
+        { writingId: 12, title: 'Aparte', words: 5, included: false, guest: false, status: 'draft' },
+      ],
+    })
+    render(
+      <MemoryRouter>
+        <ChapterList book={{ id: 1, name: 'Poesía', kind: 'poemario', edition: 'antigua' }} refreshKey="a" />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByText('Nocturno')).toBeTruthy())
+    expect(screen.getByText(/poemario · 2 capítulos · 550 palabras · edición Antigua/)).toBeTruthy()
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0].textContent).toContain('1')
+    expect(rows[0].textContent).toContain('Terminado')
+    expect(rows[1].textContent).toContain('invitado')
+    expect(rows[2].textContent).toContain('fuera del libro')
+    expect(screen.getByRole('link', { name: /Abrir libro/ }).getAttribute('href')).toBe('/estudio/libro/1')
+    expect(document.body.textContent).not.toMatch(/categor|arrastra/i)
+  })
+
+  it('says so when the book has no chapters yet', async () => {
+    vi.spyOn(studioApi, 'book').mockResolvedValue({ categoryId: 2, chapters: [] })
+    render(
+      <MemoryRouter>
+        <ChapterList book={{ id: 2, name: 'Ideas' }} refreshKey="a" />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByText(/aún no tiene capítulos/)).toBeTruthy())
+  })
+})

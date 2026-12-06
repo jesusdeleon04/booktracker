@@ -263,3 +263,99 @@
     transform: none;
   }
 }
+
+/* the chosen book read as chapters */
+.chapters {
+  margin: 0.5rem 0 2.5rem;
+}
+.chapters-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.chapters-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.chapters-sub {
+  margin-top: 0.15rem;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.chapters-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+}
+.chapter-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.65rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.chapter-row:hover {
+  background: var(--accent-soft);
+}
+.chapter-n {
+  width: 1.6rem;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+.chapter-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.chapter-tag,
+.chapter-status,
+.chapter-words {
+  flex: none;
+  font-size: 0.74rem;
+  color: var(--text-2);
+}
+.chapter-tag {
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+.chapter-status[data-status="final"] {
+  color: var(--sage);
+}
+.chapter-status[data-status="revised"] {
+  color: var(--dusk);
+}
+.chapters-empty {
+  padding: 1.2rem 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+@media (max-width: 639px) {
+  .chapters-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .chapter-row {
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+  .chapter-title {
+    flex-basis: calc(100% - 3rem);
+  }
+  .chapter-status,
+  .chapter-words {
+    margin-left: 2.35rem;
+  }
+}
