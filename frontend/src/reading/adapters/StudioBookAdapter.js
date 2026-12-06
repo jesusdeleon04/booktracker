@@ -69,9 +69,13 @@ export default class StudioBookAdapter {
     this.#scroller.addEventListener('load', () => this.#pad(), true) // an image lands: the text reflows
     this.#scroller.addEventListener('scroll', () => this.#onScroll(), { passive: true })
     this.#scroller.addEventListener('wheel', (e) => this.#onWheel(e), { passive: false })
+    this.#fit()
     if (typeof ResizeObserver !== 'undefined') {
-      this.#ro = new ResizeObserver(() => this.#resnap())
-      this.#ro.observe(this.#scroller)
+      this.#ro = new ResizeObserver(() => {
+        this.#fit()
+        this.#resnap()
+      })
+      this.#ro.observe(this.#viewport)
     }
     requestAnimationFrame(() => {
       this.#pad()
@@ -126,6 +130,21 @@ export default class StudioBookAdapter {
     const natural = s.scrollWidth
     const pages = Math.max(1, Math.ceil((natural + this.#gap - 2) / this.#stride))
     this.#end.style.left = `${pages * this.#stride - this.#gap - 1}px`
+  }
+
+  /** Pages are a whole number of pixels wide. A fractional width (a panel of 397.5 px) makes every page
+   *  drift by that fraction, and twelve pages in the text is visibly cut at the edge. */
+  #fit() {
+    const v = this.#viewport
+    const s = this.#scroller
+    if (!v || !s) return
+    if (!this.#paged) {
+      s.style.width = ''
+      return
+    }
+    const cs = getComputedStyle(v)
+    const inner = v.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+    if (inner > 0) s.style.width = `${Math.floor(inner)}px`
   }
 
   #resnap() {
@@ -287,6 +306,7 @@ export default class StudioBookAdapter {
     if (layout && 'spread' in layout) this.#spread = !!layout.spread
     if (!this.#root) return
     this.#style()
+    this.#fit()
     this.#paint()
     // the text reflows: keep the reader where they were
     requestAnimationFrame(() => {

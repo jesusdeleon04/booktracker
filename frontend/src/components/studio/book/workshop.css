@@ -75,8 +75,19 @@
 }
 @media (min-width: 1024px) {
   .wk-grid {
-    grid-template-columns: minmax(18rem, 22rem) minmax(20rem, 24rem) minmax(0, 1fr);
+    grid-template-columns: var(--wk-side, 20rem) var(--wk-side, 20rem) minmax(0, 1fr);
   }
+  .wk-grid {
+    --wk-side: 20rem;
+  }
+}
+/* from 1440 the preview has room for two pages (≥760 px) with both side panels open */
+@media (min-width: 1440px) {
+  .wk-grid {
+    --wk-side: 19rem;
+  }
+}
+@media (min-width: 1024px) {
   .wk[data-view='board'] .wk-grid {
     grid-template-columns: minmax(24rem, 1.3fr) minmax(19rem, 22rem) minmax(0, 1fr);
   }
@@ -268,11 +279,14 @@
 }
 .wk-level {
   display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.68rem;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
   line-height: 1.2;
 }
 .wk-title {

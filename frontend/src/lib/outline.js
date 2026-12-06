@@ -64,10 +64,11 @@ export function find(tree, key, parent = null, depth = 1) {
 }
 
 /** Rows in reading order. Children of a collapsed section are left out. */
-export function flatten(tree, collapsed = new Set(), depth = 1, parent = null, out = []) {
+export function flatten(tree, collapsed = new Set(), depth = 1, parent = null, out = [], hiddenAbove = false) {
   ;(tree || []).forEach((node, index) => {
-    out.push({ key: node.key, node, depth, parentKey: parent?.key ?? null, parentTitle: parent?.title ?? '', index, count: tree.length })
-    if (node.kind === 'section' && !collapsed.has(node.key)) flatten(node.children, collapsed, depth + 1, node, out)
+    const hidden = hiddenAbove || node.included === false // a section left out takes its subtree with it
+    out.push({ key: node.key, node, depth, parentKey: parent?.key ?? null, parentTitle: parent?.title ?? '', index, count: tree.length, hidden })
+    if (node.kind === 'section' && !collapsed.has(node.key)) flatten(node.children, collapsed, depth + 1, node, out, hidden)
   })
   return out
 }

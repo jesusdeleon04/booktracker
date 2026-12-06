@@ -204,3 +204,9 @@ describe('where a drop lands', () => {
     expect(ancestors(t, 'i103')).toEqual(['i1', 'i2'])
   })
 })
+
+it('flatten marks what a left-out section hides', () => {
+  const t = update(book(), 'i2', { included: false })
+  const rows = flatten(t)
+  expect(rows.filter((r) => r.hidden).map((r) => r.node.title)).toEqual(['Capítulo', 'E2', 'E3'])
+})

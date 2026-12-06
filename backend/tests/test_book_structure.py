@@ -163,3 +163,31 @@ def test_a_hundred_chapters_in_three_parts_save_in_one_go(app, c):
     assert after == before
     size = len(json.dumps(s2))
     assert size < 120_000, size  # the sheet is titles, counts and short excerpts: never the whole text
+
+
+def test_atlas_contract_guarantees(app, c):
+    """docs/atlas-contrato.md, «Guardar solo la estructura»: moving never changes ids nor the text of a writing."""
+    book = new_book(c, "Contrato")["id"]
+    ws = [write(c, t, book) for t in ("Uno", "Dos", "Tres", "Cuatro")]
+    with app.app_context():
+        texts = {w.id: (w.content, w.version) for w in Writing.query.filter(Writing.id.in_([x["id"] for x in ws])).all()}
+    s = data(structure(c, book, [{"kind": "section", "title": "I", "children": [leaf(ws[0]), {"kind": "section", "title": "I.1", "children": [leaf(ws[1])]}]},
+                                 leaf(ws[2]), {**leaf(ws[3]), "extra": {"summary": "Resumen", "atlas": {"k": 1}}}], 0))
+    ids = set(ids_of(s["items"]))
+    part, three, four = s["items"]
+    chap = part["children"][1]
+    # outdent a scene, indent a chapter into a part, reorder the first level, exclude a section
+    moves = [
+        [{**part, "children": [part["children"][0], {**chap, "children": []}, chap["children"][0]]}, three, four],
+        [four, {**part, "included": False, "children": [part["children"][0], {**chap, "children": [three]}, chap["children"][0]]}],
+    ]
+    v = s["version"]
+    for m in moves:
+        r = data(structure(c, book, m, v))
+        v = r["version"]
+        assert set(ids_of(r["items"])) == ids
+    assert r["items"][0]["extra"] == {"summary": "Resumen", "atlas": {"k": 1}}
+    with app.app_context():
+        assert {w.id: (w.content, w.version) for w in Writing.query.filter(Writing.id.in_(list(texts))).all()} == texts
+    # labels are derived, never stored: nothing in a row says «part» or «scene»
+    assert set(BookItem.__table__.columns.keys()) >= {"kind", "parent_id"} and "label" not in BookItem.__table__.columns.keys()

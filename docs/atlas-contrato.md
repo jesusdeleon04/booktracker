@@ -23,16 +23,36 @@ Qué puede dar por cierto el Atlas (personajes, lugares, línea temporal…) sob
 - Orden de lectura: `position` dentro de cada padre, luego `id`. `included = false` deja fuera ese elemento y todo lo que cuelga de él.
 - Un libro **sin filas** en `book_items` sigue en el modo antiguo: orden en la ficha (`studio_books.chapters`, JSON) y escritos propios al final. El paso a `book_items` ocurre la primera vez que la persona guarda la estructura; no hay relleno masivo al arrancar. El Atlas debe leer la estructura a través de la API (`GET /api/studio/books/<id>`, campo `items` o `null`; y `chapters`, la lista plana siempre presente), no directamente del JSON antiguo.
 
+### Guardar solo la estructura (taller del libro, E3/E4)
+
+- `PUT /api/studio/books/<id>/structure` con `{items, baseVersion}` (y su gemela `/api/studio/categories/<id>/structure`) cambia **solo** el árbol: orden, anidado, `included`, títulos de sección y `extra` de cada elemento. No lee ni toca el título, los preliminares, la portada ni nada más de la ficha. Sube `studio_books.version` igual que la ficha completa.
+- `baseVersion` es obligatorio: si no coincide, 409 con la ficha actual (`sheet`, árbol incluido). Nunca hay una escritura a ciegas.
+- **Reordenar, mover de parte, sangrar o sacar no cambia ningún id**: ni `book_items.id` ni `writing_id`. Un elemento solo pierde su id si se quita del índice (y entonces sus anclas de elemento caen en cascada, como dice §5).
+- Quitar un escrito del índice **no lo borra**. Si es propio del libro queda «sin colocar» (campo `unplaced` de la ficha) y se sigue leyendo al final del libro hasta que vuelva a tener sitio. Un invitado quitado deja de estar en el libro (su escrito sigue en el suyo).
+- Profundidad 4 → 422. Un escrito repetido aparece una sola vez (gana el primer sitio). Un escrito de otra persona → 400.
+- Las filas de `book_items` de un tipo que este código no conoce **sobreviven** a un guardado de la estructura.
+
+### Lo que la ficha devuelve además (sin cambios de esquema)
+
+- Cada nodo lleva su `extra` tal cual está guardado; quien guarda el árbol lo devuelve igual, así que las claves del Atlas no se pierden al reordenar.
+- `excerpt` por escrito: el principio del texto (≈140 caracteres, sin las líneas de imagen o audio), leído de los primeros 600 caracteres del escrito, nunca del texto entero. Es un dato derivado: no se guarda.
+- `unplaced`: los escritos propios del libro que no están en el árbol (`[]` mientras el libro sigue en el modo antiguo).
+
+### Etiquetas por nivel (derivadas, nunca guardadas)
+
+La interfaz llama a cada elemento según dónde está, no según algo guardado: una sección en el nivel 1 es una **Parte**; una sección en el nivel 2 es un **Capítulo**; un escrito en el nivel 1 o 2 es un **Capítulo**; un escrito en el nivel 3 es una **Escena**. El Atlas no debe guardar ni esperar esas etiquetas: se calculan con `kind` y la profundidad.
+
 ## 3. Campos reservados
 
 - `studio_books.extra`, `book_items.extra`: JSON en texto, libre para quien lo necesite. **Se lee y se conserva tal cual**: quien no entienda una clave la ignora y no la borra.
+- `book_items.extra.summary`: el resumen que la persona escribe para la ficha de un capítulo (hasta 160 caracteres, lo limita la interfaz). Es del escritor: el Atlas puede leerlo, no escribirlo.
 - `studio_books.work_id`: reservado para agrupar libros en una obra mayor. Hoy siempre NULL.
 - `studio_books.kind` (novela, poemario…), `studio_books.state` (idea, escribiendo, revisando, terminado).
 - `studio_writings.kind` (poema, cuento, ensayo…), `studio_writings.tags` (JSON, lista de etiquetas), `studio_writings.status` (`draft` | `revised` | `final`).
 
 ## 4. Lo que el Atlas no hace
 
-- **No escribe dentro del texto de los escritos.** Ni marcas, ni menciones incrustadas. El texto es del escritor.
+- **No escribe dentro del texto de los escritos.** Ni marcas, ni menciones incrustadas. El texto es del escritor. Tampoco lo hace el taller del libro: reordenar o resumir nunca toca `studio_writings.content`.
 - No guarda nada suyo en `book_items` ni en `studio_books`: usa tablas propias.
 - Las menciones, personajes, lugares y cronología del Atlas se anclan con claves foráneas a `book_id`, `writing_id` y, si procede, `item_id` (`book_items.id`), cada una con la política de borrado que corresponda (abajo). Una mención por posición dentro del texto debe llevar además la versión del escrito (`studio_writings.version`, que solo sube al cambiar el texto) para saber si el texto se movió.
 - Las copias congeladas (`book_copies`, publicaciones y obsequios) **no son un ancla**: no dependen del estudio y no se modifican nunca desde fuera.
@@ -49,4 +69,4 @@ Qué puede dar por cierto el Atlas (personajes, lugares, línea temporal…) sob
 
 ## 6. Rutas (por si hace falta nombrarlas)
 
-`/api/studio/books` (lista), `/api/studio/books/<id>` (ficha, estructura), `/api/studio/books/<id>/read` (libro ensamblado), `/api/studio/books/<id>/impact`, `/api/studio/writings/<id>/books`. Las rutas antiguas `/api/studio/categories…` siguen respondiendo y hacen lo mismo; en los cuerpos, `bookId` es el nombre nuevo de `categoryId` y se aceptan ambos.
+`/api/studio/books` (lista), `/api/studio/books/<id>` (ficha, estructura), `/api/studio/books/<id>/structure` (solo el árbol), `/api/studio/books/<id>/read` (libro ensamblado), `/api/studio/books/<id>/impact`, `/api/studio/writings/<id>/books`. Las rutas antiguas `/api/studio/categories…` siguen respondiendo y hacen lo mismo; en los cuerpos, `bookId` es el nombre nuevo de `categoryId` y se aceptan ambos.

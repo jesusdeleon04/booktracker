@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, CornerDownRight, CornerUpLeft, Folder
 import MenuButton from './MenuButton'
 import { usePointerDrag, zoneOf } from './usePointerDrag'
 import {
-  addSection, ancestors, dropPlace, find, flatten, indent, isHidden, levelName, moveStep, moveTo, outdent, place, remove, update, where,
+  addSection, ancestors, dropPlace, find, flatten, indent, levelName, moveStep, moveTo, outdent, place, remove, update, where,
 } from '../../../lib/outline'
 import { studioBook as copy } from '../../../lib/copy'
 
@@ -158,7 +158,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
               const n = r.node
               const name = copy.levels[levelName(n, r.depth)]
               const title = titleOf(n)
-              const hidden = isHidden(view, n.key)
+              const hidden = r.hidden
               const dropHere = over?.rowKey === n.key ? over : null
               const isGrab = grab?.key === n.key
               const kids = n.kind === 'section' ? n.children.length : 0
