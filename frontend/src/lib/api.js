@@ -1,6 +1,7 @@
 // Thin fetch wrapper around the Booktracker API (/api is proxied to Flask in dev).
 import { supabase } from './supabase'
 import { errors, upload as uploadCopy } from './copy'
+import { uploadLimitMb } from './bookUpload'
 
 let cachedToken = null
 if (supabase) {
@@ -110,7 +111,8 @@ export const bookFiles = {
           /* not json */
         }
         if (xhr.status >= 200 && xhr.status < 300 && payload?.ok) resolve({ ...payload.data, created: xhr.status === 201 })
-        else reject(new ApiError(payload?.error || uploadCopy.failure(xhr.status), xhr.status, payload))
+        // A 413 without JSON comes from the platform in front (Cloud Run cuts requests at 32 MiB).
+        else reject(new ApiError(payload?.error || uploadCopy.failure(xhr.status, uploadLimitMb()), xhr.status, payload))
       }
       signal?.addEventListener('abort', () => xhr.abort())
       xhr.send(form)
@@ -127,7 +129,8 @@ export const bookFiles = {
   async fetchFile(bookId, { signal, onProgress } = {}) {
     const res = await fetch(`/api/books/${bookId}/file`, { signal, headers: await freshAuthHeaders() })
     if (!res.ok) throw new ApiError(res.status === 404 ? 'Este libro no tiene archivo.' : errors.server, res.status)
-    const total = Number(res.headers.get('Content-Length')) || 0
+    // Big files arrive in chunks without Content-Length; the server then sends the size in X-Content-Length.
+    const total = Number(res.headers.get('Content-Length')) || Number(res.headers.get('X-Content-Length')) || 0
     if (!res.body || !onProgress || !total) return res.blob()
     const reader = res.body.getReader()
     const chunks = []

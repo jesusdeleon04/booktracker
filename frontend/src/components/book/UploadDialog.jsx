@@ -4,7 +4,7 @@ import { AlertCircle, BookOpen, Check, FileUp, Loader2, UploadCloud, X } from 'l
 import { Dialog } from '../ui/Dialog'
 import { ApiError, bookFiles } from '../../lib/api'
 import { useStore } from '../../store/useStore'
-import { ACCEPT, MAX_UPLOAD_MB, isPdf, pdfMetadata, precheck } from '../../lib/bookUpload'
+import { ACCEPT, isPdf, pdfMetadata, precheck, uploadLimitMb } from '../../lib/bookUpload'
 import { upload as copy } from '../../lib/copy'
 
 let seq = 0
@@ -45,7 +45,7 @@ export default function UploadDialog({ open, onClose, initialFiles }) {
       })
       if (!fresh.length) return
       setItems((list) => [...list, ...fresh])
-      // One at a time: friendlier to a small server than ten simultaneous 50 MB bodies.
+      // One at a time: friendlier to a small server than ten simultaneous big bodies.
       fresh.filter((i) => i.state === 'queued').forEach((i) => (queue.current = queue.current.then(() => run(i))))
     },
     [run],
@@ -83,7 +83,7 @@ export default function UploadDialog({ open, onClose, initialFiles }) {
       >
         <UploadCloud size={30} className="text-accent" />
         <p className="font-display text-xl">{copy.drop}</p>
-        <p className="max-w-md text-sm text-ink-2">{copy.hint(MAX_UPLOAD_MB)}</p>
+        <p className="max-w-md text-sm text-ink-2">{copy.hint(uploadLimitMb())}</p>
         <button className="btn btn-primary" onClick={() => input.current?.click()}>
           <FileUp size={16} /> {copy.choose}
         </button>

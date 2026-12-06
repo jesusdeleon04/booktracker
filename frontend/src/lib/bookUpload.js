@@ -1,17 +1,29 @@
 // What the browser checks before sending a book, and what only it can read (PDF title and cover).
 // The server never trusts any of this: it judges the bytes again.
 
-export const MAX_UPLOAD_MB = 50
-export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+// The server's limit (MAX_UPLOAD_MB) arrives with /api/config; 50 until then. On Cloud Run it is 30.
+export const DEFAULT_UPLOAD_MB = 50
+let limitMb = DEFAULT_UPLOAD_MB
 export const ACCEPT = '.epub,.pdf,.mobi,.azw3,.azw,.fb2,application/epub+zip,application/pdf'
 
 const EXT = /\.(epub|pdf|mobi|azw3?|fb2)$/i
+
+/** The largest book (MB) the server accepts. */
+export function uploadLimitMb() {
+  return limitMb
+}
+
+/** Set from /api/config; anything that is not a positive number keeps the default. */
+export function setUploadLimitMb(mb) {
+  const n = Number(mb)
+  limitMb = Number.isFinite(n) && n > 0 ? n : DEFAULT_UPLOAD_MB
+}
 
 /** Cheap pre-flight (extension and size) so an obvious mistake never travels. */
 export function precheck(file) {
   if (!EXT.test(file.name)) return 'Solo se admiten EPUB, PDF, MOBI/AZW3 y FB2.'
   if (file.size === 0) return 'El archivo está vacío.'
-  if (file.size > MAX_UPLOAD_BYTES) return `Pesa más de ${MAX_UPLOAD_MB} MB.`
+  if (file.size > limitMb * 1024 * 1024) return `Pesa más de ${limitMb} MB, el máximo que admite el servidor.`
   return null
 }
 

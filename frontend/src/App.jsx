@@ -5,6 +5,7 @@ import { RefreshCw } from 'lucide-react'
 import { useStore } from './store/useStore'
 import { usePoetry } from './store/usePoetry'
 import { api } from './lib/api'
+import { setUploadLimitMb } from './lib/bookUpload'
 import { supabase } from './lib/supabase'
 import LoginScreen from './components/auth/LoginScreen'
 import AppShell, { Wordmark } from './components/layout/AppShell'
@@ -101,6 +102,7 @@ export default function App() {
       .then((c) => {
         // The Tertulia (friends, letters) only exists with real accounts.
         useStore.setState({ authRequired: !!c.authRequired })
+        setUploadLimitMb(c.maxUploadMb) // the upload dialog warns before sending a book the server would refuse
         setCfg(c)
       })
   }, [])

@@ -365,11 +365,13 @@ export const errors = {
 
 export const upload = {
   // What a failed upload says when the server did not answer in JSON (a proxy or an old server).
-  failure: (status) =>
+  failure: (status, limitMb) =>
     status === 404 || status === 405
       ? 'El servidor no reconoce la subida de libros: lo que está en marcha es una versión anterior. Reinícialo o vuelve a desplegarlo.'
       : status === 413
-        ? 'El archivo supera el límite que admite el servidor.'
+        ? limitMb
+          ? `El archivo supera el máximo de ${limitMb} MB que admite el servidor.`
+          : 'El archivo supera el límite que admite el servidor.'
         : status === 502 || status === 503 || status === 504
           ? `El servidor no respondió a tiempo (código ${status}). Si el archivo es grande, inténtalo otra vez; si se repite, avisa a quien administra el servidor.`
           : `El servidor respondió con un error (${status}).`,
