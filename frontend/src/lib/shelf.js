@@ -35,6 +35,12 @@ export function finishOf(edition) {
   return FINISHES.includes(edition) ? edition : 'clasica'
 }
 
+/** Books are drawn a little larger on wide screens, so a shelf does not look empty. */
+export function spineScale(width) {
+  const w = Number(width) || 0
+  return w >= 1024 ? 1.3 : w >= 640 ? 1.15 : 1.1
+}
+
 /** How many books fit on one shelf for a given width: 3–5 on a phone, 6–10 on a desk. */
 export function perShelf(width) {
   const w = Number(width) || 0

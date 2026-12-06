@@ -1,13 +1,13 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
-import { finishOf, perShelf, spineHeight, spineText, spineThickness, toShelves } from '../../lib/shelf'
+import { finishOf, perShelf, spineHeight, spineScale, spineText, spineThickness, toShelves } from '../../lib/shelf'
 import { shelf as copy } from '../../lib/copy'
 import './shelf.css'
 
 export const LOOSE = 'loose'
 
 /** One book standing on a shelf, spine towards the person. It is a button: the shelf is a filter. */
-const Spine = memo(function Spine({ book, selected, tabbable, onPick, onFocusItem }) {
+const Spine = memo(function Spine({ book, scale, selected, tabbable, onPick, onFocusItem }) {
   const finish = finishOf(book.edition)
   const ink = spineText(book.color, finish, book.look?.text)
   const label = copy.spineLabel(book.name, book.kind, book.count)
@@ -21,7 +21,7 @@ const Spine = memo(function Spine({ book, selected, tabbable, onPick, onFocusIte
       aria-label={label}
       title={book.name}
       tabIndex={tabbable ? 0 : -1}
-      style={{ '--c': book.color, '--ink': ink.hex, width: spineThickness(book.count), height: spineHeight(book.id) }}
+      style={{ '--c': book.color, '--ink': ink.hex, '--fs': `${Math.round(11.5 * scale * 10) / 10}px`, width: Math.round(spineThickness(book.count) * scale), height: Math.round(spineHeight(book.id) * scale) }}
       onClick={() => onPick(book.id)}
       onFocus={() => onFocusItem(book.id)}
     >
@@ -85,13 +85,15 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
   const showPile = looseCount > 0 || selected === LOOSE
   const size = perShelf(width)
   const narrow = width < 640
+  const scale = spineScale(width)
 
+  // `size` counts books only: the pile of sheets rides on the first shelf and the gap on the last one
   const rows = useMemo(() => {
-    const items = []
-    if (showPile) items.push({ key: LOOSE, pile: true })
-    for (const b of books) items.push({ key: b.id, book: b })
-    items.push({ key: 'slot', slot: true })
-    return toShelves(items, size)
+    const shelves = toShelves(books.map((b) => ({ key: b.id, book: b })), size)
+    if (shelves.length === 0) shelves.push([])
+    if (showPile) shelves[0] = [{ key: LOOSE, pile: true }, ...shelves[0]]
+    shelves[shelves.length - 1] = [...shelves[shelves.length - 1], { key: 'slot', slot: true }]
+    return shelves
   }, [books, showPile, size])
 
   const order = useMemo(() => rows.flat().map((i) => i.key), [rows])
@@ -161,7 +163,7 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
       <div className="shelf-room" onKeyDown={onKeyDown}>
         {rows.map((row, r) => (
           <div key={r} className="shelf-unit">
-            <div className="shelf-row" data-spread={narrow}>
+            <div className="shelf-row" data-spread={narrow} style={{ minHeight: Math.round(150 * scale) }}>
               {row.map((item) =>
                 item.pile ? (
                   <Pile key="pile" count={looseCount} selected={selected === LOOSE} tabbable={activeKey === LOOSE} onPick={pick} onFocusItem={setFocusKey} />
@@ -170,6 +172,7 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
                     key="slot"
                     type="button"
                     className="shelf-slot"
+                    style={{ height: Math.round(116 * scale) }}
                     data-shelf-item="slot"
                     aria-label={copy.newBook}
                     title={copy.slot}
@@ -180,7 +183,7 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
                     <Plus size={18} aria-hidden="true" />
                   </button>
                 ) : (
-                  <Spine key={item.key} book={item.book} selected={selected === item.key} tabbable={activeKey === item.key} onPick={pick} onFocusItem={setFocusKey} />
+                  <Spine key={item.key} book={item.book} scale={scale} selected={selected === item.key} tabbable={activeKey === item.key} onPick={pick} onFocusItem={setFocusKey} />
                 ),
               )}
               {r === 0 && width >= 1024 && <Lamp />}

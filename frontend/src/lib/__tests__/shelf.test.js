@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  contrastRatio, finishOf, hashId, parseHex, perShelf, spineBackdrop, spineHeight, spineInk, spineText, spineThickness, toShelves,
+  contrastRatio, finishOf, hashId, parseHex, perShelf, spineBackdrop, spineScale, spineHeight, spineInk, spineText, spineThickness, toShelves,
 } from '../shelf'
 
 describe('spines are stable and proportional', () => {
@@ -36,6 +36,11 @@ describe('shelves', () => {
     expect(perShelf(700)).toBe(8)
     expect(perShelf(1400)).toBe(10)
     expect(perShelf(0)).toBe(3)
+  })
+
+  it('draws books larger as the screen grows', () => {
+    expect(spineScale(390)).toBeLessThan(spineScale(800))
+    expect(spineScale(800)).toBeLessThan(spineScale(1300))
   })
 
   it('splits in order and never loses a book', () => {

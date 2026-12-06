@@ -130,7 +130,7 @@ export default function Studio() {
 
   return (
     <div>
-      <header className="relative mb-10 grid gap-8 md:mb-14 lg:grid-cols-[1fr_auto] lg:items-end">
+      <header className="relative mb-10 grid overflow-x-clip gap-8 md:mb-14 lg:grid-cols-[1fr_auto] lg:items-end">
         <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-80 w-[46rem] -translate-x-1/2 bg-[radial-gradient(closest-side,rgba(244,176,88,0.16),transparent)]" aria-hidden="true" />
         <div>
           <p className="kicker mb-3">{copy.kicker}</p>
