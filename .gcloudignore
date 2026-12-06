@@ -1,0 +1,17 @@
+# What `gcloud builds submit` does NOT upload (same spirit as .dockerignore).
+.gcloudignore
+.git
+.gitignore
+.github
+.claude
+**/node_modules
+frontend/dist
+backend/data
+backend/.env
+frontend/.env.local
+*.local
+old_app
+books.db
+**/__pycache__
+**/*.pyc
+.pytest_cache
