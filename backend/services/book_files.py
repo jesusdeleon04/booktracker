@@ -124,11 +124,13 @@ def content_disposition(filename, ext):
 # ─── receiving a file ────────────────────────────────────────────────────────
 
 
-def spool_upload(file_storage):
+def spool_upload(file_storage, limit=None):
     """Copy the upload to a temp file in chunks (never all in RAM) and hash it.
 
-    Returns (path, sha256, size). Raises InvalidFile when over the limit.
+    Returns (path, sha256, size). Raises InvalidFile when over the limit (`limit` bytes; books by default).
     """
+    max_bytes = limit or MAX_UPLOAD_BYTES
+    max_mb = max(1, max_bytes // (1024 * 1024))
     fd, path = tempfile.mkstemp(prefix="bt-upload-")
     digest = hashlib.sha256()
     size = 0
@@ -139,8 +141,8 @@ def spool_upload(file_storage):
                 if not chunk:
                     break
                 size += len(chunk)
-                if size > MAX_UPLOAD_BYTES:
-                    raise InvalidFile(f"El archivo supera el máximo de {MAX_UPLOAD_MB} MB.")
+                if size > max_bytes:
+                    raise InvalidFile(f"El archivo supera el máximo de {max_mb} MB.")
                 digest.update(chunk)
                 out.write(chunk)
     except Exception:
@@ -226,9 +228,12 @@ class LocalStorage:
 
     name = "local"
 
+    def __init__(self, root=None):
+        self.root = root or LOCAL_ROOT
+
     def _path(self, key):
-        path = os.path.normpath(os.path.join(LOCAL_ROOT, *key.split("/")))
-        if not path.startswith(os.path.normpath(LOCAL_ROOT) + os.sep):
+        path = os.path.normpath(os.path.join(self.root, *key.split("/")))
+        if not path.startswith(os.path.normpath(self.root) + os.sep):
             raise ValueError("bad key")
         return path
 
@@ -256,8 +261,9 @@ class SupabaseStorage:
 
     name = "supabase"
 
-    def __init__(self, token):
+    def __init__(self, token, bucket=None):
         self.token = token
+        self.bucket = bucket or BUCKET
 
     def _url(self, key, read=False):
         if not config.SUPABASE_URL or not config.SUPABASE_PUBLISHABLE_KEY:
@@ -265,7 +271,7 @@ class SupabaseStorage:
         if not self.token:
             raise StorageError(401, "Tu sesión no llegó al servidor. Vuelve a iniciar sesión e inténtalo de nuevo.")
         # reads of a private bucket go through the "authenticated" route; writes and deletes use the plain one
-        return f"{config.SUPABASE_URL}/storage/v1/object/{'authenticated/' if read else ''}{BUCKET}/{key}"
+        return f"{config.SUPABASE_URL}/storage/v1/object/{'authenticated/' if read else ''}{self.bucket}/{key}"
 
     def _headers(self, **extra):
         return {"Authorization": f"Bearer {self.token}", "apikey": config.SUPABASE_PUBLISHABLE_KEY, **extra}
@@ -280,7 +286,7 @@ class SupabaseStorage:
         except requests.RequestException:
             raise StorageError(503, "No se pudo contactar con Supabase Storage. Inténtalo de nuevo en un momento.")
         if res.status_code >= 300:
-            raise explain_storage_error(res.status_code, res.text)
+            raise explain_storage_error(res.status_code, res.text, self.bucket)
 
     def delete(self, key):
         try:
@@ -305,7 +311,7 @@ class SupabaseStorage:
             raise StorageError(503, "No se pudo contactar con Supabase Storage.")
 
 
-def explain_storage_error(status, body):
+def explain_storage_error(status, body, bucket=None):
     """What Supabase Storage said, as a message for the reader (no secrets: only its own error text)."""
     try:
         data = json.loads(body)
@@ -314,17 +320,20 @@ def explain_storage_error(status, body):
         detail = ""
     detail = re.sub(r"\s+", " ", detail)[:160]
     low = detail.lower()
+    bucket = bucket or BUCKET
+    migration = "20261207120000_studio_audio.sql" if bucket == "studio-audio" else "20261206120000_book_files.sql"
+    limit = "15 MB" if bucket == "studio-audio" else "50 MB"
     if status == 404 and "bucket" in low:
-        return StorageError(503, f"El bucket «{BUCKET}» no existe en Supabase. Aplica la migración 20261206120000_book_files.sql. (Supabase: {detail})")
+        return StorageError(503, f"El bucket «{bucket}» no existe en Supabase. Aplica la migración {migration}. (Supabase: {detail})")
     if status in (401,) or "jwt" in low or "expired" in low:
         return StorageError(401, "Tu sesión de Supabase caducó o no es válida. Vuelve a iniciar sesión e inténtalo de nuevo.")
     if status == 403 or "row-level security" in low or "policy" in low or "unauthorized" in low:
-        return StorageError(403, f"Supabase no permitió guardar el archivo: faltan o no coinciden las políticas del bucket «{BUCKET}» "
-                                 f"(migración 20261206120000_book_files.sql). (Supabase: {detail or status})")
+        return StorageError(403, f"Supabase no permitió guardar el archivo: faltan o no coinciden las políticas del bucket «{bucket}» "
+                                 f"(migración {migration}). (Supabase: {detail or status})")
     if status == 413 or "too large" in low or "maximum allowed size" in low:
-        return StorageError(413, f"El archivo supera el tamaño máximo que admite el bucket «{BUCKET}» (50 MB).")
+        return StorageError(413, f"El archivo supera el tamaño máximo que admite el bucket «{bucket}» ({limit}).")
     if status == 415 or "mime" in low:
-        return StorageError(415, f"El bucket «{BUCKET}» no admite este tipo de archivo. (Supabase: {detail})")
+        return StorageError(415, f"El bucket «{bucket}» no admite este tipo de archivo. (Supabase: {detail})")
     return StorageError(502, f"Supabase Storage respondió {status}{': ' + detail if detail else ''}.")
 
 

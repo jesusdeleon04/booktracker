@@ -19,6 +19,7 @@ from flask import Blueprint, Response, request, send_from_directory
 import config
 from models import StudioCategory, StudioImage, Writing, db
 from services import signals
+from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
 from services.users import current_user
 
@@ -70,6 +71,7 @@ def _image_dict(img):
         return None
     return {
         "id": img.id,
+        "token": img.token,  # what a marker line inside a writing refers to
         # Images are shown with <img>, which can't send a login header: they use an
         # unguessable per-image URL instead (older local files keep the id URL).
         "url": f"/api/studio/media/{img.token}" if img.token else f"/api/studio/images/{img.id}/file",
@@ -80,7 +82,7 @@ def _image_dict(img):
 
 
 def _excerpt(text, length=600):
-    text = (text or "").strip()
+    text = strip_media(text).strip()
     return text[:length]
 
 
@@ -162,8 +164,9 @@ def _fallback_category(user):
 
 def _apply_text(w, content):
     w.content = content
-    w.word_count = len(_WORD_RE.findall(content))
-    w.char_count = len(content)
+    plain = strip_media(content)  # an image or an audio is a marker line: only the text counts
+    w.word_count = count_words(content)
+    w.char_count = len(plain)
 
 
 # ─── overview ────────────────────────────────────────────────────────────────
@@ -182,9 +185,9 @@ def studio_overview():
     resume = None
     if writings:
         last = max(writings, key=lambda w: w.last_written_at or w.updated_at or datetime.min)
-        if (last.content or "").strip():
+        if strip_media(last.content).strip():
             caret = max(0, min(last.caret or len(last.content), len(last.content)))
-            before = last.content[:caret]
+            before = strip_media(last.content[:caret])
             resume = {"id": last.id, "before": before[-260:], "atEnd": caret >= len(last.content.rstrip())}
     return ok({
         "writings": [_summary(w, images) for w in writings],
@@ -434,7 +437,11 @@ def list_images():
     used = {}
     for w in Writing.query.filter(Writing.user_id == user.id, Writing.cover_image_id.isnot(None)).all():
         used[w.cover_image_id] = used.get(w.cover_image_id, 0) + 1
-    return ok([{**_image_dict(i), "usedBy": used.get(i.id, 0)} for i in imgs])
+    placed = {}  # token -> writings that hold it as a picture inside the text
+    for (content,) in db.session.query(Writing.content).filter(Writing.user_id == user.id, Writing.content.contains("[[imagen:")).all():
+        for token in set(media_tokens(content, "imagen")):
+            placed[token] = placed.get(token, 0) + 1
+    return ok([{**_image_dict(i), "usedBy": used.get(i.id, 0) + placed.get(i.token, 0)} for i in imgs])
 
 
 @bp.post("/api/studio/images")
@@ -462,6 +469,19 @@ def upload_image():
     db.session.add(img)
     db.session.commit()
     return ok({**_image_dict(img), "usedBy": 0}, 201)
+
+
+@bp.get("/api/studio/media-size")
+def media_size():
+    """How heavy the studio's media would make a backup (shown before exporting with them)."""
+    from models import StudioAudio
+
+    user = current_user()
+    images = db.session.query(db.func.coalesce(db.func.sum(StudioImage.size_bytes), 0)).filter(StudioImage.user_id == user.id).scalar()
+    audios = db.session.query(db.func.coalesce(db.func.sum(StudioAudio.size_bytes), 0)).filter(StudioAudio.user_id == user.id).scalar()
+    limit = 32 * 1024 * 1024  # the app-wide request limit: a bigger backup can be exported but not imported back
+    # base64 makes the bytes a third bigger
+    return ok({"images": int(images), "audio": int(audios), "estimatedBackup": int((images + audios) * 4 / 3), "importLimit": limit})
 
 
 @bp.get("/api/studio/media/<token>")
@@ -492,9 +512,11 @@ def delete_image(image_id):
     img = StudioImage.query.filter_by(id=image_id, user_id=user.id).first()
     if not img:
         return fail("Imagen no encontrada.", 404)
-    in_use = Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).count()
+    covers = Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).count()
+    placed = Writing.query.filter(Writing.user_id == user.id, Writing.content.contains(f"[[imagen:{img.token}")).count() if img.token else 0
+    in_use = covers + placed
     if in_use and not request.args.get("force"):
-        return fail(f"Esta imagen es la portada de {in_use} escrito(s).", 409, usedBy=in_use)
+        return fail(f"Esta imagen se usa en {in_use} escrito(s).", 409, usedBy=in_use)
     Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).update({"cover_image_id": None})
     path = os.path.join(UPLOAD_DIR, img.filename)
     db.session.delete(img)
@@ -519,23 +541,26 @@ def _image_bytes(img):
         return None
 
 
-def export_studio(user, with_images=False):
+def export_studio(user, with_images=False, with_audio=False):
     cats = _categories(user)
     images = []
     if with_images:
         for img in StudioImage.query.filter_by(user_id=user.id).order_by(StudioImage.id).all():
             blob = _image_bytes(img)
             if blob:
-                images.append({"id": img.id, "mime": img.mime, "width": img.width, "height": img.height,
+                images.append({"id": img.id, "token": img.token, "mime": img.mime, "width": img.width, "height": img.height,
                                "data": base64.b64encode(blob).decode("ascii")})
+    from .studio_audio import export_audio
+
     return {
         "images": images,
+        "audios": export_audio(user, with_bytes=with_audio),
         "categories": [{"id": c.id, "name": c.name, "color": c.color, "position": c.position} for c in cats],
         "writings": [
             {**_full(w), "coverImageId": w.cover_image_id}
             for w in Writing.query.filter_by(user_id=user.id).order_by(Writing.position).all()
         ],
-        "note": "Las portadas van dentro de «images» (base64) cuando la copia se exporta con imágenes.",
+        "note": "Las imágenes van dentro de «images» y los audios dentro de «audios» (base64) cuando la copia se exporta con ellos.",
     }
 
 
@@ -545,6 +570,7 @@ def import_studio(user, data):
     StudioCategory.query.filter_by(user_id=user.id).delete()
     db.session.flush()
     img_map = {}
+    token_map = {}  # old media token -> new token, so the marker lines of the writings keep working
     for im in data.get("images") or []:
         try:
             blob = base64.b64decode(im.get("data") or "", validate=True)
@@ -558,6 +584,11 @@ def import_studio(user, data):
         db.session.add(row)
         db.session.flush()
         img_map[im.get("id")] = row.id
+        if im.get("token"):
+            token_map[im["token"]] = row.token
+    from .studio_audio import import_audio
+
+    token_map.update(import_audio(user, data.get("audios")))
     id_map = {}
     for i, c in enumerate(data.get("categories") or []):
         cat = StudioCategory(user_id=user.id, name=_clean_name(c.get("name")) or "Sin nombre",
@@ -583,7 +614,7 @@ def import_studio(user, data):
             version=1,
             inspiration=_clean_inspiration(w.get("inspiration")),
         )
-        _apply_text(row, w.get("content") or "")
+        _apply_text(row, remap_tokens(w.get("content") or "", token_map))
         for field in ("createdAt", "updatedAt", "lastWrittenAt"):
             value = w.get(field)
             if value:

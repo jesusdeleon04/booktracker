@@ -280,6 +280,27 @@ class BookFile(db.Model):
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
 
+class StudioAudio(db.Model):
+    """An audio of the writer's library (uploaded or recorded), placed inside writings by a marker line.
+
+    The bytes never live in the database: `storage_key` points into the storage backend (a folder on
+    disk locally, the private Supabase bucket `studio-audio` when hosted).
+    """
+
+    __tablename__ = "studio_audios"
+    __table_args__ = (db.UniqueConstraint("user_id", "sha256", name="uq_studio_audio_hash"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token = db.Column(db.String(40), unique=True, index=True, nullable=False)  # what a marker line refers to
+    sha256 = db.Column(db.String(64), nullable=False)
+    ext = db.Column(db.String(8), nullable=False)  # mp3 | m4a | ogg | webm
+    size_bytes = db.Column(db.BigInteger, nullable=False)
+    duration_s = db.Column(db.Float)
+    title = db.Column(db.String(200), default="")
+    storage_key = db.Column(db.String(300), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
 class BookHighlight(db.Model):
     """A passage the reader marked inside an uploaded book, with an optional note.
 

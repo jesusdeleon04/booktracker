@@ -216,7 +216,7 @@ def export_data():
         "interactions": interaction_dicts(user.id),
         "events": events,
         "readerItems": items,
-        "studio": export_studio(user, with_images=request.args.get("images") == "1"),
+        "studio": export_studio(user, with_images=request.args.get("images") == "1", with_audio=request.args.get("audio") == "1"),
     })
 
 

@@ -20,6 +20,7 @@ from flask import Blueprint, Response, abort, request
 from models import StudioCategory, StudioImage, User, Writing, db
 from services import social as S
 from services.serializers import iso
+from services.studio_blocks import strip_media
 from social_models import Notification, Publication, PublicationComment, PublicationReaction
 
 from .common import fail, ok
@@ -38,7 +39,12 @@ REACTIONS = {
 
 
 def _words(text):
-    return len([w for w in (text or "").split() if w.strip()])
+    return len([w for w in strip_media(text).split() if w.strip()])
+
+
+def _frozen(writing):
+    """The text that travels: no media lines (pictures and audios are not frozen yet), line ends normalised."""
+    return strip_media(writing.content or "").replace(chr(13) + chr(10), chr(10))
 
 
 def _get(pub_id, user):
@@ -57,7 +63,7 @@ def _mine(pub_id, user):
 
 def _snapshot(pub, writing, user):
     """Copy the writing into the publication (title/text/category/cover)."""
-    content = (writing.content or "").replace("\r\n", "\n")
+    content = _frozen(writing)
     pub.content = content
     pub.word_count = _words(content)
     category = db.session.get(StudioCategory, writing.category_id) if writing.category_id else None
@@ -89,7 +95,7 @@ def _differs(pub, writing):
     if writing is None:
         return False
     category = db.session.get(StudioCategory, writing.category_id) if writing.category_id else None
-    return ((writing.content or "").replace("\r\n", "\n") != pub.content
+    return (_frozen(writing) != pub.content
             or ((writing.title or "").strip() or "Sin título") != pub.title and not pub.updated_at and False
             or (category.name if category else None) != pub.category_name)
 
@@ -160,7 +166,7 @@ def publish():
     again = Publication.query.filter_by(author_id=user.id, source_writing_id=writing.id).first()
     if again:
         return fail("Este escrito ya está publicado. Puedes actualizarlo o cambiar su audiencia.", 409, existingId=again.id)
-    content = (writing.content or "").replace("\r\n", "\n")
+    content = _frozen(writing)
     if not content.strip():
         return fail("El escrito está en blanco: escribe algo antes de publicarlo.")
     if len(content) > MAX_CHARS:
@@ -251,7 +257,7 @@ def refresh(pub_id):
     writing = Writing.query.filter_by(id=pub.source_writing_id, user_id=user.id).first() if pub.source_writing_id else None
     if not writing:
         return fail("El escrito original ya no está en tu estudio.", 404)
-    if not (writing.content or "").strip():
+    if not _frozen(writing).strip():
         return fail("El escrito está en blanco: escribe algo antes de actualizar la publicación.")
     if len(writing.content) > MAX_CHARS:
         return fail("El escrito es demasiado largo para publicarlo.")
