@@ -230,7 +230,7 @@ En `/poesia`, **«Poemas para ti»** y **«Porque guardaste…»** salen de bús
 - Se guardan en `reader_events` (historial) y `reader_items` (título, autor, temas y vector de cada ítem), siempre por usuario. **No se guarda el texto de las notas ni el de los poemas.** Retención: un año y 5.000 filas.
 - Perfil → **«Aprender de mi actividad»** lo apaga. Exportar, importar y «Borrar todos mis datos» incluyen el historial.
 - **Entre amigos** (solo multiusuario, desactivado por defecto, en «Tu ficha»): los libros bien valorados de quienes lo activan pueden subir candidatos, sin nombres. Hacen falta 3 amigos aportando y 2 coincidiendo en el libro.
-- Migración: `supabase/migrations/20261205120000_reader_signals.sql`. **Atención:** al arrancar, la app crea las tablas y columnas que falten en la base a la que apunte `DATABASE_URL`.
+- Migración: `supabase/migrations/20261205120000_reader_signals.sql`. **Atención:** al arrancar, la app solo crea tablas y columnas que falten en bases **SQLite**. En Postgres no toca el esquema (avisa en el arranque): el esquema sale de `supabase/migrations`, y solo se sincroniza a propósito con `BOOKTRACKER_ALLOW_SCHEMA_SYNC=1`. Para comparar una base con las migraciones, solo lectura: `python backend/scripts/check_schema.py` (ver su cabecera).
 
 ### Similitud semántica
 

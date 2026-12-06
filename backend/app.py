@@ -18,6 +18,7 @@ from werkzeug.exceptions import HTTPException  # noqa: E402
 import config  # noqa: E402
 from models import db  # noqa: E402
 from services import signals as activity  # noqa: E402
+from services import schema_guard  # noqa: E402
 from routes import book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books  # noqa: E402
 
 
@@ -88,9 +89,12 @@ def create_app(database_url=None):
     app.register_blueprint(signals.bp)
 
     with app.app_context():
-        db.create_all()
-        _add_missing_columns()
-        _lock_down_postgres()
+        if schema_guard.schema_sync_allowed(app.config["SQLALCHEMY_DATABASE_URI"]):
+            db.create_all()
+            _add_missing_columns()
+            _lock_down_postgres()
+        else:  # a real Postgres: its schema is not ours to change at start-up
+            schema_guard.announce_skip(app.config["SQLALCHEMY_DATABASE_URI"], app.logger)
         activity.purge_if_due(force=True)  # activity older than a year (see Privacy.jsx)
 
     @app.before_request

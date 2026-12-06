@@ -58,4 +58,4 @@ Notas del plan gratuito: el servicio se duerme tras unos minutos sin tráfico (p
   git push origin main
   ```
   (`git log --merges -3` te muestra el hash.) Revertir no toca Supabase.
-- **Base de datos**: las migraciones son aditivas e idempotentes; no hace falta deshacerlas. Los archivos subidos se pueden borrar desde la app o desde Storage.
+- **Base de datos**: la app ya **no** crea ni altera tablas en Postgres al arrancar (salvo `BOOKTRACKER_ALLOW_SCHEMA_SYNC=1`): aplica antes las migraciones nuevas de `supabase/migrations`. Las migraciones son aditivas e idempotentes; no hace falta deshacerlas. Los archivos subidos se pueden borrar desde la app o desde Storage.
