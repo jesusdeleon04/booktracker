@@ -16,7 +16,6 @@ export function editionToCss(editionOrId, settings = {}) {
   const justify = settings.justify ?? type.justify
 
   const paintOnly = `
-html { color-scheme: ${paper.night ? 'dark' : 'light'}; }
 html, body { background: transparent !important; color: ${paper.ink} !important; }
 a:any-link { color: ${paper.accent}; }
 ::selection { background: ${paper.accent}; color: ${paper.night ? '#10151f' : '#fff7ea'}; }
@@ -33,7 +32,7 @@ hr::after { content: "${ed.ornament}"; letter-spacing: .4em; }`
   const dropcap =
     ed.dropcap === 'none'
       ? ''
-      : `body > p:first-of-type::first-letter, section > p:first-of-type::first-letter, h1 + p::first-letter, h2 + p::first-letter {
+      : `[data-dc]::first-letter {
   float: left; font-family: ${type.display}; font-weight: 500; line-height: .82; padding: .06em .09em 0 0;
   font-size: ${ed.dropcap === 'illuminated' ? '3.6em' : '3em'}; color: ${paper.accent};
 }`

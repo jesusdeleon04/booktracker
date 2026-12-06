@@ -8,18 +8,22 @@ export const COLORS = { amber: '#e9a34f', rose: '#d4693f', sage: '#a1b47f', blue
 /** Shell shared by every drawer: labelled dialog, focus on open, Escape closes. */
 export function Panel({ title, onClose, children, id }) {
   const ref = useRef(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
     const el = ref.current
-    el?.querySelector('input, button, textarea, [tabindex]')?.focus({ preventScroll: true })
+    // A text field first (search), otherwise the first control in the body, never the close button.
+    const target = el?.querySelector('.rr-panel-body input, .rr-panel-body textarea') || el?.querySelector('.rr-panel-body button, .rr-panel-body [tabindex]') || el?.querySelector('button')
+    target?.focus({ preventScroll: true })
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
-        onClose()
+        closeRef.current()
       }
     }
     el?.addEventListener('keydown', onKey)
     return () => el?.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [])
   return (
     <section ref={ref} id={id} className="rr-panel" role="dialog" aria-label={title}>
       <div className="rr-panel-head">

@@ -31,7 +31,7 @@ export default function UploadDialog({ open, onClose, initialFiles }) {
         const res = await bookFiles.upload(item.file, { ...extra, onProgress: (p) => patch(item.id, { progress: p }) })
         patch(item.id, { state: res.duplicate ? 'duplicate' : 'done', book: res.book, attached: res.attached, progress: 1 })
       } catch (err) {
-        patch(item.id, { state: 'error', error: err instanceof ApiError ? err.message : copy.failed })
+        patch(item.id, { state: 'error', error: err instanceof ApiError ? err.message : copy.failed, book: err?.payload?.bookId ? { id: err.payload.bookId } : undefined })
       }
     },
     [patch],
@@ -104,7 +104,7 @@ export default function UploadDialog({ open, onClose, initialFiles }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{i.book?.title || i.name}</p>
-                  <p className="truncate text-xs text-ink-3">
+                  <p className="text-xs text-ink-3">
                     {i.state === 'queued' && copy.queued}
                     {i.state === 'reading' && copy.reading}
                     {i.state === 'uploading' && `${copy.uploading} ${Math.round(i.progress * 100)} %`}

@@ -72,7 +72,7 @@ export default class PdfAdapter {
     this.#settings = settings || {}
     this.#stage = document.createElement('div')
     this.#stage.className = 'rr-pdf'
-    this.#stage.style.cssText = 'position:relative;width:100%;height:100%'
+    this.#stage.style.cssText = 'position:absolute;inset:0'
     container.replaceChildren(this.#stage)
     this.#stage.addEventListener('pointerup', () => setTimeout(() => this.#onSelection(), 10))
     this.#resizer = new ResizeObserver(() => {
@@ -89,6 +89,8 @@ export default class PdfAdapter {
     if (this.#destroyed || !this.#stage) return
     this.#clearViews()
     this.#stage.replaceChildren()
+    this.#stage.style.cssText = 'position:absolute;inset:0'
+    this.#stage.onscroll = null
     if (this.#settings.flow === 'scrolled') return this.#layoutScrolled()
     return this.#layoutPaged()
   }
@@ -128,7 +130,7 @@ export default class PdfAdapter {
   // ── continuous scroll ─────────────────────────────────────────────────────
   #layoutScrolled() {
     const w = Math.min(this.#stage.clientWidth - 8, 900)
-    this.#stage.style.cssText = 'position:relative;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0'
+    this.#stage.style.cssText = 'position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0'
     this.#observer = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {

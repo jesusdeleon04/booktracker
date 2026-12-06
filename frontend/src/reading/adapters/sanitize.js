@@ -22,8 +22,10 @@ export function sanitizeCss(css = '') {
 
 /** Returns sanitised markup for an (X)HTML/SVG section of a book. */
 export function sanitizeMarkup(text, mime = 'application/xhtml+xml') {
-  const doc = new DOMParser().parseFromString(text, mime)
-  if (doc.querySelector('parsererror')) return text // foliate falls back to HTML itself; it re-sanitises that pass
+  let doc = new DOMParser().parseFromString(text, mime)
+  // Not well-formed XML (common in old books): never hand it over raw. The HTML parser accepts
+  // anything, so sanitise that reading of it; the result is serialised back as well-formed markup.
+  if (doc.querySelector('parsererror')) doc = new DOMParser().parseFromString(text, 'text/html')
 
   doc.querySelectorAll(DROP_TAGS).forEach((el) => el.remove())
   doc.querySelectorAll('meta[http-equiv]').forEach((el) => el.remove())

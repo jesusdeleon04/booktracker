@@ -7,6 +7,12 @@ import { WIDTHS } from '../settings/useReadingSettings'
 
 const HIGHLIGHT = { amber: '#e9a34f', rose: '#d4693f', sage: '#a1b47f', blue: '#93abd4' }
 
+/** Chapter openings that start with a letter get `data-dc`, so a drop cap never lands on a verse number. */
+function markDropCaps(doc) {
+  const first = doc.querySelectorAll('body > p:first-of-type, section > p:first-of-type, h1 + p, h2 + p, h3 + p')
+  for (const p of first) if (/^[\p{L}¿¡«“"]/u.test((p.textContent || '').trim())) p.setAttribute('data-dc', '')
+}
+
 /** EPUB (and MOBI/AZW3/FB2) through foliate-js. Book scripts never run (see sanitize.js). */
 export default class EpubAdapter {
   capabilities = { reflow: true, toc: true, search: true, highlights: true, scroll: true, spread: true, edition: true }
@@ -107,6 +113,7 @@ export default class EpubAdapter {
   #onLoad({ doc }) {
     this.#docs.add(doc)
     this.#injectFonts(doc)
+    markDropCaps(doc)
     const win = doc.defaultView
     doc.addEventListener('keydown', (e) => this.#events.emit('input', { type: 'key', key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }))
     let start = null

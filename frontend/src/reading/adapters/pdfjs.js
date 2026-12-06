@@ -17,5 +17,8 @@ export async function openPdf(source) {
     disableAutoFetch: true,
     stopAtErrors: false,
   })
-  return task.promise
+  const doc = await task.promise
+  // the loading task owns the worker: expose a single destroy() that always frees it
+  doc.destroy = () => task.destroy()
+  return doc
 }

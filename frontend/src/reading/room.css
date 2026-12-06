@@ -10,6 +10,7 @@
   z-index: 40;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
   background: var(--rr-wall);
   color: #f1e3c8;
@@ -85,10 +86,10 @@
 }
 .rr-lamp {
   position: absolute;
-  top: 2.5%;
-  left: calc(50% - min(40vw, 540px));
-  width: clamp(70px, 9vw, 130px);
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7));
+  bottom: 17%;
+  left: clamp(0.6rem, 2.2vw, 3rem);
+  width: clamp(72px, 7.5vw, 124px);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 26px rgba(255, 210, 130, 0.35));
 }
 /* daylight: no lamp, no shelves in shadow, a window of soft light */
 .rr-room[data-mode="paper"] .rr-lamp,
@@ -163,15 +164,32 @@
     display: none;
   }
 }
+@media (max-width: 560px) {
+  .rr-bar {
+    gap: 0.1rem;
+    padding-inline: 0.4rem;
+  }
+  .rr-btn {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+  .rr-title {
+    display: none;
+  }
+  .rr-bar .rr-btn:first-child {
+    margin-right: auto;
+  }
+  .rr-stage {
+    padding-inline: 0.45rem;
+  }
+}
 @media (max-width: 767px) {
   .rr-shelves {
     width: 14vw;
     opacity: 0.6;
   }
   .rr-lamp {
-    left: auto;
-    right: 4%;
-    width: 64px;
+    display: none; /* the light stays, the lamp would sit under the toolbar */
   }
 }
 
@@ -284,15 +302,24 @@
   position: relative;
   z-index: 2;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: 0;
-  padding: 0.4rem 0.6rem;
+  overflow: hidden;
+  padding: 0.5rem 0.6rem 0.9rem;
+}
+@media (min-width: 1024px) {
+  .rr-stage {
+    padding-inline: clamp(1rem, 8vw, 9rem);
+  }
 }
 .rr-book {
   --read: 0;
   position: relative;
   width: min(100%, 640px);
   height: 100%;
+  min-height: 0;
   max-height: 880px;
   border-radius: 4px 8px 8px 4px;
 }
@@ -339,6 +366,7 @@
   display: none;
 }
 .rr-pages {
+  color-scheme: normal; /* a book's iframe is transparent only when its scheme matches the page's */
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -374,7 +402,7 @@
   top: -12px;
   right: 14%;
   width: 15px;
-  height: 78px;
+  height: 50px;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 35%, rgba(255, 255, 255, 0.14) 60%, rgba(0, 0, 0, 0.2)), var(--ed-ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%);
   filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45));

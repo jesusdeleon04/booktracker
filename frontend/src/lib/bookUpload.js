@@ -48,7 +48,8 @@ export async function pdfMetadata(file) {
     } finally {
       doc.destroy()
     }
-  } catch {
+  } catch (err) {
+    console.warn('[pdfMetadata]', err)
     return { cover: null, meta: {} }
   }
 }

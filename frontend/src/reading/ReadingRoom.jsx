@@ -78,7 +78,7 @@ export default function ReadingRoom({
   const [announce, setAnnounce] = useState('')
 
   const latest = useRef({})
-  latest.current = { settings, edition, mode, highlights, onPosition, panel, focus, bookmarks }
+  latest.current = { settings, edition, mode, highlights, onPosition, panel, focus, bookmarks, pos }
   const caps = useMemo(() => {
     try {
       return assertAdapter(adapter).capabilities
@@ -257,7 +257,7 @@ export default function ReadingRoom({
   // ── bookmarks and highlights ──────────────────────────────────────────────
   const here = pos && bookmarks.find((b) => JSON.stringify(b.locator) === JSON.stringify(pos.locator))
   function mark() {
-    const p = pos
+    const p = latest.current.pos // the key handler is memoised: read the live position, not the closure's
     if (!p || !onBookmarks) return
     const existing = latest.current.bookmarks.find((b) => JSON.stringify(b.locator) === JSON.stringify(p.locator))
     onBookmarks(

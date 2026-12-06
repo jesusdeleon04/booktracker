@@ -104,6 +104,52 @@ Migración en `supabase/migrations/20261120120000_poetry_library.sql`.
 
 Sin sesión, la colección funciona en **modo invitado** (en este navegador). Al iniciar sesión puedes pasarla a tu cuenta.
 
+## La Sala de lectura (libros subidos)
+
+Un único lector, `<ReadingRoom>` (`frontend/src/reading/`), para los EPUB y PDF que subes. Más adelante servirá también categorías del Estudio leídas como libro y libros enviados por amigos. Ruta: `/leer/libro/:id`, cargada bajo demanda. Se abre desde la ficha («Leer» / «Seguir leyendo») o desde la pestaña **Cargados** de la biblioteca.
+
+### Cómo está hecha
+
+- **La sala** (`ReadingRoom.jsx`) es dueña de la escena (estantes, mesa, lámpara, polvo; sin polvo ni animaciones con «reducir movimiento»), la barra, los ajustes, el índice, el progreso, los marcapáginas, los subrayados con nota, la búsqueda, el modo foco, los atajos y los gestos táctiles. No sabe qué formato lee.
+- **Adaptadores** (`reading/adapters/`): `EpubAdapter` (foliate-js), `PdfAdapter` (pdf.js), `StudioBookAdapter` (contrato y versión sencilla; sin ruta todavía). Cumplen el contrato de `contract.js` y declaran `capabilities`; la sala oculta lo que un adaptador no puede hacer (p. ej. un PDF no reajusta el texto).
+- **Ediciones** (`reading/editions/`): Antigua, Clásica, Moderna, Mecanografiada y Hora azul, definidas como datos. `editionToCss` las convierte en CSS plano (sin variables) para usarlas dentro del EPUB o en la hoja de un EPUB generado.
+- **Permisos**: la sala nunca decide. Recibe el archivo de la ruta del servidor, que comprueba el dueño (a otra cuenta responde 404). No hay URLs permanentes.
+- **Tema**: respeta Noche y Papel; con Papel la escena es luz de ventana, sin lámpara.
+
+### Cómo añadir un adaptador
+
+1. Crea `reading/adapters/MiAdaptador.js` con los métodos de `REQUIRED_METHODS` (`open`, `render`, `goTo`, `next`, `prev`, `position`, `search`, `applySettings`, `setHighlights`, `on`, `destroy`) y una propiedad `capabilities`. El comentario de `contract.js` documenta cada firma y los eventos (`relocate`, `select`, `highlight`, `input`, `error`).
+2. El `locator` es opaco para la sala: devuelve el que quieras (CFI, página…) y acéptalo en `goTo`.
+3. Elígelo en `pages/ReadPage.jsx` (importación dinámica según el formato) y pásalo a `<ReadingRoom adapter loadSource …>`.
+4. Prueba el contrato con `reading/__tests__/fakeAdapter.js` como modelo.
+
+### Cómo añadir una edición
+
+Añade un objeto a `EDITIONS` en `reading/editions/index.js` (`paper`, `type`, `binding`, `dropcap`, `ornament`, `separator`, `numbering`). Aparece sola en los ajustes y se traduce a CSS con `editionToCss`. Si usa una fuente nueva, impórtala en `reading/adapters/fonts.js` para que llegue al marco del libro.
+
+### Subida y almacenamiento
+
+- Formatos: **EPUB y PDF** (probados). MOBI/AZW3/FB2 se aceptan en el servidor y foliate los lee, pero están **sin probar**.
+- Límite: **50 MB** por archivo (`MAX_UPLOAD_MB`). Se valida por contenido (no por extensión ni MIME): firma `%PDF-`, ZIP con `container.xml`, límites de entradas y de descompresión.
+- Metadatos automáticos (EPUB: OPF; PDF: información y portada de la página 1), duplicados por SHA-256 y asociación al libro de la biblioteca si ya existe. Un libro tiene un solo archivo.
+- Local: `backend/data/uploads/books/<usuario>/`. Multiusuario: bucket privado `book-files` de Supabase con tu propio token (sin `service_role`); el servidor valida primero y sirve las lecturas con soporte de `Range`.
+- Los archivos no van en la exportación JSON ni se comparten por la Tertulia.
+- Seguridad del contenido: los scripts del libro no se ejecutan (marcado saneado + CSP en cada sección); pdf.js se abre sin `eval` ni scripting.
+- Posición, subrayados y notas se guardan en el servidor; los marcapáginas, por ahora, solo en el navegador.
+
+### Pendientes
+
+- Aplicar `supabase/migrations/20261206120000_book_files.sql` (no aplicada) y probar la ruta real de Supabase Storage (solo está probada con un almacén simulado).
+- Marcapáginas sincronizados; exportar subrayados al Atlas (hoy solo el contrato de datos).
+- `PoemView`, `WritingView` y `LetterView` no se han migrado a la sala.
+- Libros del Estudio y de amigos: falta la ruta que alimente a `StudioBookAdapter`.
+- MOBI/AZW3/FB2 sin probar.
+- foliate-js está incluido en `frontend/vendor/foliate-js/` (commit fijado, licencia MIT); `pdf.js` y `comic-book.js` están sustituidos por stubs.
+
+### Pruebas
+
+`npm test` ejecuta pytest (`backend/tests/test_book_files.py`) y vitest (`frontend/src/reading/__tests__/`: contrato con un adaptador falso dentro de la sala, ediciones → CSS y saneado de contenido).
+
 ## Identidad visual
 
 La estética nace de cuatro fotografías de referencia: un escritorio de nogal con un libro abierto, un cuaderno escrito a pluma y un café; un escritor ante su máquina de escribir, en sepia, rodeado de hojas manuscritas; una biblioteca en un ático bajo guirnaldas de luces, y un jardín a la hora azul. De ahí salen:

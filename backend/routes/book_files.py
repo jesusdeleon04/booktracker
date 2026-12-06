@@ -149,7 +149,9 @@ def upload_new():
             _record_changes(book, {})
         elif BookFile.query.filter_by(book_id=book.id, user_id=user.id).first():
             # That book already has another file: keep it, offer a new entry instead of replacing silently.
-            return fail("Ese libro ya tiene un archivo subido. Bórralo antes de subir otro.", 409, bookId=book.id)
+            have = BookFile.query.filter_by(book_id=book.id, user_id=user.id).first()
+            return fail(f"«{book.title}» ya está en tu biblioteca con su archivo ({have.format.upper()}). "
+                        "Quita ese archivo desde la ficha si prefieres usar este.", 409, bookId=book.id)
         row = _store(user, book, path, sha, size, fmt, name, cover)
         if row is None:
             db.session.rollback()
