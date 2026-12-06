@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, Download, GripVertical, ImagePlus, Send, Users, X } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import CoverPicker from '../../components/studio/CoverPicker'
+import BookLook from '../../components/studio/BookLook'
+import { useStudio } from '../../store/useStudio'
+import { look as lookCopy } from '../../lib/copy'
 import StudioBookAdapter from '../../reading/adapters/StudioBookAdapter'
 import { EDITION_LIST, editionVars, getEdition } from '../../reading/editions'
 import '../../reading/room.css'
@@ -69,6 +72,7 @@ export default function BookSheet() {
   const [read, setRead] = useState(null) // the assembled book (server truth) the preview draws
   const [status, setStatus] = useState('loading') // loading | idle | dirty | saving | conflict | error
   const [coverOpen, setCoverOpen] = useState(false)
+  const [lookOpen, setLookOpen] = useState(false)
   const [busy, setBusy] = useState(null)
   const [dragId, setDragId] = useState(null)
   const versionRef = useRef(0)
@@ -173,6 +177,19 @@ export default function BookSheet() {
   const flush = async () => {
     clearTimeout(timer.current)
     if (status === 'dirty') await save()
+  }
+
+  // «Personalizar» changes the cover on the server: save what is pending and refresh the shelf data first,
+  // and when it closes take the cover back into this form so a later autosave cannot undo it.
+  const openLook = async () => {
+    await flush()
+    await useStudio.getState().load({ quiet: true })
+    setLookOpen(true)
+  }
+  const closeLook = () => {
+    setLookOpen(false)
+    const cover = useStudio.getState().shelf.find((b) => b.id === Number(categoryId))?.cover
+    setForm((f) => (f ? { ...f, cover: cover ? { id: cover.id, url: cover.url, token: cover.url.split('/').pop() } : null } : f))
   }
 
   const downloadEpub = async () => {
@@ -284,6 +301,9 @@ export default function BookSheet() {
                   <button className="btn btn-sm" onClick={() => setCoverOpen(true)}>
                     {form.cover ? copy.coverChange : copy.coverChoose}
                   </button>
+                  <button className="btn btn-sm" onClick={openLook}>
+                    {lookCopy.open}
+                  </button>
                   {form.cover && (
                     <button className="btn btn-ghost btn-sm" onClick={() => edit({ cover: null })}>
                       <X size={14} /> {copy.coverRemove}
@@ -380,6 +400,7 @@ export default function BookSheet() {
         </Suspense>
       )}
 
+      <BookLook open={lookOpen} onClose={closeLook} bookId={Number(categoryId)} />
       <CoverPicker
         open={coverOpen}
         onClose={() => setCoverOpen(false)}

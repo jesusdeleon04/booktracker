@@ -6,11 +6,32 @@ import './shelf.css'
 
 export const LOOSE = 'loose'
 
+/** Size and colours of a spine: shared by the shelf and by the preview in «Personalizar». */
+export function spineStyle(book, scale) {
+  const finish = finishOf(book.edition)
+  const ink = spineText(book.color, finish, book.look?.text)
+  return {
+    '--c': book.color,
+    '--ink': ink.hex,
+    '--fs': `${Math.round(11.5 * scale * 10) / 10}px`,
+    width: Math.round(spineThickness(book.count) * scale),
+    height: Math.round(spineHeight(book.id) * scale),
+  }
+}
+
+/** What is painted on a spine. */
+export function SpineFace({ book }) {
+  return (
+    <>
+      <span className="spine-title">{book.name}</span>
+      <span className="spine-hit" aria-hidden="true" />
+    </>
+  )
+}
+
 /** One book standing on a shelf, spine towards the person. It is a button: the shelf is a filter. */
 const Spine = memo(function Spine({ book, scale, selected, tabbable, onPick, onFocusItem }) {
   const finish = finishOf(book.edition)
-  const ink = spineText(book.color, finish, book.look?.text)
-  const label = copy.spineLabel(book.name, book.kind, book.count)
   return (
     <button
       type="button"
@@ -18,15 +39,14 @@ const Spine = memo(function Spine({ book, scale, selected, tabbable, onPick, onF
       data-shelf-item={book.id}
       data-selected={selected}
       aria-pressed={selected}
-      aria-label={label}
+      aria-label={copy.spineLabel(book.name, book.kind, book.count)}
       title={book.name}
       tabIndex={tabbable ? 0 : -1}
-      style={{ '--c': book.color, '--ink': ink.hex, '--fs': `${Math.round(11.5 * scale * 10) / 10}px`, width: Math.round(spineThickness(book.count) * scale), height: Math.round(spineHeight(book.id) * scale) }}
+      style={spineStyle(book, scale)}
       onClick={() => onPick(book.id)}
       onFocus={() => onFocusItem(book.id)}
     >
-      <span className="spine-title">{book.name}</span>
-      <span className="spine-hit" aria-hidden="true" />
+      <SpineFace book={book} />
     </button>
   )
 })

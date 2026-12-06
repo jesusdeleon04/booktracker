@@ -113,6 +113,23 @@ export const useStudio = create((set, get) => ({
     }
   },
 
+  // ── the look of a book (colour, cover image, ink): one place, shared by the shelf, the manager and the sheet ──
+  setBookLook: async (id, patch) => {
+    try {
+      const res = await studioApi.setLook(id, patch)
+      set((s) => ({
+        categories: s.categories.map((c) => (c.id === id ? { ...c, color: res.color } : c)),
+        shelf: s.shelf.some((b) => b.id === id)
+          ? s.shelf.map((b) => (b.id === id ? { ...b, color: res.color, cover: res.cover, look: { text: res.text, crop: res.crop } } : b))
+          : [...s.shelf, { id, color: res.color, cover: res.cover, look: { text: res.text, crop: res.crop } }],
+      }))
+      return res
+    } catch (err) {
+      toast(err.message, { tone: 'error' })
+      return null
+    }
+  },
+
   // ── categories ───────────────────────────────────────────────────────────
   createCategory: async (name, color) => {
     try {

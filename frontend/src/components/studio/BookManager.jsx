@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Palette, Plus, Trash2 } from 'lucide-react'
+import BookLook from './BookLook'
+import { look as lookCopy } from '../../lib/copy'
 import { Dialog } from '../ui/Dialog'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
@@ -24,7 +26,7 @@ function ColorDots({ value, onChange }) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
-function Row({ cat, categories }) {
+function Row({ cat, categories, onLook }) {
   const updateCategory = useStudio((s) => s.updateCategory)
   const deleteCategory = useStudio((s) => s.deleteCategory)
   const toast = useStore((s) => s.toast)
@@ -88,6 +90,9 @@ function Row({ cat, categories }) {
           aria-label="Nombre del libro"
         />
         <span className="font-mono text-xs text-ink-3">{cat.count || 0}</span>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm text-ink-3" onClick={() => onLook(cat.id)} aria-label={`${lookCopy.open} ${cat.name}`} title={lookCopy.open}>
+          <Palette size={14} />
+        </button>
         <button type="button" className="btn btn-ghost btn-icon btn-sm text-ink-3" onClick={askDelete} aria-label={`Eliminar ${cat.name}`} aria-expanded={deleting} title="Eliminar libro">
           <Trash2 size={14} />
         </button>
@@ -168,6 +173,7 @@ export default function BookManager({ open, onClose }) {
   const createCategory = useStudio((s) => s.createCategory)
   const [name, setName] = useState('')
   const [color, setColor] = useState(CATEGORY_COLORS[3])
+  const [lookFor, setLookFor] = useState(null)
 
   const add = async (e) => {
     e.preventDefault()
@@ -177,11 +183,12 @@ export default function BookManager({ open, onClose }) {
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Mis libros" width="max-w-lg">
+    <>
+    <Dialog open={open && lookFor === null} onClose={onClose} title="Mis libros" width="max-w-lg">
       <p className="mb-4 text-sm text-ink-2">Un libro reúne tus escritos: cada escrito es un capítulo. Si borras un libro, sus escritos no se pierden: pasan a «Sueltos» o al libro que elijas.</p>
       <ul className="space-y-2">
         {categories.map((c) => (
-          <Row key={c.id} cat={c} categories={categories} />
+          <Row key={c.id} cat={c} categories={categories} onLook={setLookFor} />
         ))}
       </ul>
       <form onSubmit={add} className="mt-5 rounded-2xl border border-dashed border-line-strong p-3">
@@ -197,5 +204,7 @@ export default function BookManager({ open, onClose }) {
         </div>
       </form>
     </Dialog>
+    <BookLook open={lookFor !== null} onClose={() => setLookFor(null)} bookId={lookFor} />
+    </>
   )
 }

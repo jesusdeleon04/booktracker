@@ -210,6 +210,34 @@ export const studio = {
   },
 }
 
+/** Personalising the cover of a book: colour, image and ink of its spine. */
+export const look = {
+  open: 'Personalizar',
+  title: (name) => `Personalizar la portada de «${name}»`,
+  color: 'Color del lomo',
+  colorCustom: 'Elegir otro color',
+  colorName: (hex) => `Color ${hex}`,
+  ink: 'Texto del lomo',
+  inks: { auto: 'Automático', light: 'Claro', dark: 'Oscuro' },
+  inkNote: (ink, ratio) => `Texto ${ink === 'dark' ? 'oscuro' : ink === 'gold' ? 'dorado' : 'claro'} · contraste ${String(ratio).replace('.', ',')} a 1`,
+  inkWarn: (ratio) => `Con este color el texto se lee mal (contraste ${String(ratio).replace('.', ',')} a 1).`,
+  inkUse: (ink) => `Usar texto ${ink === 'dark' ? 'oscuro' : 'claro'}`,
+  image: 'Imagen de portada',
+  upload: 'Subir imagen',
+  library: 'Mis imágenes',
+  libraryEmpty: 'Aún no has subido imágenes. Las que subas quedarán aquí para reutilizarlas.',
+  remove: 'Quitar imagen',
+  useImage: 'Usar esta imagen',
+  frameX: 'Encuadre horizontal',
+  frameY: 'Encuadre vertical',
+  reset: 'Restablecer',
+  save: 'Guardar',
+  cancel: 'Cancelar',
+  saved: 'Portada actualizada.',
+  hint: 'Tu portada se copia al publicar o enviar el libro; el color del lomo solo se ve en tu estantería.',
+  preview: 'Así se verá',
+}
+
 /** The shelf of «Mis libros» in the Studio. */
 export const shelf = {
   title: 'Mis libros',

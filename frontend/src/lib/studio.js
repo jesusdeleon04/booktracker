@@ -13,6 +13,8 @@ export const studioApi = {
   createCategory: (data) => api.post('/studio/books', data),
   updateCategory: (id, data) => api.patch(`/studio/books/${id}`, data),
   book: (id) => api.get(`/studio/books/${id}`),
+  look: (id) => api.get(`/studio/books/${id}/look`),
+  setLook: (id, data) => api.patch(`/studio/books/${id}/look`, data),
   bookImpact: (id) => api.get(`/studio/books/${id}/impact`),
   deleteCategory: (id, { moveTo, retire } = {}) => {
     const qs = [moveTo ? `moveTo=${moveTo}` : '', retire ? 'retire=1' : ''].filter(Boolean).join('&')

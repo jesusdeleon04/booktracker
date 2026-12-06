@@ -424,7 +424,7 @@ def shelf(user, categories):
             "title": (b.title if b and b.title else c.name), "subtitle": b.subtitle if b else "",
             "kind": (b.kind if b else None) or "", "state": (b.state if b else None) or "",
             "edition": epub_css.get_edition(b.edition if b else None)["id"],
-            "cover": {"url": f"/api/studio/media/{cover.token}"} if cover else None,
+            "cover": {"id": cover.id, "url": f"/api/studio/media/{cover.token}"} if cover else None,
             "look": book_look.read(b),
             **stats.get(c.id, {"count": 0, "words": 0, "draft": 0, "revised": 0, "final": 0}),
         })

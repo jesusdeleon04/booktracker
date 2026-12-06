@@ -11,6 +11,7 @@ import CoverPicker from '../../components/studio/CoverPicker'
 import BookManager from '../../components/studio/BookManager'
 import BookShelf from '../../components/studio/BookShelf'
 import ChapterList from '../../components/studio/ChapterList'
+import BookLook from '../../components/studio/BookLook'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
@@ -68,6 +69,7 @@ export default function Studio() {
   const [cat, setCat] = useState(null)
   const [sort, setSortState] = useState(readSort)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [lookFor, setLookFor] = useState(null)
   const [coverFor, setCoverFor] = useState(null)
   const [publishFor, setPublishFor] = useState(null)
   const social = useStore((s) => s.authRequired)
@@ -246,7 +248,7 @@ export default function Studio() {
           </div>
         </div>
       ) : chosenBook ? (
-        <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} />
+        <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} onCustomize={setLookFor} />
       ) : visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong p-10 text-center">
           <p className="font-display text-2xl">Ningún escrito coincide</p>
@@ -304,6 +306,7 @@ export default function Studio() {
       )}
 
       <BookManager open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <BookLook open={lookFor !== null} onClose={() => setLookFor(null)} bookId={lookFor} />
       {social && publishFor && (
         <Suspense fallback={null}>
           <PublishDialog open onClose={() => setPublishFor(null)} writingId={publishFor} />

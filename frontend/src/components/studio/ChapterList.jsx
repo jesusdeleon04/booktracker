@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, Palette } from 'lucide-react'
 import { studioApi } from '../../lib/studio'
 import { finishOf } from '../../lib/shelf'
-import { shelf as copy } from '../../lib/copy'
+import { look as lookCopy, shelf as copy } from '../../lib/copy'
 
 /**
  * The writings of the chosen book, read as chapters in the book's own order. Read-only in E2:
  * re-ordering and structure arrive with the book editor.
  */
-export default function ChapterList({ book, refreshKey }) {
+export default function ChapterList({ book, refreshKey, onCustomize }) {
   const [sheet, setSheet] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -43,9 +43,16 @@ export default function ChapterList({ book, refreshKey }) {
             {[kind, copy.chapters(shown.length), copy.words(words), `edición ${edition}`].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <Link to={`/estudio/libro/${book.id}`} className="btn btn-primary h-11 shrink-0" title={copy.openHint}>
-          <BookOpen size={16} aria-hidden="true" /> {copy.open}
-        </Link>
+        <div className="chapters-actions">
+          {onCustomize && (
+            <button type="button" className="btn h-11 shrink-0" onClick={() => onCustomize(book.id)} aria-label={lookCopy.title(book.name)}>
+              <Palette size={16} aria-hidden="true" /> {lookCopy.open}
+            </button>
+          )}
+          <Link to={`/estudio/libro/${book.id}`} className="btn btn-primary h-11 shrink-0" title={copy.openHint}>
+            <BookOpen size={16} aria-hidden="true" /> {copy.open}
+          </Link>
+        </div>
       </header>
 
       {failed ? (
