@@ -17,12 +17,16 @@ from xml.sax.saxutils import escape, quoteattr
 import config
 from services import epub_css
 
-GENERATOR_VERSION = "2"
+GENERATOR_VERSION = "3"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 AUDIO_MIME = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "ogg": "audio/ogg", "webm": "audio/webm"}
 ROMAN = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+
+
+MATTER_TITLES = {"preface": "Prólogo", "acknowledgements": "Agradecimientos", "about": "Sobre quien escribe",
+                 "afterword": "Epílogo", "other": "Otras obras", "credits": "", "dedication": "", "epigraph": ""}
 
 
 class BookTooBig(ValueError):
@@ -122,7 +126,8 @@ def build_epub(book, load_media, dest_path, identifier=None):
 
     `load_media(kind, token)` -> (bytes, mime_or_ext) or None; kind is 'image' or 'audio'.
     Raises BookTooBig when the media would pass MAX_MEDIA_BYTES."""
-    ed = epub_css.get_edition(book["edition"])
+    design = book.get("design") or {}
+    ed = epub_css.with_design(epub_css.get_edition(book["edition"]), design)
     files = {}  # path inside OEBPS -> bytes
     manifest = []  # (id, href, media-type, properties)
     spine = []  # (id, linear)
@@ -184,18 +189,45 @@ def build_epub(book, load_media, dest_path, identifier=None):
     sub = f'<p class="subtitle">{escape(book["subtitle"])}</p>' if book.get("subtitle") else ""
     au = f'<p class="author">{escape(author)}</p>' if author else ""
     page("titlepage", "text/title.xhtml", title, f'<section epub:type="titlepage" class="title-page"><h1>{escape(title)}</h1>{sub}{au}</section>', nav="Portadilla")
+    def pieces(items):
+        for m in items:
+            kind = m["kind"]
+            heading = m.get("title") or MATTER_TITLES.get(kind, "")
+            body = _text_block(m["text"])
+            if kind in ("credits", "dedication", "epigraph"):
+                page(m["id"], f"text/{m['id']}.xhtml", heading or "Créditos", f'<section class="{kind}">{body}</section>',
+                     nav=heading or None)
+            else:
+                head = f'<div class="chapter-head"><h1>{escape(heading)}</h1></div>' if heading else ""
+                page(m["id"], f"text/{m['id']}.xhtml", heading or title, f"<section>{head}{body}</section>", nav=heading or None)
+
+    items = front.get("items") or []
+    pieces([m for m in items if m["kind"] == "credits"])
     if front.get("dedication"):
         page("dedication", "text/dedication.xhtml", "Dedicatoria", f'<section epub:type="dedication" class="dedication">{_text_block(front["dedication"])}</section>', nav="Dedicatoria")
     if front.get("epigraph"):
         page("epigraph", "text/epigraph.xhtml", "Epígrafe", f'<section epub:type="epigraph" class="epigraph">{_text_block(front["epigraph"])}</section>', nav="Epígrafe")
+
+    pieces([m for m in items if m["kind"] in ("dedication", "epigraph")])
 
     # the index page itself is written once we know every entry (below); reserve its place in the spine
     spine.append(("nav", True))
     if front.get("preface"):
         page("preface", "text/preface.xhtml", "Prólogo", f'<section epub:type="preface"><div class="chapter-head"><h1>Prólogo</h1></div>{_text_block(front["preface"])}</section>', nav="Prólogo")
 
+    pieces([m for m in items if m["kind"] not in ("credits", "dedication", "epigraph")])
+
     rule = ed["separator"] == "rule"
     for i, ch in enumerate(book["chapters"], start=1):
+        subheads = ""
+        for part in ch.get("parts") or []:
+            if part.get("depth", 1) == 1:  # a «Parte» opens on a page of its own
+                number = f'<span class="part-num">Parte {escape(part["number"])}</span>' if part.get("number") else ""
+                page(part["id"], f"text/{part['id']}.xhtml", part["title"] or "Parte",
+                     f'<section epub:type="part" class="part-page">{number}<h1>{escape(part["title"])}</h1></section>', nav=part["title"] or "Parte")
+            else:
+                subheads += f'<p class="part-sub">{escape(part["title"])}</p>'
+
         num = chapter_number(ed, i)
         blocks = []
         for b in ch["blocks"]:
@@ -225,15 +257,22 @@ def build_epub(book, load_media, dest_path, identifier=None):
             + f'<h1>{escape(ch["title"])}</h1>{orn}</header>'
         )
         label = f"{num}. {ch['title']}" if num else ch["title"]
-        page(f"ch{i:03d}", f"text/ch{i:03d}.xhtml", ch["title"], f'<section epub:type="chapter">{head}\n' + "\n".join(blocks) + "</section>", nav=label)
+        page(f"ch{i:03d}", f"text/ch{i:03d}.xhtml", ch["title"], f'<section epub:type="chapter">{subheads}{head}\n' + "\n".join(blocks) + "</section>", nav=label)
+
+    pieces((book.get("back") or {}).get("items") or [])
+    if design.get("aboutText"):
+        page("about-author", "text/about-author.xhtml", "Sobre quien escribe",
+             f'<section><div class="chapter-head"><h1>Sobre quien escribe</h1></div>{_text_block(design["aboutText"])}</section>', nav="Sobre quien escribe")
+    if design.get("backText"):
+        page("back-cover", "text/back-cover.xhtml", "Contraportada", f'<section class="back-cover">{_text_block(design["backText"])}</section>')
 
     # index (nav document, also a readable page)
-    items = "\n".join(f'<li><a href="{escape(h)}">{escape(label)}</a></li>' for h, label in nav_entries if label not in ("Portada",))
+    toc = "\n".join(f'<li><a href="{escape(h)}">{escape(label)}</a></li>' for h, label in nav_entries if label not in ("Portada",))
     nav_doc = (
         '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es" xml:lang="es">\n'
         '<head><meta charset="utf-8"/><title>Índice</title><link rel="stylesheet" type="text/css" href="style.css"/></head>\n'
-        f'<body><nav epub:type="toc" id="toc"><h1>Índice</h1><ol>\n{items}\n</ol></nav>'
+        f'<body><nav epub:type="toc" id="toc"><h1>Índice</h1><ol>\n{toc}\n</ol></nav>'
         '<nav epub:type="landmarks" hidden="hidden"><ol><li><a epub:type="cover" href="text/cover.xhtml">Portada</a></li></ol></nav></body></html>\n'
     )
     files["nav.xhtml"] = nav_doc.encode("utf-8")
@@ -263,7 +302,7 @@ def build_epub(book, load_media, dest_path, identifier=None):
             with open(os.path.join(epub_css.FONT_DIR, fname), "rb") as fh:
                 files[f"fonts/{fname}"] = fh.read()
             manifest.append((f"f-{fname.split('.')[0].lower()}", f"fonts/{fname}", "font/ttf", ""))
-    files["style.css"] = (epub_css.font_faces(ed, font_href) + "\n" + epub_css.edition_css(ed)).encode("utf-8")
+    files["style.css"] = (epub_css.font_faces(ed, font_href) + "\n" + epub_css.edition_css(ed) + "\n" + epub_css.design_css(design)).encode("utf-8")
     manifest.append(("css", "style.css", "text/css", ""))
 
     # package document

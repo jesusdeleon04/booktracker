@@ -18,7 +18,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import load_only
 
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
-from services import book_look, epub_css
+from services import book_design, book_look, epub_css
 from services.studio_blocks import parse_blocks, strip_media
 
 MAX_TITLE = 200
@@ -29,7 +29,7 @@ MAX_ITEMS = 2000
 MAX_BODY = 40000
 MAX_EXTRA = 20000
 ITEM_KINDS = ("writing", "section", "matter")
-MATTER_KINDS = ("dedication", "epigraph", "preface", "acknowledgements", "about", "afterword", "custom")
+MATTER_KINDS = ("dedication", "epigraph", "preface", "acknowledgements", "about", "afterword", "custom", "credits", "other")
 ZONES = ("front", "body", "back")
 STATES = ("idea", "escribiendo", "revisando", "terminado")
 NOT_FOUND = "not-found"  # a structure that names a writing this person does not have → 404
@@ -219,11 +219,50 @@ def sheet(user, category, author_default=""):
     }
 
 
+def _roman(n):
+    out = ""
+    for value, sym in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")):
+        while n >= value:
+            out += sym
+            n -= value
+    return out
+
+
+def parts_before(user_id, category_id, rows=None):
+    """{item id of a writing: (depth, [sections that open right before it])}. A section is announced once,
+    before the first chapter of it that is read; level-1 sections are the numbered «Parte»."""
+    rows = item_rows(user_id, category_id) if rows is None else rows
+    if not rows:
+        return {}
+    kids = _children_map(rows)
+    out, announced, hidden, path = {}, set(), set(), {}
+    parts = 0
+    for r, depth in _walk(kids):
+        if r.parent_id in hidden or not r.included:
+            hidden.add(r.id)
+        path[r.id] = path.get(r.parent_id, []) + ([r] if r.kind == "section" else [])
+        if r.kind != "writing" or r.id in hidden:
+            continue
+        opening = []
+        for d, sec in enumerate(path[r.id], start=1):
+            if sec.id in announced:
+                continue
+            announced.add(sec.id)
+            number = ""
+            if d == 1:
+                parts += 1
+                number = _roman(parts)
+            opening.append({"id": f"s{sec.id}", "title": sec.title or "", "number": number, "depth": d})
+        out[r.id] = (depth, opening)
+    return out
+
+
 def assemble(user, category, author_default=""):
     """The book as the reader draws it: front matter + chapters with their blocks."""
     row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
     s = sheet(user, category, author_default)
     chapters = []
+    openings = parts_before(user.id, category.id)
     for e in entries(user.id, category.id, row):
         if not e["included"]:
             continue
@@ -236,7 +275,13 @@ def assemble(user, category, author_default=""):
                 blocks.append({"type": "audio", "token": b["token"], "src": f"/api/studio/audio/{b['token']}", "title": b["title"]})
             else:
                 blocks.append(b)
-        chapters.append({"id": f"w{w.id}", "kind": "chapter", "writingId": w.id, "title": w.title or "Sin título", "blocks": blocks})
+        chapter = {"id": f"w{w.id}", "kind": "chapter", "writingId": w.id, "title": w.title or "Sin título", "blocks": blocks}
+        depth, parts = openings.get(e["item"].id, (1, [])) if e["item"] is not None else (1, [])
+        if parts:
+            chapter["parts"] = parts
+        if depth > 1:
+            chapter["depth"] = depth
+        chapters.append(chapter)
     front_items, back_items = [], []
     for r in item_rows(user.id, category.id):
         if r.kind == "matter" and r.included and (r.body or "").strip():
@@ -247,6 +292,7 @@ def assemble(user, category, author_default=""):
         "subtitle": s["subtitle"],
         "author": s["author"],
         "edition": s["edition"],
+        "design": book_design.read(row),
         "front": {"cover": s["cover"], "dedication": s["dedication"], "epigraph": s["epigraph"], "preface": s["preface"], "items": front_items},
         "back": {"items": back_items},
         "chapters": chapters,

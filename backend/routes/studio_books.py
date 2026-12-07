@@ -9,7 +9,7 @@ import os
 from flask import Blueprint, request, send_file
 
 from models import StudioAudio, StudioCategory, StudioImage, db
-from services import book_look, epub_builder, social, studio_access, studio_book
+from services import book_design, book_look, epub_builder, social, studio_access, studio_book
 from services.users import current_user
 
 from .common import fail, ok
@@ -85,6 +85,23 @@ def put_structure(category_id):
         return fail(error, 422 if "niveles" in error else 400)
     epub_builder.purge_cache(user.id, category_id)
     return ok(studio_book.sheet(user, cat, _author(user)))
+
+
+@bp.patch("/api/studio/books/<int:category_id>/design")
+@bp.patch("/api/studio/categories/<int:category_id>/design")
+def patch_design(category_id):
+    """Page size, margins, fonts, back cover… Partial: only the keys sent change."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    try:
+        design = book_design.apply(user, cat, request.get_json(silent=True) or {})
+    except book_design.DesignError as err:
+        db.session.rollback()
+        return fail(str(err))
+    epub_builder.purge_cache(user.id, category_id)
+    return ok({"design": design})
 
 
 @bp.get("/api/studio/books/<int:category_id>/library")

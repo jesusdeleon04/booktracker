@@ -36,6 +36,45 @@ FONT_FILES = {
 }
 
 
+# the font ids of a book's design (frontend/src/lib/print/design.js) -> the family stacks of the editions
+DESIGN_STACKS = {
+    "eb": '"EB Garamond Variable", Georgia, serif',
+    "cormorant": '"Cormorant Garamond", "EB Garamond Variable", Georgia, serif',
+    "sans": '"Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif',
+    "courier": '"Courier Prime", "Courier New", ui-monospace, monospace',
+}
+
+
+def with_design(ed, design):
+    """The edition with what the author chose for this book. Page size and margins are the e-reader's."""
+    design = design or {}
+    out = dict(ed, type=dict(ed["type"]))
+    if design.get("bodyFont") in DESIGN_STACKS:
+        out["type"]["body"] = DESIGN_STACKS[design["bodyFont"]]
+    if design.get("titleFont") in DESIGN_STACKS:
+        out["type"]["display"] = DESIGN_STACKS[design["titleFont"]]
+    if "justify" in design:
+        out["type"]["justify"] = out["type"]["hyphens"] = bool(design["justify"])
+    if "dropcap" in design:
+        out["dropcap"] = (ed["dropcap"] if ed["dropcap"] != "none" else "plain") if design["dropcap"] else "none"
+    return out
+
+
+def design_css(design):
+    design = design or {}
+    out = [
+        ".part-page { text-align: center; margin-top: 30%; }",
+        ".part-page h1 { font-size: 2.1em; }",
+        ".part-page .part-num { display: block; text-align: center; text-indent: 0; font-style: italic; }",
+        ".part-sub { text-align: center; text-indent: 0; font-style: italic; margin: 2em 0 0; }",
+        ".credits { margin-top: 40%; font-size: .85em; }",
+        ".credits p, .back-cover p { text-indent: 0; text-align: start; }",
+    ]
+    if "indent" in design:
+        out.append("p { text-indent: %s; }" % ("1.3em" if design["indent"] else "0"))
+    return "\n".join(out)
+
+
 def edition_families(ed):
     """The font families an edition uses, in the order they appear (body first)."""
     names = []

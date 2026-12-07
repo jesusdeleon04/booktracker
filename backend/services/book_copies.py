@@ -79,7 +79,11 @@ def freeze(user, category, author_default, load_media, copy=None):
                     continue  # a media file that is gone from the library is simply left out
                 key = "caption" if b["type"] == "image" else "title"
                 blocks.append({"type": b["type"], "token": fresh, key: b.get(key, "")})
-        chapters.append({"id": ch["id"], "title": ch["title"], "blocks": blocks})
+        frozen = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
+        for key in ("parts", "depth"):
+            if ch.get(key):
+                frozen[key] = ch[key]
+        chapters.append(frozen)
 
     cover_data = cover_mime = cover_w = cover_h = None
     cover = book["front"].get("cover")
@@ -137,7 +141,11 @@ def read_payload(copy, base):
                 blocks.append({"type": "audio", "token": b["token"], "src": f"{base}/media/{b['token']}", "title": b.get("title", "")})
             else:
                 blocks.append(b)
-        chapters.append({"id": ch["id"], "title": ch["title"], "blocks": blocks})
+        out = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
+        for key in ("parts", "depth"):
+            if ch.get(key):
+                out[key] = ch[key]
+        chapters.append(out)
     cover = {"url": f"{base}/cover", "width": copy.cover_width, "height": copy.cover_height} if copy.cover_data else None
     return {
         "title": copy.title, "subtitle": copy.subtitle or "", "author": copy.author_name or "", "edition": copy.edition,
