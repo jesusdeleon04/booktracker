@@ -818,3 +818,18 @@ export const reference = {
   failed: 'No se pudo abrir. Prueba de nuevo.',
 }
 
+
+export const find = {
+  open: 'Buscar y reemplazar', openShort: 'Buscar', close: 'Cerrar la búsqueda',
+  query: 'Buscar', replaceWith: 'Reemplazar por', placeholderQuery: 'Palabra o frase', placeholderReplace: 'Nuevo texto',
+  matchCase: 'Distinguir mayúsculas', accents: 'Distinguir tildes', wholeWord: 'Solo palabras completas',
+  prev: 'Anterior', next: 'Siguiente', replace: 'Reemplazar', replaceAll: 'Reemplazar todo',
+  scopeChapter: 'Este capítulo', scopeBook: 'Todo el libro',
+  count: (i, n) => (n ? `${i} de ${n}` : 'Sin resultados'),
+  replacedAll: (n) => (n === 1 ? 'Se reemplazó 1 vez. Hay una versión guardada de antes.' : `Se reemplazó ${n} veces. Hay una versión guardada de antes.`),
+  bookCount: (n, c) => (n ? `${n} ${n === 1 ? 'resultado' : 'resultados'} en ${c} ${c === 1 ? 'capítulo' : 'capítulos'}` : 'Sin resultados en el libro'),
+  bookReplaced: (n, c) => `Se reemplazó ${n} ${n === 1 ? 'vez' : 'veces'} en ${c} ${c === 1 ? 'capítulo' : 'capítulos'}. Cada capítulo cambiado tiene una versión guardada de antes.`,
+  bookConfirm: (n, c) => `¿Reemplazar ${n} ${n === 1 ? 'vez' : 'veces'} en ${c} ${c === 1 ? 'capítulo' : 'capítulos'}? Antes se guarda una versión de cada capítulo que cambie.`,
+  guestSkipped: 'Los capítulos invitados de otros libros también cambian: son el mismo texto.',
+  searching: 'Buscando…', failed: 'No se pudo buscar. Prueba de nuevo.', open_chapter: 'Ir',
+}

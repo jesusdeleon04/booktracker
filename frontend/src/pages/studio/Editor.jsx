@@ -20,6 +20,7 @@ import {
   MoonStar,
   Minimize2,
   PanelRight,
+  Search,
   SlidersHorizontal,
   Trash2,
   TriangleAlert,
@@ -46,8 +47,9 @@ import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
+import FindBar from '../../components/studio/find/FindBar'
 import '../../components/studio/book/book-strip.css'
-import { proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
+import { find as findCopy, proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
 
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
@@ -236,6 +238,7 @@ export default function StudioEditor() {
   const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(null) // null | { replace }
   const keptBeforeReview = useRef(false) // one automatic version before the first accepted correction
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
@@ -671,6 +674,9 @@ export default function StudioEditor() {
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         toggleFocus()
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'h')) {
+        e.preventDefault()
+        setFindOpen({ replace: e.key.toLowerCase() === 'h', at: Date.now() })
       } else if (e.key === 'Escape' && document.documentElement.classList.contains('studio-focusing') && !document.fullscreenElement) {
         toggleFocus(false)
       }
@@ -699,6 +705,24 @@ export default function StudioEditor() {
     writeLocalNow()
     await saveRef.current()
   }, [writeLocalNow])
+
+  // «Reemplazar todo»: the text as it was is kept as a version first (saved now, so the version is exact).
+  const replaceEverywhere = useCallback(
+    async (content, count, { quiet = false } = {}) => {
+      if (idRef.current) {
+        writeLocalNow()
+        try {
+          await saveRef.current()
+          await api.post(`/studio/writings/${idRef.current}/snapshots`, { auto: true })
+        } catch {
+          /* the replacement still goes in: undo and the local copy cover it */
+        }
+      }
+      update({ content })
+      if (!quiet) toast(findCopy.replacedAll(count))
+    },
+    [update, writeLocalNow, toast],
+  )
 
   // ── typing ──────────────────────────────────────────────────────────────
   const onKeyDown = (e) => {
@@ -756,7 +780,7 @@ export default function StudioEditor() {
   const lastWritten = meta.lastWrittenAt
 
   return (
-    <div className={`min-h-dvh ${focusMode ? 'studio-focus' : ''}`}>
+    <div className={`studio-root min-h-dvh ${focusMode ? 'studio-focus' : ''}`}>
       {/* deeper shadow around the sheet while focusing */}
       <div
         className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-700"
@@ -866,6 +890,9 @@ export default function StudioEditor() {
               <Mail size={15} /> <span className="hidden sm:inline">Enviar carta</span>
             </button>
           )}
+          <button className={`btn btn-ghost btn-icon btn-sm ${findOpen ? 'bg-surface-2' : ''}`} onClick={() => setFindOpen(findOpen ? null : { replace: false, at: Date.now() })} disabled={!doc} aria-expanded={!!findOpen} aria-label={findCopy.open} title={`${findCopy.open} (Ctrl+F)`}>
+            <Search size={16} />
+          </button>
           <button className="btn btn-ghost btn-icon btn-sm max-sm:hidden" onClick={() => setVersionsOpen(true)} disabled={!doc} aria-label={versionsCopy.open} title={versionsCopy.open}>
             <History size={16} />
           </button>
@@ -1082,6 +1109,23 @@ export default function StudioEditor() {
                   style={{ fontSize, lineHeight: LINE }}
                   aria-label="Texto del escrito"
                   rows={8}
+                />
+                <FindBar
+                  open={!!findOpen}
+                  withReplace={findOpen?.replace}
+                  key={findOpen?.at || 0}
+                  onClose={() => {
+                    setFindOpen(null)
+                    textRef.current?.focus({ preventScroll: true })
+                  }}
+                  text={doc.content}
+                  textRef={textRef}
+                  measure={measureCaret}
+                  bookId={inBook}
+                  writingId={idRef.current}
+                  flush={flushForLetter}
+                  onEdit={(content) => update({ content })}
+                  onReplaceAll={replaceEverywhere}
                 />
                 {proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
                 {doc.content.includes('[[') && (

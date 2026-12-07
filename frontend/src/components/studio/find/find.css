@@ -1,0 +1,138 @@
+/* Search and replace on the sheet: a slim card under the top bar, in the same lamplight as the rest. */
+.fr-bar {
+  position: fixed;
+  top: 4.25rem;
+  left: 50%;
+  z-index: 35;
+  width: min(640px, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow-pop);
+  backdrop-filter: blur(10px);
+  padding: 0.45rem 0.55rem;
+  transition: opacity 0.4s;
+}
+.fr-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0;
+}
+.fr-input {
+  min-width: 0;
+  flex: 1;
+  height: 2.25rem;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+.fr-flag {
+  height: 2rem;
+  min-width: 2rem;
+  padding: 0 0.4rem;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  transition: background 0.15s, color 0.15s;
+}
+.fr-flag:hover {
+  background: var(--surface-2);
+}
+.fr-flag.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.fr-count {
+  min-width: 5.5rem;
+  text-align: center;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.fr-scope {
+  gap: 0.4rem;
+}
+.fr-chip {
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.75rem;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.fr-chip.is-on {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.fr-chip:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fr-note {
+  font-size: 12.5px;
+  color: var(--text-2);
+  padding: 0.25rem 0.5rem 0.25rem 2.35rem;
+}
+.fr-row .fr-note {
+  padding-left: 0;
+}
+.fr-list {
+  margin: 0.25rem 0 0.25rem 2.35rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.fr-chapter {
+  font-size: 13px;
+  font-weight: 500;
+}
+.fr-chapter a {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+.fr-excerpt {
+  font-family: var(--font-serif, serif);
+  font-size: 13.5px;
+  color: var(--text-2);
+  line-height: 1.45;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--line);
+  margin-top: 0.2rem;
+}
+.fr-excerpt mark,
+.fr-hit {
+  border-radius: 2px;
+  background: rgba(233, 163, 79, 0.32);
+  color: inherit;
+}
+
+/* the matches on the sheet: painted under the typed letters, which stay as they are */
+.fr-layer {
+  position: absolute;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  color: transparent;
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+.fr-layer .fr-hit {
+  color: transparent;
+  background: rgba(233, 163, 79, 0.28);
+}
+.fr-layer .fr-hit.is-current {
+  background: rgba(233, 163, 79, 0.62);
+  box-shadow: 0 0 0 2px rgba(233, 163, 79, 0.55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fr-bar {
+    transition: none;
+  }
+}
