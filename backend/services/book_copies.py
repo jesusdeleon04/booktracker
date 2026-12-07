@@ -73,6 +73,8 @@ def freeze(user, category, author_default, load_media, copy=None):
             if b["type"] == "text":
                 words += len(b["text"].split())
                 blocks.append({"type": "text", "text": b["text"]})
+            elif b["type"] == "break":
+                blocks.append({"type": "break", "text": ""})
             else:
                 fresh = copy_media(b["type"], b["token"])
                 if not fresh:
@@ -111,7 +113,7 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
     copy.look = look
     copy.design = book.get("design") or None
-    kept = {k: v for k, v in (book.get("meta") or {}).items() if k != "goal"}
+    kept = {k: v for k, v in (book.get("meta") or {}).items() if k not in ("goal", "dailyGoal", "today")}  # the author's own aims never travel
     pieces = {"front": book["front"].get("items") or [], "back": (book.get("back") or {}).get("items") or []}
     kept.update({k: v for k, v in pieces.items() if v})
     copy.meta = kept or None

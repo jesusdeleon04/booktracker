@@ -163,4 +163,8 @@ nav a {{ text-decoration: none; }}
 .audio-block {{ margin: 1.4em 0; text-align: center; text-indent: 0; }}
 .audio-block audio {{ width: 100%; max-width: 24em; }}
 .audio-block p {{ text-indent: 0; text-align: center; font-style: italic; color: {paper['soft']}; margin: .3em 0; }}
+.page-break {{ break-before: page; page-break-before: always; height: 0; margin: 0; }}
+.scene-break {{ text-indent: 0; text-align: center; margin: 1.2em 0; color: {paper['soft']}; letter-spacing: .3em; }}
+hr.scene-rule {{ width: 4em; margin: 1.6em auto; border: 0; border-top: 1px solid {paper['soft']}; }}
+.scene-space {{ height: 1.6em; }}
 """

@@ -428,8 +428,10 @@ export const room = {
 
 // Imágenes y audios pegados en la hoja del Estudio.
 export const studioMedia = {
+  insertBreak: 'Salto de página',
+  insertBreakHint: 'Lo que sigue empieza en una página nueva del libro impreso, el PDF, el DOCX y el EPUB. Se ve como [[salto]] en la hoja.',
   insert: 'Insertar',
-  insertAria: 'Insertar una imagen o un audio en la línea actual',
+  insertAria: 'Insertar una imagen, un audio o un salto de página en la línea actual',
   insertImage: 'Imagen',
   insertAudio: 'Audio',
   offline: 'Para añadir imágenes o audios hace falta conexión. Lo que escribes sigue guardándose en este dispositivo.',
@@ -620,8 +622,11 @@ export const studioBook = {
   },
   progress: {
     words: 'Palabras', chapters: 'Capítulos', byStatus: 'Por estado', goal: 'Meta de palabras (solo para ti)', pages: 'Páginas en imprenta',
+    chars: 'Caracteres', charsHint: (n) => `${n.toLocaleString('es-ES')} con espacios`, dailyGoal: 'Meta diaria de palabras (solo para ti)',
+    today: (w, g) => (g ? `Hoy: ${Math.max(0, w).toLocaleString('es-ES')} de ${g.toLocaleString('es-ES')} palabras` : `Hoy: ${Math.max(0, w).toLocaleString('es-ES')} palabras`), todayDone: 'Meta de hoy cumplida.',
     count: 'Contar páginas', counting: 'Contando…', of: (w, g) => `${w.toLocaleString('es-ES')} de ${g.toLocaleString('es-ES')} (${Math.min(100, Math.round((w / g) * 100))} %)`,
   },
+  chapterGoal: 'Meta de palabras del capítulo (solo para ti)', chapterNotes: 'Notas del capítulo', chapterNotesHint: 'Ideas, fuentes, pendientes. Solo las ves tú; nunca se imprimen. Las tienes a la vista al escribir, en «Consultar al lado».',
   tagsLabel: 'Etiquetas del escrito', addWritingTag: 'Nueva etiqueta', filterBy: 'Filtrar por etiqueta', filterAll: 'Todas', tagFailed: 'No se pudo guardar la etiqueta.',
   // Etapa C · imprenta
   print: {
@@ -816,6 +821,7 @@ export const reference = {
   open: 'Consultar al lado', title: 'Consulta', close: 'Cerrar la consulta', pick: 'Qué ver', chapters: 'Capítulos de este libro', notes: 'Tus notas',
   newNote: 'Nueva nota', noteTitle: 'Nota', empty: 'Elige un capítulo o una nota para tenerlo a la vista mientras escribes.', readonly: 'Solo lectura', edit: 'Abrir para escribir',
   failed: 'No se pudo abrir. Prueba de nuevo.',
+  ownNotes: 'Notas de este capítulo', ownGoal: (n) => `Meta: ${n.toLocaleString('es-ES')} palabras`, editOwn: 'Editarlas en el índice del libro',
 }
 
 

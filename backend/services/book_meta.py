@@ -1,6 +1,7 @@
 """The data of a book that is not its text (`studio_books.extra["meta"]`): description, tags and the people
 who worked on it. They travel in the EPUB, the PDF, the DOCX and the frozen copies."""
 import json
+import re
 from datetime import datetime
 
 from models import db
@@ -10,6 +11,7 @@ from services.book_look import _ensure_sheet, _json_dict
 ROLES = {"illustration": ("Ilustración", "ill"), "translation": ("Traducción", "trl"), "editing": ("Edición", "edt"),
          "foreword": ("Prólogo", "aui"), "proofreading": ("Corrección", "pfr"), "other": ("Colaboración", "oth")}
 MAX_DESCRIPTION, MAX_TAGS, MAX_TAG, MAX_PEOPLE, MAX_NAME = 1000, 12, 40, 20, 120
+DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class MetaError(ValueError):
@@ -41,6 +43,14 @@ def _clean(raw):
     goal = raw.get("goal")
     if isinstance(goal, int) and not isinstance(goal, bool) and 0 < goal <= 2_000_000:
         out["goal"] = goal  # words the author is aiming for (only theirs: never printed)
+    daily = raw.get("dailyGoal")
+    if isinstance(daily, int) and not isinstance(daily, bool) and 0 < daily <= 100_000:
+        out["dailyGoal"] = daily  # words a day (only theirs: never printed)
+    today = raw.get("today")
+    # where the day started: the book's words the first time it was opened that day (the author's own date)
+    if isinstance(today, dict) and DAY_RE.match(str(today.get("date") or "")) and isinstance(today.get("start"), int) \
+            and not isinstance(today.get("start"), bool) and 0 <= today["start"] <= 10_000_000:
+        out["today"] = {"date": today["date"], "start": today["start"]}
     return out
 
 
@@ -51,7 +61,7 @@ def read(row):
 
 def apply(user, category, data):
     """Partial: only the keys sent change; every other key of `extra` stays."""
-    if not isinstance(data, dict) or any(k not in ("description", "tags", "collaborators", "goal") for k in data):
+    if not isinstance(data, dict) or any(k not in ("description", "tags", "collaborators", "goal", "dailyGoal", "today") for k in data):
         raise MetaError("Los datos del libro no son válidos.")
     for key in ("tags", "collaborators"):
         if key in data and data[key] is not None and not isinstance(data[key], list):

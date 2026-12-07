@@ -197,12 +197,24 @@ export function Editions({ bookId, flush }) {
 }
 
 /** How far along the book is. Pages are counted by laying out the print PDF, when asked. */
-export function Progress({ bookId, tree, loose, goal, onGoal, flush }) {
+/** The author's own date (not UTC): a day of writing ends at their midnight. */
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+export function Progress({ bookId, tree, loose, goal, onGoal, flush, dailyGoal, today, onMeta }) {
   const writings = []
   const walk = (list, out) => (list || []).forEach((n) => (n.kind === 'writing' && n.included !== false && !out ? writings.push(n) : walk(n.children, out || n.included === false)))
   walk(tree, false)
   const all = [...writings, ...(loose || [])]
   const words = all.reduce((n, w) => n + (w.words || 0), 0)
+  const chars = all.reduce((n, w) => n + (w.chars || 0), 0)
+  const day = localDay()
+  const startOfDay = today?.date === day ? today.start : null
+  // the first look of the day sets where the day starts (only ever moves forward a day at a time)
+  useEffect(() => {
+    if (onMeta && startOfDay == null && all.length) onMeta({ today: { date: day, start: words } })
+  }, [day, startOfDay]) // eslint-disable-line react-hooks/exhaustive-deps
+  const todayWords = startOfDay == null ? 0 : words - startOfDay
+  const [daily, setDaily] = useState(dailyGoal || '')
   const by = { draft: 0, revised: 0, final: 0 }
   all.forEach((w) => (by[w.status in by ? w.status : 'draft'] += 1))
   const [pages, setPages] = useState(null)
@@ -235,7 +247,28 @@ export function Progress({ bookId, tree, loose, goal, onGoal, flush }) {
           <dt className="kicker">{g.chapters}</dt>
           <dd className="font-display text-2xl">{all.length}</dd>
         </div>
+        <div className="col-span-2 rounded-2xl border border-line p-3">
+          <dt className="kicker">{g.chars}</dt>
+          <dd className="font-display text-2xl">{chars.toLocaleString('es-ES')}</dd>
+        </div>
       </dl>
+      {onMeta && (
+        <div className="rounded-2xl border border-line p-3">
+          <label className="block">
+            <span className="kicker mb-1.5 block">{g.dailyGoal}</span>
+            <input className="field" type="number" min="0" step="100" inputMode="numeric" value={daily} onChange={(ev) => setDaily(ev.target.value)} onBlur={() => onMeta({ dailyGoal: Number(daily) > 0 ? Math.min(100000, Math.round(Number(daily))) : null })} />
+          </label>
+          <p className="mt-2 text-sm text-ink-2" role="status">
+            {g.today(todayWords, Number(daily) > 0 ? Number(daily) : 0)}
+            {Number(daily) > 0 && todayWords >= Number(daily) && <span className="ml-2 text-sage">{g.todayDone}</span>}
+          </p>
+          {Number(daily) > 0 && (
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+              <div className="h-full bg-accent" style={{ width: `${Math.min(100, (Math.max(0, todayWords) / Number(daily)) * 100)}%` }} />
+            </div>
+          )}
+        </div>
+      )}
       <p className="text-sm text-ink-2">
         {g.byStatus}: {Object.entries(by).map(([k, n]) => `${copy.status[k]} ${n}`).join(' · ')}
       </p>

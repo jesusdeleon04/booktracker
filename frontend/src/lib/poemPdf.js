@@ -396,6 +396,8 @@ export async function buildWritingPdf({ title, content, header = '', footer = ''
     if (block.type === 'text') {
       writeText(block.text)
       y -= lh * 0.4
+    } else if (block.type === 'break') {
+      newPage()
     } else if (block.type === 'audio') {
       y -= lh * 0.3
       note(`[Audio${block.title ? `: ${block.title}` : ''}]`)

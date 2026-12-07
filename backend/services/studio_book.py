@@ -171,7 +171,7 @@ def _tree(user_id, category_id, row, rows=None, heads=None):
             d["extra"] = extra
         if r.kind == "writing":
             w = writings.get(r.writing_id)
-            d.update({"writingId": r.writing_id, "title": (w.title if w else "") or "", "words": (w.word_count if w else 0) or 0,
+            d.update({"writingId": r.writing_id, "title": (w.title if w else "") or "", "words": (w.word_count if w else 0) or 0, "chars": (w.char_count if w else 0) or 0,
                       "guest": bool(w and w.category_id != category_id), "status": (w.status if w else None) or "draft",
                       "tags": _tags(w),
                       "excerpt": heads.get(r.writing_id, "")})
@@ -215,13 +215,13 @@ def sheet(user, category, author_default=""):
         "structure": "items" if rows else "legacy",
         "items": _tree(user.id, category.id, row, rows=rows, heads=heads),
         "chapters": [
-            {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0,
+            {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0, "chars": e["writing"].char_count or 0,
              "included": e["included"], "guest": e["guest"], "status": e["writing"].status or "draft", "tags": _tags(e["writing"]),
              "excerpt": heads.get(e["writing"].id, "")}
             for e in ents
         ],
         "unplaced": [
-            {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0,
+            {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0, "chars": e["writing"].char_count or 0,
              "status": e["writing"].status or "draft", "excerpt": heads.get(e["writing"].id, "")}
             for e in ents if rows and e["item"] is None and not e["guest"]
         ],

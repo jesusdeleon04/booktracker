@@ -308,6 +308,8 @@ function compose(book, design, env) {
       if (b.type === 'text') {
         s.prose(b.text, { chapterStart: start })
         start = false
+      } else if (b.type === 'break') {
+        s.newPage('body')
       } else if (b.type === 'audio') {
         if (s.y < s.bottom + lh) s.newPage('body')
         s.block(`[Audio${b.title ? `: ${b.title}` : ''}]`, { font: 'italic', sz: size - 1, color: 'soft' })

@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import { studioApi, newClientKey } from '../../lib/studio'
 import { plainText } from '../../lib/studioBlocks'
 import { readingOrder } from './book/BookStrip'
+import { flatten, withKeys } from '../../lib/outline'
 import { reference as copy, studioBook } from '../../lib/copy'
 import './versions.css'
 
@@ -17,10 +18,20 @@ export default function ReferencePanel({ bookId, writingId, onClose }) {
   const [pick, setPick] = useState('')
   const [doc, setDoc] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [own, setOwn] = useState(null) // this chapter's notes and aim, from the book's index
 
   useEffect(() => {
     let live = true
-    if (bookId) api.get(`/studio/books/${bookId}`).then((s) => live && setChapters(readingOrder(s).filter((c) => c.writingId !== writingId))).catch(() => {})
+    if (bookId)
+      api
+        .get(`/studio/books/${bookId}`)
+        .then((s) => {
+          if (!live) return
+          setChapters(readingOrder(s).filter((c) => c.writingId !== writingId))
+          const mine = s.items ? flatten(withKeys(s.items)).find((r) => r.node.kind === 'writing' && r.node.writingId === writingId) : null
+          setOwn(mine ? { notes: mine.node.extra?.notes || '', goal: Number(mine.node.extra?.goal) || 0 } : null)
+        })
+        .catch(() => {})
     studioApi.overview().then((o) => live && setNotes(o.writings.filter((w) => w.kind === NOTE_KIND && w.id !== writingId))).catch(() => {})
     return () => {
       live = false
@@ -83,6 +94,16 @@ export default function ReferencePanel({ bookId, writingId, onClose }) {
           <Plus size={14} /> {copy.newNote}
         </button>
       </div>
+      {own && (own.notes || own.goal > 0) && (
+        <section className="ref-own" aria-label={copy.ownNotes}>
+          <p className="kicker">{copy.ownNotes}</p>
+          {own.goal > 0 && <p className="text-xs text-ink-2">{copy.ownGoal(own.goal)}</p>}
+          {own.notes && <div className="ref-text ref-notes">{own.notes}</div>}
+          <Link className="text-xs underline" to={`/estudio/libro/${bookId}`}>
+            {copy.editOwn}
+          </Link>
+        </section>
+      )}
       {failed && <p className="text-sm text-ember">{copy.failed}</p>}
       {doc ? (
         <>

@@ -18,7 +18,7 @@ import config
 from services import epub_css
 from services.book_meta import ROLES
 
-GENERATOR_VERSION = "4"
+GENERATOR_VERSION = "5"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -93,17 +93,34 @@ def _xhtml(title, body, css="../style.css", body_class=""):
     )
 
 
-def _paragraphs(text):
+# A scene break typed on a line of its own (the same rule as SCENE in frontend/src/lib/print/layout.js)
+SCENE_RE = re.compile(r"^\s*(\*\s*\*\s*\*|⁂|\*|-{3,}|~)\s*$")
+SCENE_MARKS = {"asterism": "* * *", "ornament": "✦"}
+
+
+def scene_html(separator, ornament):
+    """How a scene break is drawn: the book design's choice, else the edition's ornament."""
+    if separator == "rule":
+        return '<hr class="scene-break scene-rule"/>'
+    if separator == "space":
+        return '<div class="scene-break scene-space" role="separator"></div>'
+    mark = SCENE_MARKS.get(separator) or ornament or "* * *"
+    return f'<p class="scene-break" role="separator">{escape(mark)}</p>'
+
+
+def _paragraphs(text, scene=None):
     out = []
     for para in re.split(r"\n{2,}", text.replace("\r\n", "\n")):
         lines = [ln.strip() for ln in para.split("\n") if ln.strip()]
-        if lines:
+        if scene and len(lines) == 1 and SCENE_RE.match(lines[0]):
+            out.append(scene)
+        elif lines:
             out.append("<p>" + "<br/>".join(escape(ln) for ln in lines) + "</p>")
     return "\n".join(out)
 
 
-def _text_block(text):
-    return _paragraphs(text)
+def _text_block(text, scene=None):
+    return _paragraphs(text, scene)
 
 
 def _cover_svg(book, ed):
@@ -219,6 +236,7 @@ def build_epub(book, load_media, dest_path, identifier=None):
     pieces([m for m in items if m["kind"] not in ("credits", "dedication", "epigraph")])
 
     rule = ed["separator"] == "rule"
+    scene = scene_html(design.get("separator"), ed.get("ornament"))
     for i, ch in enumerate(book["chapters"], start=1):
         subheads = ""
         for part in ch.get("parts") or []:
@@ -233,7 +251,9 @@ def build_epub(book, load_media, dest_path, identifier=None):
         blocks = []
         for b in ch["blocks"]:
             if b["type"] == "text":
-                blocks.append(_text_block(b["text"]))
+                blocks.append(_text_block(b["text"], scene))
+            elif b["type"] == "break":
+                blocks.append('<div class="page-break"></div>')
             elif b["type"] == "image":
                 got = add_media("image", b["token"])
                 if got:

@@ -21,6 +21,7 @@ import {
   Minimize2,
   PanelRight,
   Search,
+  SeparatorHorizontal,
   SlidersHorizontal,
   Trash2,
   TriangleAlert,
@@ -41,8 +42,9 @@ import { api, authHeaders } from '../../lib/api'
 import { typewriter } from '../../lib/typewriterSound'
 import { lettersApi, when } from '../../lib/social'
 import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
-import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
+import { backspaceWouldBreak, buildMarker, caretEscape, insertBreakAtCaret, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
+import { createHistory } from '../../lib/history'
 import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import VersionsDialog from '../../components/studio/VersionsDialog'
@@ -58,6 +60,9 @@ const PublishDialog = lazy(() => import('../../components/social/PublishDialog')
 const FIELDS = ['title', 'content', 'description', 'categoryId', 'coverImageId']
 const SIZES = { xxs: 13, xs: 15, s: 17, m: 19, l: 21 }
 const LINE = 1.85
+// The sheet's letter and spacing (only how it looks while writing: the book has its own design)
+const SHEET_FONTS = { mono: { label: 'Máquina', css: 'var(--font-mono)' }, serif: { label: 'Libro', css: 'var(--font-serif)' }, sans: { label: 'Moderna', css: 'var(--font-sans)' } }
+const SHEET_LINES = { tight: { label: 'Junto', value: 1.5 }, normal: { label: 'Normal', value: LINE }, airy: { label: 'Amplio', value: 2.2 } }
 
 const pick = (w) => ({
   title: w.title || '',
@@ -276,9 +281,13 @@ export default function StudioEditor() {
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
   const measureCaret = useCaretMeter()
+  const history = useRef(null)
+  if (!history.current) history.current = createHistory()
 
   const fontSize = SIZES[prefs.size] || SIZES.m
-  const lineHeightPx = fontSize * LINE
+  const lineValue = (SHEET_LINES[prefs.line] || SHEET_LINES.normal).value
+  const sheetFont = (SHEET_FONTS[prefs.font] || SHEET_FONTS.mono).css
+  const lineHeightPx = fontSize * lineValue
   const category = useMemo(() => categories.find((c) => c.id === doc?.categoryId) || null, [categories, doc?.categoryId])
   const stats = useMemo(() => textStats(doc?.content || ''), [doc?.content])
 
@@ -415,7 +424,9 @@ export default function StudioEditor() {
   saveRef.current = performSave
 
   const update = useCallback(
-    (patch) => {
+    (patch, { typing = false } = {}) => {
+      const before = docRef.current
+      if (before && patch.content !== undefined && patch.content !== before.content) history.current.record(before.content, caretRef.current.caret, { typing })
       const next = { ...docRef.current, ...patch }
       docRef.current = next
       setDoc(next)
@@ -496,6 +507,21 @@ export default function StudioEditor() {
     [update, refreshCaret],
   )
 
+  const insertBreak = useCallback(() => {
+    const el = textRef.current
+    const d = docRef.current
+    if (!d) return
+    const out = insertBreakAtCaret(d.content, el ? el.selectionStart : d.content.length)
+    update({ content: out.content })
+    requestAnimationFrame(() => {
+      const t = textRef.current
+      if (!t) return
+      t.focus()
+      t.setSelectionRange(out.caret, out.caret)
+      refreshCaret({ follow: true })
+    })
+  }, [update, refreshCaret])
+
   const relabel = useCallback((block, label) => update({ content: relabelBlock(docRef.current.content, block, label) }), [update])
   const removeMedia = useCallback((block) => update({ content: removeBlock(docRef.current.content, block) }), [update])
 
@@ -514,7 +540,12 @@ export default function StudioEditor() {
     if (!el || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) return
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
-  }, [doc?.content, fontSize, phase])
+  }, [doc?.content, fontSize, lineValue, sheetFont, phase])
+
+  // a new letter or spacing moves every line: put the guide back on the caret's line
+  useEffect(() => {
+    if (phase === 'ready') refreshCaret()
+  }, [fontSize, lineValue, sheetFont, phase, refreshCaret])
 
   // ── load ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -539,6 +570,7 @@ export default function StudioEditor() {
           ? pick(local)
           : { title: '', content: '', description: '', categoryId: inBook || lastCategory(), coverImageId: null }
         docRef.current = initial
+        history.current.reset()
         setDoc(initial)
         setCover(null)
         setMeta({})
@@ -576,6 +608,7 @@ export default function StudioEditor() {
           drafts.clear(server.id)
         }
         docRef.current = initial
+        history.current.reset()
         setDoc(initial)
         setCover(server.cover)
         setMeta({ createdAt: server.createdAt, updatedAt: server.updatedAt, lastWrittenAt: server.lastWrittenAt, inspiration: server.inspiration })
@@ -725,7 +758,35 @@ export default function StudioEditor() {
   )
 
   // ── typing ──────────────────────────────────────────────────────────────
+  const stepHistory = (back) => {
+    const el = textRef.current
+    const d = docRef.current
+    if (!el || !d) return
+    const to = back ? history.current.undo(d.content, el.selectionStart) : history.current.redo(d.content, el.selectionStart)
+    if (!to) return
+    const next = { ...d, content: to.content }
+    docRef.current = next
+    setDoc(next)
+    setSave((s) => (s.status === 'conflict' ? s : { ...s, status: 'dirty' }))
+    writeLocalSoon()
+    schedule()
+    requestAnimationFrame(() => {
+      const t = textRef.current
+      if (!t) return
+      const at = Math.min(to.caret ?? 0, to.content.length)
+      t.setSelectionRange(at, at)
+      refreshCaret({ follow: true })
+    })
+  }
+
   const onKeyDown = (e) => {
+    const mod = e.ctrlKey || e.metaKey
+    const k = e.key.toLowerCase()
+    if (mod && !e.altKey && (k === 'z' || k === 'y')) {
+      e.preventDefault() // ours, not the browser's: it also undoes what the app changed (pictures, corrections, replacements)
+      stepHistory(k === 'z' && !e.shiftKey)
+      return
+    }
     if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
       const c = docRef.current?.content || ''
       if (c.includes('[[') && backspaceWouldBreak(c, e.currentTarget.selectionStart)) {
@@ -820,6 +881,22 @@ export default function StudioEditor() {
                   </button>
                 ))}
               </div>
+              <p className="kicker px-3 pt-1 pb-2">Letra de la hoja</p>
+              <div className="mb-2 grid grid-cols-3 gap-1 px-2" role="radiogroup" aria-label="Letra de la hoja">
+                {Object.entries(SHEET_FONTS).map(([k, f]) => (
+                  <button key={k} role="radio" aria-checked={(prefs.font || 'mono') === k} onClick={() => setPrefs({ font: k })} className={`rounded-lg py-1.5 text-[13px] transition ${(prefs.font || 'mono') === k ? 'bg-ink text-bg' : 'hover:bg-surface-2'}`} style={{ fontFamily: f.css }}>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <p className="kicker px-3 pt-1 pb-2">Interlineado</p>
+              <div className="mb-2 grid grid-cols-3 gap-1 px-2" role="radiogroup" aria-label="Interlineado">
+                {Object.entries(SHEET_LINES).map(([k, l]) => (
+                  <button key={k} role="radio" aria-checked={(prefs.line || 'normal') === k} onClick={() => setPrefs({ line: k })} className={`rounded-lg py-1.5 text-[13px] transition ${(prefs.line || 'normal') === k ? 'bg-ink text-bg' : 'hover:bg-surface-2'}`}>
+                    {l.label}
+                  </button>
+                ))}
+              </div>
               <Toggle label="Sonido de máquina de escribir" hint="Teclas, retorno de carro y campanilla." checked={prefs.sound} onChange={(v) => setPrefs({ sound: v })} />
               <Toggle label="Línea guía" hint="Resalta suavemente la línea en la que escribes." checked={prefs.guide} onChange={(v) => setPrefs({ guide: v })} />
               <Toggle label="Escribir a la altura de los ojos" hint="La página sube sola para que no escribas al borde de la pantalla." checked={prefs.eyeLevel} onChange={(v) => setPrefs({ eyeLevel: v })} />
@@ -852,6 +929,16 @@ export default function StudioEditor() {
                   }}
                 >
                   <Music2 size={16} /> {mediaCopy.insertAudio}
+                </button>
+                <button
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2"
+                  onClick={() => {
+                    setInsertMenu(false)
+                    insertBreak()
+                  }}
+                  title={mediaCopy.insertBreakHint}
+                >
+                  <SeparatorHorizontal size={16} /> {mediaCopy.insertBreak}
                 </button>
               </Popover>
             </div>
@@ -1088,7 +1175,7 @@ export default function StudioEditor() {
                   ref={textRef}
                   value={doc.content}
                   onChange={(e) => {
-                    update({ content: e.target.value })
+                    update({ content: e.target.value }, { typing: true })
                     refreshCaret({ follow: true })
                   }}
                   onKeyDown={onKeyDown}
@@ -1106,7 +1193,7 @@ export default function StudioEditor() {
                   placeholder="Empieza a escribir. Todo se guarda solo, palabra a palabra."
                   spellCheck={!proofOpen}
                   className="typewriter-input autosize relative min-h-[45vh]"
-                  style={{ fontSize, lineHeight: LINE }}
+                  style={{ fontSize, lineHeight: lineValue, fontFamily: sheetFont }}
                   aria-label="Texto del escrito"
                   rows={8}
                 />

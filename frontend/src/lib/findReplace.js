@@ -5,7 +5,7 @@
 //   matchCase  «Casa» is not «casa»            (default: off)
 //   accents    «canción» is not «cancion»      (default: off, so a search without accents finds both)
 //   wholeWord  «mar» does not find «amar»       (default: off)
-import { findBlocks } from './studioBlocks'
+import { findBlocks, findBreaks } from './studioBlocks'
 
 const MARK = /\p{M}/gu
 const WORDCHAR = /[\p{L}\p{N}_]/u
@@ -29,7 +29,7 @@ function fold(text, { matchCase = false, accents = false } = {}) {
 
 /** Ranges [{start, end}] of the original text that are inside media marker lines. */
 function lockedRanges(text) {
-  return findBlocks(text).map((b) => ({ start: b.start, end: b.markerEnd }))
+  return [...findBlocks(text).map((b) => ({ start: b.start, end: b.markerEnd })), ...findBreaks(text)]
 }
 
 /**

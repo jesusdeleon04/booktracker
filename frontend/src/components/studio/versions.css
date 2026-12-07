@@ -59,3 +59,14 @@
     min-width: 44px;
   }
 }
+.ref-own {
+  display: grid;
+  gap: 0.35rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  padding: 0.75rem 0.9rem;
+}
+.ref-own .ref-notes {
+  max-height: 14rem;
+}

@@ -3,7 +3,7 @@
 //   'manuscript': what a publisher or a contest asks for: A4, Courier 12, double spacing, 2,5 cm margins,
 //                 a header with author, title and page number, and a title page with the word count.
 // Word uses the fonts by name: they print as designed where they are installed.
-import { AlignmentType, Document, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, TextRun } from 'docx'
+import { AlignmentType, Document, Header, HeadingLevel, ImageRun, Packer, PageBreak, PageNumber, Paragraph, TableOfContents, TextRun } from 'docx'
 import { chapterNumber, getEdition } from '../reading/editions'
 import { BODY_FONTS, LEADINGS, MARGINS, SEPARATORS, TRIMS, resolveDesign } from './print/design'
 import { blocksOf } from './print/layout'
@@ -124,6 +124,13 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
   if (front.preface) piece({ kind: 'preface', text: front.preface })
   for (const m of items.filter((m) => !SHORT.includes(m.kind))) piece(m)
 
+  // The table of contents is a Word field built from the headings: Word (and LibreOffice) fill in the page
+  // numbers when the file is opened (updateFields). A manuscript for a publisher goes without one.
+  if (!manuscript && book.chapters.length > 1) {
+    centered('Índice', { font: titleFont, size: (size + 8) * 2 }, { pageBreakBefore: newPage(), spacing: { after: twip(size * 2) } })
+    out.push(new TableOfContents('Índice', { hyperlink: true, headingStyleRange: '1-2' }))
+  }
+
   const hasParts = book.chapters.some((c) => (c.parts || []).some((x) => (x.depth || 1) === 1))
   const chapterLevel = hasParts ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_1
   const images = []
@@ -139,6 +146,7 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
     heading(`${n ? `${n}. ` : ''}${c.title || ''}`, chapterLevel, { pageBreakBefore: brk && newPage(), spacing: { after: twip(size * 2) } })
     for (const b of c.blocks) {
       if (b.type === 'text') prose(b.text)
+      else if (b.type === 'break') p(new PageBreak())
       else if (b.type === 'audio') centered(`[Audio${b.title ? `: ${b.title}` : ''}]`, { italics: true })
       else if (b.type === 'image') {
         const img = await fetchImage(b.src, b.token).catch(() => null)
@@ -161,6 +169,7 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
   const headingStyle = (id, name, sz) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: titleFont, size: sz * 2, bold: false, color: '000000' }, paragraph: { spacing: { before: 240, after: 240 } } })
   const surname = String(book.author || '').trim().split(/\s+/).pop() || ''
   const doc = new Document({
+    features: { updateFields: !manuscript },
     creator: book.author || 'BookTracker',
     title: book.title || 'Libro',
     description: book.meta?.description || '',

@@ -264,6 +264,7 @@ export default class StudioBookAdapter {
       const blocks = (c.blocks || []).flatMap((b, k) => {
         if (b.type === 'image') return [h(ImageBlock, { key: k, src: b.src, alt: b.alt, caption: b.caption })]
         if (b.type === 'audio') return [h(AudioBlock, { key: k, src: b.src, title: b.title })]
+        if (b.type === 'break') return [] // the reader flows: a page break of the print edition is nothing here
         return paragraphs(b.text, k)
       })
       sections.push(

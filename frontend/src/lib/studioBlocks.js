@@ -9,6 +9,11 @@ const NL = String.fromCharCode(10)
 
 export const MARKER_RE = /^[ \t]*\[\[(imagen|audio):([0-9a-f]{32})(?:\|([^\]\r\n]*))?\]\][ \t]*$/
 
+/** A page break: a line of its own, `[[salto]]`. It is not text and never counts as a word. */
+export const BREAK_LINE = '[[salto]]'
+export const BREAK_RE = /^[ \t]*\[\[salto\]\][ \t]*$/
+const isMarker = (line) => MARKER_RE.test(line) || BREAK_RE.test(line)
+
 /** Empty lines the editor leaves under a new marker: room for the picture or the tape. */
 export const RESERVED_LINES = { imagen: 5, audio: 2 }
 
@@ -26,7 +31,7 @@ export function plainText(content = '') {
   const lines = content.split('\n')
   const kept = []
   for (let i = 0; i < lines.length; ) {
-    if (!MARKER_RE.test(lines[i].replace(/\r$/, ''))) {
+    if (!isMarker(lines[i].replace(/\r$/, ''))) {
       kept.push(lines[i++])
       continue
     }
@@ -41,7 +46,10 @@ export function plainText(content = '') {
   return kept.join('\n')
 }
 
-/** [{type:'text', text} | {type:'image', token, caption} | {type:'audio', token, title}] — what StudioBookAdapter reads. */
+/**
+ * [{type:'text', text} | {type:'image', token, caption} | {type:'audio', token, title} | {type:'break', text:''}]
+ * — what StudioBookAdapter reads. A break at the very start or end, or twice in a row, means nothing.
+ */
 export function parseBlocks(content = '') {
   const blocks = []
   let buf = []
@@ -52,6 +60,11 @@ export function parseBlocks(content = '') {
   }
   for (const raw of content.split('\n')) {
     const line = raw.replace(/\r$/, '')
+    if (BREAK_RE.test(line)) {
+      flush()
+      if (blocks.length && blocks[blocks.length - 1].type !== 'break') blocks.push({ type: 'break', text: '' })
+      continue
+    }
     const m = MARKER_RE.exec(line)
     if (!m) {
       buf.push(line)
@@ -62,7 +75,30 @@ export function parseBlocks(content = '') {
     blocks.push(m[1] === 'imagen' ? { type: 'image', token: m[2], caption: label } : { type: 'audio', token: m[2], title: label })
   }
   flush()
+  while (blocks.length && blocks[blocks.length - 1].type === 'break') blocks.pop()
   return blocks
+}
+
+/** Puts a page break on a line of its own at `caret`. Returns the new text and where the caret goes. */
+export function insertBreakAtCaret(content, caret) {
+  const at = Math.max(0, Math.min(caret ?? content.length, content.length))
+  const before = content.slice(0, at)
+  const after = content.slice(at)
+  const lead = before.length && !before.endsWith(NL) ? NL : ''
+  const insert = `${lead}${BREAK_LINE}${NL}`
+  return { content: before + insert + after, caret: before.length + insert.length }
+}
+
+/** Where the page breaks are: [{ start, end }] of each `[[salto]]` line (without its line break). */
+export function findBreaks(content = '') {
+  if (!content.includes(BREAK_LINE)) return []
+  const out = []
+  let at = 0
+  for (const l of content.split(NL)) {
+    if (BREAK_RE.test(l.replace(/\r$/, ''))) out.push({ start: at, end: at + l.length })
+    at += l.length + 1
+  }
+  return out
 }
 
 /**
@@ -137,6 +173,11 @@ export function textForFile(content = '') {
   const out = []
   const lines = content.split('\n')
   for (let i = 0; i < lines.length; ) {
+    if (BREAK_RE.test(lines[i].replace(/\r$/, ''))) {
+      out.push('')
+      i++
+      continue
+    }
     const m = MARKER_RE.exec(lines[i].replace(/\r$/, ''))
     if (!m) {
       out.push(lines[i++])

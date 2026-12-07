@@ -384,7 +384,7 @@ export default function Workshop() {
                   ? [
                       { id: 'meta', render: () => <BookMeta meta={meta} onChange={changeMeta} /> },
                       { id: 'editions', render: () => <Editions bookId={bookId} flush={flushAll} /> },
-                      { id: 'progress', render: () => <Progress bookId={bookId} tree={b.tree} loose={b.unplaced} goal={meta.goal} onGoal={(goal) => changeMeta({ goal })} flush={flushAll} /> },
+                      { id: 'progress', render: () => <Progress bookId={bookId} tree={b.tree} loose={b.unplaced} goal={meta.goal} onGoal={(goal) => changeMeta({ goal })} flush={flushAll} dailyGoal={meta.dailyGoal} today={meta.today} onMeta={changeMeta} /> },
                     ]
                   : []
               }

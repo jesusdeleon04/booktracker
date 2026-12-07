@@ -62,6 +62,48 @@ function Piece({ node, onChange }) {
   )
 }
 
+const NOTES_MAX = 4000
+
+/** A chapter's own aim (words) and the author's notes on it: only for the author, never printed. */
+function ChapterAims({ node, onChange }) {
+  const goal = Number(node.extra?.goal) || 0
+  const notes = node.extra?.notes || ''
+  const [value, setValue] = useState(goal ? String(goal) : '')
+  const words = node.words || 0
+  const set = (patch) => onChange(node.key, (n) => {
+    const extra = { ...(n.extra || {}), ...patch }
+    for (const k of Object.keys(patch)) if (patch[k] == null || patch[k] === '') delete extra[k]
+    return { extra }
+  })
+  return (
+    <div className="mt-3 space-y-3">
+      <Field label={copy.chapterGoal}>
+        <input
+          className="field"
+          type="number"
+          min="0"
+          step="100"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={() => set({ goal: Number(value) > 0 ? Math.min(500000, Math.round(Number(value))) : null })}
+        />
+      </Field>
+      {goal > 0 && (
+        <div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(words, goal)} aria-label={copy.chapterGoal}>
+            <div className="h-full bg-accent" style={{ width: `${Math.min(100, (words / goal) * 100)}%` }} />
+          </div>
+          <p className="mt-1 text-xs text-ink-2">{copy.progress.of(words, goal)}</p>
+        </div>
+      )}
+      <Field label={copy.chapterNotes} hint={copy.chapterNotesHint}>
+        <textarea className="field" rows={5} maxLength={NOTES_MAX} value={notes} onChange={(e) => set({ notes: e.target.value })} />
+      </Field>
+    </div>
+  )
+}
+
 /** The item chosen in the index: its name, its summary for the cards, whether it is read. */
 function Selected({ at, onChange, onTags }) {
   const { categoryId: bookId } = useParams()
@@ -101,6 +143,7 @@ function Selected({ at, onChange, onTags }) {
         </Field>
         <p className="mt-1 text-right font-mono text-[11px] text-ink-3">{summary.length}/{SUMMARY_MAX}</p>
       </div>
+      {node.kind === 'writing' && <ChapterAims key={node.key} node={node} onChange={onChange} />}
       {node.kind === 'writing' && onTags && (
         <div className="mt-3">
           <Tags label={copy.tagsLabel} add={copy.addWritingTag} values={node.tags || []} onChange={(tags) => onTags(node, tags)} />
