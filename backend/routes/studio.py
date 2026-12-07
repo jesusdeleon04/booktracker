@@ -22,10 +22,12 @@ from datetime import datetime
 from flask import Blueprint, Response, request, send_from_directory
 
 import config
-from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
+from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db, WritingSnapshot
+from social_models import BookEdition
+from services import book_copies
 from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
-from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
+from services.studio_blocks import clean_rich, count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
 from services.users import current_user
 
@@ -175,7 +177,7 @@ def _summary(w, images=None):
 
 def _full(w):
     data = _summary(w)
-    data.update({"content": w.content or "", "caret": w.caret or 0, "scroll": w.scroll or 0.0})
+    data.update({"content": w.content or "", "contentRich": w.content_rich, "caret": w.caret or 0, "scroll": w.scroll or 0.0})
     return data
 
 
@@ -286,7 +288,17 @@ def create_writing():
         last_written_at=now,
     )
     _apply_text(w, data.get("content") or "")
+    try:
+        w.content_rich = clean_rich(data.get("contentRich"))
+    except ValueError as err:
+        return fail(str(err))
     db.session.add(w)
+    if category is not None and data.get("after") not in (None, ""):
+        # written from inside the book: right after the chapter the person was on
+        from services.studio_book import place_after
+
+        db.session.flush()
+        place_after(user, category, w, data.get("after"))
     inspiration = _inspiration_dict(w)
     if inspiration:  # "Escribir una reflexión" / "Crear un escrito inspirado": title and author only
         signals.record(user.id, "poem", inspiration["poemId"], "reflect",
@@ -316,6 +328,13 @@ def update_writing(writing_id):
         content = data.get("content") or ""
         if content != (w.content or ""):
             changes["content"] = content
+    if "contentRich" in data:  # None turns the formatted sheet off; the text stays
+        try:
+            rich = clean_rich(data.get("contentRich"))
+        except ValueError as err:
+            return fail(str(err))
+        if rich != w.content_rich:
+            changes["content_rich"] = rich
     present, ref = _ref(data)
     if present:
         if ref in (None, ""):  # out of its book: a loose writing
@@ -324,7 +343,7 @@ def update_writing(writing_id):
         else:
             cat = _valid_category(user, ref)
             if cat is None:
-                return fail("Libro no válido.")
+                return fail("Libro no encontrado.", 404)  # somebody else's or none: the same answer
             if cat.id != w.category_id:
                 changes["category_id"] = cat.id
     if "kind" in data:
@@ -358,7 +377,7 @@ def update_writing(writing_id):
 
     # `version` tracks the text only (title, description, content). Changing the
     # cover or the category from the library never conflicts with an open editor.
-    text_changes = [k for k in changes if k in ("title", "description", "content")]
+    text_changes = [k for k in changes if k in ("title", "description", "content", "content_rich")]
     base = data.get("baseVersion")
     if text_changes and base is not None and not data.get("force") and int(base) != w.version:
         # Edited elsewhere since this client last saw it: never overwrite silently.
@@ -425,6 +444,7 @@ def delete_writing(writing_id):
         return fail("Escrito no encontrado.", 404)
     books = _books_of(user, w)
     BookItem.query.filter_by(user_id=user.id, writing_id=w.id).delete(synchronize_session=False)
+    WritingSnapshot.query.filter_by(writing_id=w.id).delete(synchronize_session=False)
     db.session.delete(w)
     db.session.commit()
     return ok({"id": writing_id, "books": books})
@@ -523,6 +543,7 @@ def book_impact(category_id):
     pub = _publication_of(user, cat.id)
     return ok({
         "id": cat.id, "name": cat.name, "writings": own, "guests": guests, "items": len(rows),
+        "editions": BookEdition.query.filter_by(user_id=user.id, book_id=cat.id).count(),
         "hasSheet": StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).first() is not None,
         "publication": {"id": pub.id, "audience": pub.audience, "withdrawn": pub.withdrawn_at is not None} if pub else None,
     })
@@ -545,6 +566,11 @@ def delete_category(category_id):
     moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id if target else None})
     BookItem.query.filter_by(user_id=user.id, book_id=cat.id).delete(synchronize_session=False)
     StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).delete()  # its sheet goes; the writings stay
+    for edition in BookEdition.query.filter_by(user_id=user.id, book_id=cat.id).all():  # its saved editions go with it
+        copy_id = edition.copy_id
+        db.session.delete(edition)
+        db.session.flush()
+        book_copies.delete_if_orphan(copy_id)
     pub = _publication_of(user, cat.id)
     retired = False
     if pub is not None and retire:
@@ -778,6 +804,13 @@ def import_studio(user, data):
             inspiration=_clean_inspiration(w.get("inspiration")),
         )
         _apply_text(row, remap_tokens(w.get("content") or "", token_map))
+        try:
+            rich = clean_rich(w.get("contentRich"))
+        except ValueError:
+            rich = None  # the text is what matters: a bad format never stops a restore
+        for old, new in token_map.items():
+            rich = rich.replace(old, new) if rich else rich
+        row.content_rich = rich
         for field in ("createdAt", "updatedAt", "lastWrittenAt"):
             value = w.get(field)
             if value:

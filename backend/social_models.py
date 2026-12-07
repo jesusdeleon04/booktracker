@@ -315,7 +315,23 @@ class BookCopy(db.Model):
     chapter_count = db.Column(db.Integer, default=0)
     media_bytes = db.Column(db.BigInteger, default=0)
     look = db.Column(JSONText)  # {color, text, crop}: how the spine looked when the copy was made (nullable)
+    design = db.Column(JSONText)  # page, fonts and back-cover texts at the time of the copy (nullable)
+    meta = db.Column(JSONText)  # description, tags, collaborators and editorial pieces (nullable)
     created_at = db.Column(db.DateTime, default=_now)
+
+
+class BookEdition(db.Model):
+    """An edition the author keeps: a frozen copy of their book with a number. It never changes."""
+
+    __tablename__ = "book_editions"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    book_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="CASCADE"), nullable=False, index=True)
+    copy_id = db.Column(db.Integer, db.ForeignKey("book_copies.id", ondelete="CASCADE"), nullable=False, index=True)
+    number = db.Column(db.Integer, nullable=False)
+    note = db.Column(db.String(200), default="")
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (db.UniqueConstraint("book_id", "number", name="uq_book_edition_number"),)
 
 
 class BookCopyMedia(db.Model):

@@ -1,0 +1,521 @@
+/* The book's workshop (E3/E4): three panels on a desk, one at a time on a phone. */
+
+.wk {
+  overflow: hidden;
+}
+.wk-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem max(0.75rem, env(safe-area-inset-left)) 0.6rem max(0.75rem, env(safe-area-inset-right));
+  padding-top: max(0.6rem, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--bg) 92%, transparent);
+}
+.wk-save {
+  min-height: 1.1rem;
+}
+
+/* phones: touch targets of at least 44 px */
+@media (pointer: coarse) {
+  .wk .wk-touch,
+  .wk-menu .wk-menuitem {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+.wk-menuitem {
+  min-height: 2.5rem;
+}
+.wk-menuitem:hover,
+.wk-menuitem:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+/* tabs (phones) */
+.wk-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.wk-tabs [role='tab'] {
+  min-height: 44px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--text-2);
+  border-bottom: 2px solid transparent;
+}
+.wk-tabs [role='tab'][aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* panels */
+.wk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wk-panel {
+  min-height: 0;
+  min-width: 0;
+  padding: 0.9rem max(0.75rem, env(safe-area-inset-left)) max(0.9rem, env(safe-area-inset-bottom));
+}
+.wk-panel[hidden] {
+  display: none;
+}
+.wk-panel-outline,
+.wk-panel-preview {
+  display: flex;
+  flex-direction: column;
+}
+.wk-panel-sheet {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 1024px) {
+  .wk-grid {
+    grid-template-columns: var(--wk-side, 20rem) var(--wk-side, 20rem) minmax(0, 1fr);
+  }
+  .wk-grid {
+    --wk-side: 20rem;
+  }
+}
+/* from 1440 the preview has room for two pages (≥760 px) with both side panels open */
+@media (min-width: 1440px) {
+  .wk-grid {
+    --wk-side: 19rem;
+  }
+}
+@media (min-width: 1024px) {
+  .wk[data-view='board'] .wk-grid {
+    grid-template-columns: minmax(24rem, 1.3fr) minmax(19rem, 22rem) minmax(0, 1fr);
+  }
+  .wk[data-wide='true'] .wk-grid {
+    grid-template-columns: 3.25rem 3.25rem minmax(0, 1fr);
+  }
+  .wk-panel + .wk-panel {
+    border-left: 1px solid var(--line);
+  }
+  .wk-panel {
+    padding: 1rem 1.1rem;
+  }
+  .wk[data-wide='true'] .wk-panel-outline,
+  .wk[data-wide='true'] .wk-panel-sheet {
+    padding: 0.75rem 0.25rem;
+    overflow: hidden;
+  }
+}
+.wk-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  padding-top: 0.25rem;
+  color: var(--text-2);
+  border-radius: 1rem;
+}
+.wk-rail:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.wk-rail-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* list / board switch */
+.wk-seg {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 2px;
+}
+.wk-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.wk-seg button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* ── the index as a list ── */
+.wk-row {
+  position: relative;
+  padding: 0.25rem 0.25rem 0.25rem calc(0.15rem + var(--depth) * 0.9rem);
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+}
+@media (min-width: 640px) {
+  .wk-row {
+    padding-left: calc(0.25rem + var(--depth) * 1.25rem);
+  }
+}
+.wk-row:hover {
+  background: var(--surface-2);
+}
+.wk-row.is-selected {
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.wk-row.is-hidden .wk-title,
+.wk-card.is-hidden .wk-title {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+.wk-row.is-grabbed,
+.wk-card.is-grabbed {
+  outline: 2px dashed var(--accent);
+  outline-offset: 1px;
+  background: var(--surface-2);
+}
+.wk-row.is-dragged,
+.wk-card.is-dragged {
+  opacity: 0.55;
+}
+.wk-row.drop-before::before,
+.wk-row.drop-after::after,
+.wk-card.drop-before::before,
+.wk-card.drop-after::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--depth, 0) * 1rem);
+  right: 0.25rem;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.wk-row.drop-before::before,
+.wk-card.drop-before::before {
+  top: -3px;
+}
+.wk-row.drop-after::after,
+.wk-card.drop-after::after {
+  bottom: -3px;
+}
+.wk-row.drop-inside {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.wk-row.drop-bad::before,
+.wk-row.drop-bad::after {
+  background: var(--ember);
+}
+.wk-row.drop-bad.drop-inside {
+  border-color: var(--ember);
+  background: transparent;
+}
+
+.wk-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.6rem;
+  color: var(--text-3);
+  cursor: grab;
+  touch-action: none; /* only the handle: the list still scrolls with a finger */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.wk-handle:hover,
+.wk-handle[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--surface-3);
+}
+.wk-fold,
+.wk-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 0.6rem;
+  color: var(--text-2);
+}
+.wk-fold:hover,
+.wk-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.wk-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.wk-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 0.75rem 0 0.5rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.wk-check {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+}
+.wk-check input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--accent);
+}
+.wk-level {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  line-height: 1.2;
+}
+.wk-title {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.wk-title:hover {
+  color: var(--accent);
+}
+.wk-meta {
+  white-space: nowrap;
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.wk-rename {
+  height: 2.1rem;
+  padding: 0 0.6rem;
+}
+.wk-line {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.wk-words {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+/* the chosen row: its move buttons, with words */
+.wk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.35rem 0 0.2rem 2.2rem;
+}
+.wk-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.wk-tool:hover {
+  background: var(--surface-3);
+}
+.wk-tool:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.wk-tray {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 0.9rem;
+}
+
+/* ── the index as a board ── */
+.wk-cols {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 17rem);
+  gap: 0.75rem;
+  align-items: start;
+}
+.wk-col {
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
+  padding: 0.6rem;
+  min-height: 6rem;
+}
+.wk-col.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.wk-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.1rem 0.35rem 0.5rem;
+}
+.wk-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--paper);
+  color: var(--paper-ink);
+  padding: 0.35rem 0.5rem 0.55rem 0.25rem;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+}
+.wk-card .wk-level,
+.wk-card .wk-meta {
+  color: var(--paper-ink-2);
+}
+.wk-card .wk-handle {
+  color: var(--paper-ink-2);
+}
+.wk-card .wk-handle:hover,
+.wk-card .wk-handle[aria-pressed='true'] {
+  background: var(--paper-2);
+  color: var(--paper-ink);
+}
+.wk-card .wk-btn {
+  color: var(--paper-ink-2);
+}
+.wk-card .wk-btn:hover {
+  background: var(--paper-2);
+  color: var(--paper-ink);
+}
+.wk-card .wk-title {
+  white-space: normal;
+}
+.wk-card .wk-title:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+.wk-card.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.wk-summary {
+  margin: 0.35rem 0 0 2.25rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--paper-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wk-summary.is-excerpt {
+  color: var(--paper-ink-2);
+  font-style: italic;
+}
+.wk-card > div:last-child {
+  margin-left: 2.25rem;
+}
+.wk-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.wk-st-draft {
+  color: #7a6450;
+}
+.wk-st-revised {
+  color: #3e5985;
+}
+.wk-st-final {
+  color: #4f6436;
+}
+
+/* dragging: no text selection anywhere, the grabbing hand everywhere */
+.wk-dragging,
+.wk-dragging * {
+  cursor: grabbing !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.wk-scroll {
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk *,
+  .wk *::before,
+  .wk *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* E5 · filters of the library dialog */
+.wk-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.wk-chip[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  color: var(--text);
+}
+.wk-guest {
+  color: var(--dusk);
+}
+.wk-guest-card {
+  color: #3e5985;
+}
+
+/* Etapa D · tags and the filter (what does not match steps back, nothing disappears) */
+.wk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+.wk-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--h) 55% 50% / 0.7);
+  background: hsl(var(--h) 60% 50% / 0.14);
+  color: var(--text);
+}
+.wk-row.is-filtered {
+  opacity: 0.35;
+}

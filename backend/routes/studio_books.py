@@ -9,7 +9,7 @@ import os
 from flask import Blueprint, request, send_file
 
 from models import StudioAudio, StudioCategory, StudioImage, db
-from services import book_look, epub_builder, social, studio_book
+from services import book_design, book_look, book_meta, epub_builder, social, studio_access, studio_book
 from services.users import current_user
 
 from .common import fail, ok
@@ -18,7 +18,7 @@ bp = Blueprint("studio_books", __name__)
 
 
 def _category(user, category_id):
-    return StudioCategory.query.filter_by(id=category_id, user_id=user.id).first()
+    return studio_access.book_for(user, category_id)
 
 
 def _author(user):
@@ -50,6 +50,8 @@ def put_sheet(category_id):
         return fail("La ficha del libro no es válida.")
     if error == "conflict":
         return fail("Este libro cambió en otra pestaña. Recarga para ver la última versión.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error == studio_book.NOT_FOUND:
+        return fail("Escrito no encontrado.", 404)
     if error == "stale-structure":
         return fail("Este libro ya tiene estructura propia. Recarga la página para verla antes de guardar.", 409,
                     sheet=studio_book.sheet(user, cat, _author(user)))
@@ -57,6 +59,80 @@ def put_sheet(category_id):
         return fail(error)
     epub_builder.purge_cache(user.id, category_id)  # the next download is built from the new sheet
     return ok(studio_book.sheet(user, cat, _author(user)))
+
+
+@bp.put("/api/studio/books/<int:category_id>/structure")
+@bp.put("/api/studio/categories/<int:category_id>/structure")
+def put_structure(category_id):
+    """Only the order and nesting of the book (the workshop's index). The rest of the sheet is untouched,
+    so a tab with an older title cannot undo a newer one. On 409 the current sheet comes back, structure
+    included, for the page to reconcile."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    data = request.get_json(silent=True) or {}
+    try:
+        row, error = studio_book.save_structure(user, cat, data)
+    except (TypeError, ValueError):
+        db.session.rollback()
+        return fail("La estructura del libro no es válida.")
+    if error == "conflict":
+        return fail("Este libro cambió en otro sitio.", 409, sheet=studio_book.sheet(user, cat, _author(user)))
+    if error == studio_book.NOT_FOUND:
+        return fail("Escrito no encontrado.", 404)
+    if error:
+        return fail(error, 422 if "niveles" in error else 400)
+    epub_builder.purge_cache(user.id, category_id)
+    return ok(studio_book.sheet(user, cat, _author(user)))
+
+
+@bp.patch("/api/studio/books/<int:category_id>/design")
+@bp.patch("/api/studio/categories/<int:category_id>/design")
+def patch_design(category_id):
+    """Page size, margins, fonts, back cover… Partial: only the keys sent change."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    try:
+        design = book_design.apply(user, cat, request.get_json(silent=True) or {})
+    except book_design.DesignError as err:
+        db.session.rollback()
+        return fail(str(err))
+    epub_builder.purge_cache(user.id, category_id)
+    return ok({"design": design})
+
+
+@bp.patch("/api/studio/books/<int:category_id>/meta")
+@bp.patch("/api/studio/categories/<int:category_id>/meta")
+def patch_meta(category_id):
+    """Description, tags and collaborators. Partial: only the keys sent change."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    try:
+        meta = book_meta.apply(user, cat, request.get_json(silent=True) or {})
+    except book_meta.MetaError as err:
+        db.session.rollback()
+        return fail(str(err))
+    epub_builder.purge_cache(user.id, category_id)
+    return ok({"meta": meta})
+
+
+@bp.get("/api/studio/books/<int:category_id>/library")
+@bp.get("/api/studio/categories/<int:category_id>/library")
+def get_library(category_id):
+    """Your writings that could come into this book as guests (by reference, never copied)."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    source = request.args.get("from")
+    if source not in (None, "", "loose") and not studio_access.book_for(user, source):
+        return fail("Libro no encontrado.", 404)
+    return ok({"writings": studio_book.library(user, cat, request.args.get("q", ""), source)})
 
 
 @bp.get("/api/studio/books/<int:category_id>/read")

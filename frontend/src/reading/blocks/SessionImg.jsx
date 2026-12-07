@@ -4,7 +4,7 @@ import { authHeaders } from '../../lib/api'
 const cache = new Map()
 
 /** True for images that only exist behind the session (a friend's frozen book): never a public URL. */
-export const needsSession = (src) => typeof src === 'string' && /^\/api\/book-(publications|gifts)\//.test(src)
+export const needsSession = (src) => typeof src === 'string' && /^\/api\/(book-(publications|gifts)|studio\/editions)\//.test(src)
 
 /** An <img> that fetches with the session when the picture is private, from memory (blob), and falls
  *  back to nothing when it can't be loaded. Public/own images keep using the plain URL. */

@@ -12,7 +12,7 @@ import secrets
 
 from models import StudioImage, db
 from services import book_look, epub_builder, studio_book
-from social_models import BookCopy, BookCopyMedia
+from social_models import BookEdition, BookCopy, BookCopyMedia
 
 MAX_TEXT_CHARS = 2_000_000
 
@@ -72,14 +72,20 @@ def freeze(user, category, author_default, load_media, copy=None):
         for b in ch["blocks"]:
             if b["type"] == "text":
                 words += len(b["text"].split())
-                blocks.append({"type": "text", "text": b["text"]})
+                blocks.append({k: b[k] for k in ("type", "text", "rich") if k in b})
+            elif b["type"] == "break":
+                blocks.append({"type": "break", "text": ""})
             else:
                 fresh = copy_media(b["type"], b["token"])
                 if not fresh:
                     continue  # a media file that is gone from the library is simply left out
                 key = "caption" if b["type"] == "image" else "title"
                 blocks.append({"type": b["type"], "token": fresh, key: b.get(key, "")})
-        chapters.append({"id": ch["id"], "title": ch["title"], "blocks": blocks})
+        frozen = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
+        for key in ("parts", "depth"):
+            if ch.get(key):
+                frozen[key] = ch[key]
+        chapters.append(frozen)
 
     cover_data = cover_mime = cover_w = cover_h = None
     cover = book["front"].get("cover")
@@ -106,6 +112,11 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.chapters = chapters
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
     copy.look = look
+    copy.design = book.get("design") or None
+    kept = {k: v for k, v in (book.get("meta") or {}).items() if k not in ("goal", "dailyGoal", "today")}  # the author's own aims never travel
+    pieces = {"front": book["front"].get("items") or [], "back": (book.get("back") or {}).get("items") or []}
+    kept.update({k: v for k, v in pieces.items() if v})
+    copy.meta = kept or None
     copy.word_count, copy.chapter_count, copy.media_bytes = words, len(chapters), total
     db.session.flush()
     for _, row in new_media:
@@ -137,16 +148,36 @@ def read_payload(copy, base):
                 blocks.append({"type": "audio", "token": b["token"], "src": f"{base}/media/{b['token']}", "title": b.get("title", "")})
             else:
                 blocks.append(b)
-        chapters.append({"id": ch["id"], "title": ch["title"], "blocks": blocks})
+        out = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
+        for key in ("parts", "depth"):
+            if ch.get(key):
+                out[key] = ch[key]
+        chapters.append(out)
+    design = _dict(copy.design)
+    meta = _dict(copy.meta)
+    front_items, back_items = meta.pop("front", []), meta.pop("back", [])
     cover = {"url": f"{base}/cover", "width": copy.cover_width, "height": copy.cover_height} if copy.cover_data else None
     return {
         "title": copy.title, "subtitle": copy.subtitle or "", "author": copy.author_name or "", "edition": copy.edition,
         "front": {"cover": {"token": "cover", "url": f"{base}/cover"} if cover else None,
-                  "dedication": copy.dedication or "", "epigraph": copy.epigraph or "", "preface": copy.preface or ""},
+                  "dedication": copy.dedication or "", "epigraph": copy.epigraph or "", "preface": copy.preface or "",
+                  "items": front_items},
+        "back": {"items": back_items},
+        "design": design,
+        "meta": meta,
         "chapters": chapters,
         "wordCount": copy.word_count, "chapterCount": copy.chapter_count,
         "look": book_look.clean(_look_value(copy)),
     }
+
+
+def _dict(value):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    return dict(value) if isinstance(value, dict) else {}
 
 
 def _look_value(copy):
@@ -169,7 +200,8 @@ def delete_if_orphan(copy_id):
 
     if copy_id is None:
         return
-    if PublishedBook.query.filter_by(copy_id=copy_id).first() or BookGift.query.filter_by(copy_id=copy_id).first():
+    if (PublishedBook.query.filter_by(copy_id=copy_id).first() or BookGift.query.filter_by(copy_id=copy_id).first()
+            or BookEdition.query.filter_by(copy_id=copy_id).first()):
         return
     copy = db.session.get(BookCopy, copy_id)
     if copy:

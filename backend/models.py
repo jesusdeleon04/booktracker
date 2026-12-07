@@ -236,6 +236,7 @@ class Writing(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     title = db.Column(db.String(300), default="")
     content = db.Column(db.Text, default="")
+    content_rich = db.Column(db.Text)  # JSON document of the formatted sheet (optional); `content` stays the text
     description = db.Column(db.String(600), default="")
     category_id = db.Column(db.Integer, db.ForeignKey("studio_categories.id", ondelete="SET NULL"))
     cover_image_id = db.Column(db.Integer, db.ForeignKey("studio_images.id", ondelete="SET NULL"))
@@ -336,6 +337,22 @@ class StudioBook(db.Model):
     version = db.Column(db.Integer, default=1, nullable=False)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now)
+
+
+class WritingSnapshot(db.Model):
+    """An earlier version of a writing's text, kept to compare and to go back to."""
+
+    __tablename__ = "writing_snapshots"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    writing_id = db.Column(db.Integer, db.ForeignKey("studio_writings.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(300), default="")
+    content = db.Column(db.Text, nullable=False, default="")
+    content_rich = db.Column(db.Text)
+    words = db.Column(db.Integer, default=0)
+    label = db.Column(db.String(120), default="")
+    auto = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
 
 
 class BookItem(db.Model):

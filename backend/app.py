@@ -19,7 +19,7 @@ import config  # noqa: E402
 from models import db  # noqa: E402
 from services import signals as activity  # noqa: E402
 from services import schema_guard  # noqa: E402
-from routes import book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books  # noqa: E402
+from routes import book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books, studio_versions  # noqa: E402
 
 
 def _add_missing_columns():
@@ -30,6 +30,7 @@ def _add_missing_columns():
         "studio_writings": {"client_key": "VARCHAR(64)", "inspiration": "TEXT", "kind": "VARCHAR(24)", "tags": "TEXT",
                             "status": "VARCHAR(12) NOT NULL DEFAULT 'draft'"},
         "studio_books": {"kind": "VARCHAR(24)", "state": "VARCHAR(16)", "extra": "TEXT", "work_id": "INTEGER"},
+        "book_copies": {"look": "TEXT", "design": "TEXT", "meta": "TEXT"},
         "users": {"supabase_uid": "VARCHAR(40)", "email": "VARCHAR(255)"},
         "studio_images": {"data": "BLOB", "token": "VARCHAR(40)"},
         "social_profiles": {"show_writings": "VARCHAR(8) NOT NULL DEFAULT 'friends'",
@@ -92,6 +93,7 @@ def create_app(database_url=None):
     app.register_blueprint(studio.bp)
     app.register_blueprint(studio_audio.bp)
     app.register_blueprint(studio_books.bp)
+    app.register_blueprint(studio_versions.bp)
     app.register_blueprint(poetry.bp)
     app.register_blueprint(social.bp)
     app.register_blueprint(letters.bp)

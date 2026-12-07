@@ -1,0 +1,39 @@
+/* E6 · writing inside a book: the strip above the typewriter, and the guest notice */
+.bk-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: color-mix(in oklab, var(--surface) 88%, transparent);
+}
+.bk-strip .kicker {
+  margin: 0;
+}
+.bk-jump {
+  height: 2.25rem;
+  max-width: 14rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.85rem;
+}
+.bk-guest {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--dusk) 45%, transparent);
+  background: var(--dusk-soft);
+  font-size: 0.88rem;
+  color: var(--text);
+}
+@media (pointer: coarse) {
+  .bk-strip .wk-touch,
+  .bk-guest .wk-touch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

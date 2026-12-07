@@ -60,7 +60,7 @@ def test_new_account_gets_four_ordinary_books_and_loose_writings_have_no_book(c)
     assert moved["bookId"] == shelf["books"][0]["id"]
     back = data(c.patch(ANA, f"/api/studio/writings/{loose['id']}", json={"categoryId": None}))
     assert back["bookId"] is None
-    assert c.patch(ANA, f"/api/studio/writings/{loose['id']}", json={"bookId": 99999}).status_code == 400
+    assert c.patch(ANA, f"/api/studio/writings/{loose['id']}", json={"bookId": 99999}).status_code == 404
 
 
 def test_deleting_every_book_keeps_the_writings_and_does_not_reseed_them(c):
@@ -145,7 +145,7 @@ def test_invalid_structures_are_refused(app, c):
     book = new_book(c, "Reglas")["id"]
     mine = write(c, "Mía", book)
     other = write(c, "De Bea", tok=BEA)
-    assert put(c, book, {"baseVersion": 0, "items": [leaf(other)]}).status_code == 400  # somebody else's writing
+    assert put(c, book, {"baseVersion": 0, "items": [leaf(other)]}).status_code == 404  # somebody else's writing: not found, like any other
     assert put(c, book, {"baseVersion": 0, "items": [{"kind": "poster"}]}).status_code == 400  # a kind nobody knows
     assert put(c, book, {"baseVersion": 0, "items": [{**leaf(mine), "children": [leaf(mine)]}]}).status_code == 400
     assert put(c, book, {"baseVersion": 0, "items": [{"kind": "section", "children": [{"kind": "matter", "matterKind": "preface"}]}]}).status_code == 400

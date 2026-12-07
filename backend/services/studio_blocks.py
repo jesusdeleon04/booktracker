@@ -11,10 +11,17 @@ and are read exactly as before. The same pattern lives in frontend/src/lib/studi
 Words, characters, excerpts and anything frozen into a publication or a letter count only the
 text: `strip_media` removes the marker lines.
 """
+import json
 import re
 
 NL, CR = chr(10), chr(13)
 MARKER_RE = re.compile(r"^[ \t]*\[\[(imagen|audio):([0-9a-f]{32})(?:\|([^\]\r\n]*))?\]\][ \t]*$", re.MULTILINE)
+# A page break is a line of its own too: [[salto]]. It is not text: it never counts as a word.
+BREAK_RE = re.compile(r"^[ \t]*\[\[salto\]\][ \t]*$")
+
+
+def _is_marker(line):
+    return bool(MARKER_RE.match(line) or BREAK_RE.match(line))
 
 
 def strip_media(content):
@@ -26,7 +33,7 @@ def strip_media(content):
     lines = text.split(NL)
     kept, i = [], 0
     while i < len(lines):
-        if not MARKER_RE.match(lines[i].rstrip(CR)):
+        if not _is_marker(lines[i].rstrip(CR)):
             kept.append(lines[i])
             i += 1
             continue
@@ -47,7 +54,9 @@ def media_tokens(content, kind=None):
 
 def parse_blocks(content):
     """[{type:'text', text}, {type:'image', token, caption}, {type:'audio', token, title}]
-    (the shape StudioBookAdapter reads). Text blocks keep their own blank lines."""
+    (the shape StudioBookAdapter reads). Text blocks keep their own blank lines.
+    A page break is {type:'break', text:''}: the empty text lets a reader that does not know it draw nothing.
+    A break at the very start or end of the writing, or twice in a row, means nothing and is left out."""
     blocks, buf = [], []
 
     def flush():
@@ -57,6 +66,11 @@ def parse_blocks(content):
         buf.clear()
 
     for line in (content or "").split("\n"):
+        if BREAK_RE.match(line.rstrip("\r")):
+            flush()
+            if blocks and blocks[-1]["type"] != "break":
+                blocks.append({"type": "break", "text": ""})
+            continue
         m = MARKER_RE.match(line.rstrip("\r"))
         if not m:
             buf.append(line.rstrip("\r"))
@@ -68,7 +82,28 @@ def parse_blocks(content):
         else:
             blocks.append({"type": "audio", "token": token, "title": label})
     flush()
+    while blocks and blocks[-1]["type"] == "break":
+        blocks.pop()
     return blocks
+
+
+MAX_RICH = 3_000_000
+
+
+def clean_rich(value):
+    """The formatted document of a sheet as it is stored: a JSON text of a {type: 'doc'} object, or None.
+    Raises ValueError for anything else (the app draws it with its own editor: unknown nodes are dropped there)."""
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str) or len(value) > MAX_RICH:
+        raise ValueError("El formato del escrito no es válido o es demasiado grande.")
+    try:
+        doc = json.loads(value)
+    except (ValueError, RecursionError) as err:
+        raise ValueError("El formato del escrito no es válido.") from err
+    if not isinstance(doc, dict) or doc.get("type") != "doc" or not isinstance(doc.get("content", []), list):
+        raise ValueError("El formato del escrito no es válido.")
+    return value
 
 
 def count_words(content):
