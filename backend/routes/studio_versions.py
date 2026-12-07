@@ -141,7 +141,7 @@ def create_snapshot(writing_id):
     label = " ".join(str(data.get("label") or "").split())[:120]
     auto = bool(data.get("auto"))
     last = _snapshots(user, writing_id).first()
-    if last and last.content == (w.content or "") and (last.title or "") == (w.title or ""):
+    if last and last.content == (w.content or "") and last.content_rich == w.content_rich and (last.title or "") == (w.title or ""):
         if label and not auto:
             last.label, last.auto = label, False
             db.session.commit()
@@ -152,7 +152,7 @@ def create_snapshot(writing_id):
         if old is None:
             return fail(f"Ya hay {MAX_SNAPSHOTS} versiones guardadas de este escrito. Borra alguna para guardar otra.", 409)
         db.session.delete(old)
-    snap = WritingSnapshot(user_id=user.id, writing_id=w.id, title=w.title or "", content=w.content or "",
+    snap = WritingSnapshot(user_id=user.id, writing_id=w.id, title=w.title or "", content=w.content or "", content_rich=w.content_rich,
                            words=w.word_count or 0, label=label, auto=auto, created_at=datetime.utcnow())
     db.session.add(snap)
     db.session.commit()
@@ -168,7 +168,7 @@ def get_snapshot(snapshot_id):
     s = _snapshot(current_user(), snapshot_id)
     if not s:
         return fail("Versión no encontrada.", 404)
-    return ok({**_snapshot_card(s), "content": s.content, "writingId": s.writing_id})
+    return ok({**_snapshot_card(s), "content": s.content, "contentRich": s.content_rich, "writingId": s.writing_id})
 
 
 @bp.delete("/api/studio/snapshots/<int:snapshot_id>")

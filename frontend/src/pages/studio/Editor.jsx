@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Info,
   SpellCheck,
+  Type,
   History,
   Columns2,
   Music2,
@@ -42,7 +43,7 @@ import { api, authHeaders } from '../../lib/api'
 import { typewriter } from '../../lib/typewriterSound'
 import { lettersApi, when } from '../../lib/social'
 import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
-import { backspaceWouldBreak, buildMarker, caretEscape, insertBreakAtCaret, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
+import { backspaceWouldBreak, buildMarker, caretEscape, insertBreakAtCaret, cleanLabel, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
 import { createHistory } from '../../lib/history'
 import BookStrip from '../../components/studio/book/BookStrip'
@@ -51,13 +52,14 @@ import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
 import FindBar from '../../components/studio/find/FindBar'
 import '../../components/studio/book/book-strip.css'
-import { find as findCopy, proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
+import { find as findCopy, rich as richCopy, proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
 
+const RichSheet = lazy(() => import('../../components/studio/rich/RichSheet'))
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
 const PublishDialog = lazy(() => import('../../components/social/PublishDialog'))
 
-const FIELDS = ['title', 'content', 'description', 'categoryId', 'coverImageId']
+const FIELDS = ['title', 'content', 'contentRich', 'description', 'categoryId', 'coverImageId']
 const SIZES = { xxs: 13, xs: 15, s: 17, m: 19, l: 21 }
 const LINE = 1.85
 // The sheet's letter and spacing (only how it looks while writing: the book has its own design)
@@ -67,6 +69,7 @@ const SHEET_LINES = { tight: { label: 'Junto', value: 1.5 }, normal: { label: 'N
 const pick = (w) => ({
   title: w.title || '',
   content: w.content || '',
+  contentRich: w.contentRich || null, // the formatted sheet's document; null = the typewriter
   description: w.description || '',
   categoryId: w.categoryId ?? null,
   coverImageId: w.coverImageId ?? w.cover?.id ?? null,
@@ -79,6 +82,7 @@ function useCaretMeter() {
   useEffect(() => () => mirror.current?.remove(), [])
   return useCallback((el, pos) => {
     if (!el) return 0
+    if (el.isRich) return el.topOf(pos)
     let m = mirror.current
     if (!m) {
       m = document.createElement('div')
@@ -244,6 +248,11 @@ export default function StudioEditor() {
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(null) // null | { replace }
+  const [findMarks, setFindMarks] = useState([])
+  const [toolsPinned, setToolsPinned] = useState(false)
+  const [confirmPlain, setConfirmPlain] = useState(false)
+  const [sheetKey, setSheetKey] = useState(0) // a new writing loaded = a new sheet, with its own undo
+  const [sheetReady, setSheetReady] = useState(null)
   const keptBeforeReview = useRef(false) // one automatic version before the first accepted correction
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
@@ -304,6 +313,7 @@ export default function StudioEditor() {
     return drafts.write(idRef.current ?? 'new', {
       ...docRef.current,
       ...caretRef.current,
+      synced: !!idRef.current && sameDoc(docRef.current, sentRef.current), // the server confirmed exactly this
       baseVersion: versionRef.current,
       clientKey: clientKeyRef.current,
       writingCreatedAt: createdAtRef.current,
@@ -426,8 +436,9 @@ export default function StudioEditor() {
   const update = useCallback(
     (patch, { typing = false } = {}) => {
       const before = docRef.current
-      if (before && patch.content !== undefined && patch.content !== before.content) history.current.record(before.content, caretRef.current.caret, { typing })
+      if (before && !before.contentRich && patch.content !== undefined && patch.content !== before.content) history.current.record(before.content, caretRef.current.caret, { typing })
       const next = { ...docRef.current, ...patch }
+      if (before && Object.keys(patch).every((k) => (k === 'content' || k === 'contentRich') && patch[k] === before[k])) return
       docRef.current = next
       setDoc(next)
       setSave((s) => (s.status === 'conflict' ? s : { ...s, status: 'dirty' }))
@@ -493,6 +504,7 @@ export default function StudioEditor() {
       const el = textRef.current
       const d = docRef.current
       if (!d) return
+      if (el?.isRich) return el.insertBlock({ type: 'media', attrs: { kind, token, label: cleanLabel(label), pad: 0 } })
       const caret = el ? el.selectionStart : d.content.length
       const out = insertMarkerAtCaret(d.content, caret, buildMarker(kind, token, label), kind)
       update({ content: out.content })
@@ -511,6 +523,7 @@ export default function StudioEditor() {
     const el = textRef.current
     const d = docRef.current
     if (!d) return
+    if (el?.isRich) return el.insertBlock({ type: 'pageBreak' })
     const out = insertBreakAtCaret(d.content, el ? el.selectionStart : d.content.length)
     update({ content: out.content })
     requestAnimationFrame(() => {
@@ -565,12 +578,13 @@ export default function StudioEditor() {
         versionRef.current = null
         createdAtRef.current = null
         clientKeyRef.current = local?.clientKey || newClientKey()
-        sentRef.current = { title: '', content: '', description: '', categoryId: null, coverImageId: null }
+        sentRef.current = { title: '', content: '', contentRich: null, description: '', categoryId: null, coverImageId: null }
         const initial = local
           ? pick(local)
-          : { title: '', content: '', description: '', categoryId: inBook || lastCategory(), coverImageId: null }
+          : { title: '', content: '', contentRich: null, description: '', categoryId: inBook || lastCategory(), coverImageId: null }
         docRef.current = initial
         history.current.reset()
+        setSheetKey((k) => k + 1)
         setDoc(initial)
         setCover(null)
         setMeta({})
@@ -588,7 +602,8 @@ export default function StudioEditor() {
         if (!alive) return
         const serverDoc = pick(server)
         const stored = drafts.read(server.id)
-        const local = stored && stored.writingCreatedAt === server.createdAt ? stored : null
+        // a copy of what the server had already confirmed holds nothing to recover: whatever changed since is newer
+        const local = stored && stored.writingCreatedAt === server.createdAt && !stored.synced ? stored : null
         if (stored && !local) drafts.clear(server.id) // left over from another writing with the same id
         idRef.current = server.id
         createdAtRef.current = server.createdAt
@@ -599,7 +614,8 @@ export default function StudioEditor() {
         let initial = serverDoc
         let caret = server.caret
         if (local && !sameDoc(pick(local), serverDoc)) {
-          initial = { ...pick(local), categoryId: local.categoryId ?? serverDoc.categoryId }
+          // a draft kept before the formatted sheet existed says nothing about the format: keep the server's
+          initial = { ...pick(local), contentRich: 'contentRich' in local ? local.contentRich : serverDoc.contentRich, categoryId: local.categoryId ?? serverDoc.categoryId }
           caret = local.caret ?? caret
           if (local.baseVersion) versionRef.current = local.baseVersion
           setNotice({ kind: 'restored', at: local.savedLocalAt, server: serverDoc })
@@ -609,6 +625,7 @@ export default function StudioEditor() {
         }
         docRef.current = initial
         history.current.reset()
+        setSheetKey((k) => k + 1)
         setDoc(initial)
         setCover(server.cover)
         setMeta({ createdAt: server.createdAt, updatedAt: server.updatedAt, lastWrittenAt: server.lastWrittenAt, inspiration: server.inspiration })
@@ -623,6 +640,12 @@ export default function StudioEditor() {
       alive = false
     }
   }, [routeId, schedule])
+
+  // the formatted sheet arrives a moment later (its code loads on demand): keep hold of it
+  const attachSheet = useCallback((handle) => {
+    textRef.current = handle
+    setSheetReady(handle)
+  }, [])
 
   // Put the writer back exactly where they left off.
   useLayoutEffect(() => {
@@ -639,7 +662,7 @@ export default function StudioEditor() {
       const y = el.getBoundingClientRect().top + window.scrollY + top
       window.scrollTo({ top: Math.max(0, y - window.innerHeight * 0.42) })
     })
-  }, [phase, measureCaret])
+  }, [phase, measureCaret, sheetReady])
 
   // ── leaving the page: never lose text ─────────────────────────────────
   useEffect(() => {
@@ -779,6 +802,48 @@ export default function StudioEditor() {
     })
   }
 
+  const playKey = (e) => {
+    setTyping(true)
+    clearTimeout(timers.current.typing)
+    timers.current.typing = setTimeout(() => setTyping(false), 1800)
+    if (!prefsRef.current.sound || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+    if (e.key === 'Enter') typewriter.carriageReturn()
+    else if (e.key === 'Backspace' || e.key === 'Delete') typewriter.backspace()
+    else if (e.key === ' ') typewriter.space()
+    else if (e.key.length === 1) typewriter.key()
+  }
+
+  // The same writing, typewriter or formatted. Going back keeps the text and a version with the format.
+  const setFormatted = async (on) => {
+    const { fromPlain, hasFormat } = await import('../../lib/richDoc')
+    const d = docRef.current
+    if (!d) return
+    if (on) {
+      update({ contentRich: JSON.stringify(fromPlain(d.content)) })
+      setSheetKey((k) => k + 1)
+    } else if (hasFormat(d.contentRich)) setConfirmPlain(true)
+    else update({ contentRich: null })
+  }
+  const dropFormat = async () => {
+    setConfirmPlain(false)
+    if (idRef.current) {
+      writeLocalNow()
+      try {
+        await saveRef.current()
+        await api.post(`/studio/writings/${idRef.current}/snapshots`, { auto: true })
+      } catch {
+        toast(versionsCopy.failed, { tone: 'error' })
+        return // without the version to go back to, the format stays
+      }
+    }
+    update({ contentRich: null })
+  }
+
+  const sheetMarks = useMemo(() => {
+    const found = proofOpen && proofFound && proofFound.at === doc?.content ? [...proofFound.data.errors, ...proofFound.data.style] : []
+    return [...found.map((f) => ({ start: f.start, end: f.end, className: f.kind === 'style' ? 'proof-mark-style' : 'proof-mark-error' })), ...findMarks]
+  }, [doc?.content, proofOpen, proofFound, findMarks])
+
   const onKeyDown = (e) => {
     const mod = e.ctrlKey || e.metaKey
     const k = e.key.toLowerCase()
@@ -897,6 +962,8 @@ export default function StudioEditor() {
                   </button>
                 ))}
               </div>
+              <Toggle label={richCopy.toggle} hint={richCopy.toggleHint} checked={!!doc?.contentRich} onChange={(v) => (setSettingsOpen(false), setFormatted(v))} />
+              {doc?.contentRich && <p className="px-3 pb-1 text-xs text-ink-3">{richCopy.exportNote}</p>}
               <Toggle label="Sonido de máquina de escribir" hint="Teclas, retorno de carro y campanilla." checked={prefs.sound} onChange={(v) => setPrefs({ sound: v })} />
               <Toggle label="Línea guía" hint="Resalta suavemente la línea en la que escribes." checked={prefs.guide} onChange={(v) => setPrefs({ guide: v })} />
               <Toggle label="Escribir a la altura de los ojos" hint="La página sube sola para que no escribas al borde de la pantalla." checked={prefs.eyeLevel} onChange={(v) => setPrefs({ eyeLevel: v })} />
@@ -942,6 +1009,11 @@ export default function StudioEditor() {
                 </button>
               </Popover>
             </div>
+          )}
+          {doc?.contentRich && !hideChrome && (
+            <button className={`btn btn-ghost btn-icon btn-sm ${toolsPinned ? 'bg-surface-2 text-accent' : ''}`} onClick={() => setToolsPinned(!toolsPinned)} aria-pressed={toolsPinned} aria-label={richCopy.tools} title={richCopy.tools}>
+              <Type size={16} />
+            </button>
           )}
           <button className="btn btn-ghost btn-icon btn-sm" onClick={() => toggleFocus()} aria-label={focusMode ? 'Salir del modo enfoque' : 'Modo enfoque sin distracciones'} title="Modo enfoque (Ctrl+Mayús+F)">
             {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
@@ -1171,6 +1243,33 @@ export default function StudioEditor() {
                 {prefs.guide && guideTop !== null && (
                   <div className="line-guide" style={{ top: guideTop, height: lineHeightPx, opacity: typing || !focusMode ? 1 : 0.6 }} aria-hidden="true" />
                 )}
+                {doc.contentRich ? (
+                  <Suspense fallback={<div className="min-h-[45vh]" />}>
+                    <RichSheet
+                      key={sheetKey}
+                      handle={attachSheet}
+                      content={doc.content}
+                      rich={doc.contentRich}
+                      onChange={(patch) => {
+                        update(patch)
+                        refreshCaret({ follow: true })
+                      }}
+                      onSelect={() => {
+                        refreshCaret()
+                        writeLocalSoon()
+                      }}
+                      onKeyDown={playKey}
+                      marks={sheetMarks}
+                      spellCheck={!proofOpen}
+                      pinned={toolsPinned}
+                      hideTools={hideChrome}
+                      style={{ fontSize, lineHeight: lineValue, fontFamily: sheetFont }}
+                      audios={audios}
+                      audiosLoaded={audiosLoaded && online}
+                      placeholder="Empieza a escribir. Todo se guarda solo, palabra a palabra."
+                    />
+                  </Suspense>
+                ) : (
                 <textarea
                   ref={textRef}
                   value={doc.content}
@@ -1197,6 +1296,7 @@ export default function StudioEditor() {
                   aria-label="Texto del escrito"
                   rows={8}
                 />
+                )}
                 <FindBar
                   open={!!findOpen}
                   withReplace={findOpen?.replace}
@@ -1213,9 +1313,10 @@ export default function StudioEditor() {
                   flush={flushForLetter}
                   onEdit={(content) => update({ content })}
                   onReplaceAll={replaceEverywhere}
+                  onMarks={doc.contentRich ? setFindMarks : undefined}
                 />
-                {proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
-                {doc.content.includes('[[') && (
+                {!doc.contentRich && proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
+                {!doc.contentRich && doc.content.includes('[[') && (
                   <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
                 )}
               </div>
@@ -1301,7 +1402,7 @@ export default function StudioEditor() {
           flush={async () => {
             await performSave()
           }}
-          onRestore={(content) => update({ content })}
+          onRestore={(content, contentRich) => update({ content, ...(contentRich ? { contentRich } : {}) })}
         />
       )}
       {refOpen && <ReferencePanel bookId={inBook} writingId={idRef.current} onClose={() => setRefOpen(false)} />}
@@ -1487,6 +1588,7 @@ export default function StudioEditor() {
           await saveRef.current()
         }}
       />
+      <ConfirmDialog open={confirmPlain} onClose={() => setConfirmPlain(false)} title={richCopy.offTitle} message={richCopy.offMessage} confirmLabel={richCopy.offConfirm} onConfirm={dropFormat} />
       <PdfDialog open={pdfOpen} onClose={() => setPdfOpen(false)} getDoc={() => docRef.current} author={senderName} />
       <ConfirmDialog
         open={confirmDelete}

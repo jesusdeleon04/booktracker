@@ -27,7 +27,7 @@ from social_models import BookEdition
 from services import book_copies
 from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
-from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
+from services.studio_blocks import clean_rich, count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
 from services.users import current_user
 
@@ -177,7 +177,7 @@ def _summary(w, images=None):
 
 def _full(w):
     data = _summary(w)
-    data.update({"content": w.content or "", "caret": w.caret or 0, "scroll": w.scroll or 0.0})
+    data.update({"content": w.content or "", "contentRich": w.content_rich, "caret": w.caret or 0, "scroll": w.scroll or 0.0})
     return data
 
 
@@ -288,6 +288,10 @@ def create_writing():
         last_written_at=now,
     )
     _apply_text(w, data.get("content") or "")
+    try:
+        w.content_rich = clean_rich(data.get("contentRich"))
+    except ValueError as err:
+        return fail(str(err))
     db.session.add(w)
     if category is not None and data.get("after") not in (None, ""):
         # written from inside the book: right after the chapter the person was on
@@ -324,6 +328,13 @@ def update_writing(writing_id):
         content = data.get("content") or ""
         if content != (w.content or ""):
             changes["content"] = content
+    if "contentRich" in data:  # None turns the formatted sheet off; the text stays
+        try:
+            rich = clean_rich(data.get("contentRich"))
+        except ValueError as err:
+            return fail(str(err))
+        if rich != w.content_rich:
+            changes["content_rich"] = rich
     present, ref = _ref(data)
     if present:
         if ref in (None, ""):  # out of its book: a loose writing
@@ -366,7 +377,7 @@ def update_writing(writing_id):
 
     # `version` tracks the text only (title, description, content). Changing the
     # cover or the category from the library never conflicts with an open editor.
-    text_changes = [k for k in changes if k in ("title", "description", "content")]
+    text_changes = [k for k in changes if k in ("title", "description", "content", "content_rich")]
     base = data.get("baseVersion")
     if text_changes and base is not None and not data.get("force") and int(base) != w.version:
         # Edited elsewhere since this client last saw it: never overwrite silently.
@@ -793,6 +804,13 @@ def import_studio(user, data):
             inspiration=_clean_inspiration(w.get("inspiration")),
         )
         _apply_text(row, remap_tokens(w.get("content") or "", token_map))
+        try:
+            rich = clean_rich(w.get("contentRich"))
+        except ValueError:
+            rich = None  # the text is what matters: a bad format never stops a restore
+        for old, new in token_map.items():
+            rich = rich.replace(old, new) if rich else rich
+        row.content_rich = rich
         for field in ("createdAt", "updatedAt", "lastWrittenAt"):
             value = w.get(field)
             if value:

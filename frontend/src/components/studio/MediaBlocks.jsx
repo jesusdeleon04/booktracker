@@ -88,7 +88,7 @@ function LabelEditor({ value, placeholder, onSave, onCancel }) {
   )
 }
 
-function ImageBlock({ block, style, onRelabel, onRemove }) {
+export function ImageBlock({ block, style, onRelabel, onRemove }) {
   const [broken, setBroken] = useState(false)
   const [editing, setEditing] = useState(false)
   return (
@@ -124,7 +124,7 @@ function ImageBlock({ block, style, onRelabel, onRemove }) {
   )
 }
 
-function AudioBlock({ block, meta, loaded, style, onRelabel, onRemove }) {
+export function AudioBlock({ block, meta, loaded, style, onRelabel, onRemove }) {
   const player = usePlayer(`/api/studio/audio/${block.token}`)
   const [editing, setEditing] = useState(false)
   const missing = loaded && !meta

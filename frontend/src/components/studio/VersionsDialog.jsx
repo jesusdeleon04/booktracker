@@ -57,7 +57,7 @@ export default function VersionsDialog({ open, onClose, writingId, text, flush, 
   const restore = () =>
     run(async () => {
       await keep(true)() // what is there now is kept before going back
-      onRestore(view.content)
+      onRestore(view.content, view.contentRich)
       setNote(copy.restored)
       setView(null)
       await load()

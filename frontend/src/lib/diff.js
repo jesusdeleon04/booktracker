@@ -2,7 +2,7 @@
 // that changed. Pure; used to show a saved version against the text of now.
 
 /** Longest common subsequence of two lists → [{ type: 'same' | 'del' | 'ins', value }]. */
-function lcs(a, b) {
+export function lcs(a, b) {
   // trim what is equal at both ends: most edits touch a small middle
   let start = 0
   while (start < a.length && start < b.length && a[start] === b[start]) start++

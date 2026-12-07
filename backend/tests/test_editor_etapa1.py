@@ -77,3 +77,25 @@ def test_the_sheet_gives_characters_per_chapter(c):
     sheet = data(c.get(ANA, f"/api/studio/books/{book}"))
     rows = sheet.get("chapters") or []
     assert any(r["writingId"] == w["id"] and r["chars"] == len("Texto de Uno.") for r in rows)
+
+
+def test_the_formatted_sheet_is_kept_next_to_the_text(c):
+    book = new_book(c, "Formato")["id"]
+    w = write(c, "Uno", book)
+    rich = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hola","marks":[{"type":"bold"}]}]}]}'
+    url = f"/api/studio/writings/{w['id']}"
+    data(c.patch(ANA, url, json={"content": "Hola", "contentRich": rich, "baseVersion": w["version"]}))
+    got = data(c.get(ANA, url))
+    assert got["content"] == "Hola" and got["contentRich"] == rich
+    # only the format changing is a new version too: another tab must not overwrite it silently
+    assert c.patch(ANA, url, json={"contentRich": None, "baseVersion": w["version"]}).status_code == 409
+    for bad in ("no es json", '{"type":"x"}', "[1]", 5):
+        assert c.patch(ANA, url, json={"contentRich": bad}).status_code == 400, bad
+    data(c.post(ANA, f"{url}/snapshots", json={}), 201)
+    snap = data(c.get(ANA, f"{url}/snapshots"))["snapshots"][0]
+    assert data(c.get(ANA, f"/api/studio/snapshots/{snap['id']}"))["contentRich"] == rich
+    # a text change from elsewhere (book-wide replace) keeps the stored format for the editor to reconcile
+    data(c.patch(ANA, url, json={"content": "Adiós"}))
+    assert data(c.get(ANA, url))["contentRich"] == rich
+    data(c.patch(ANA, url, json={"contentRich": None}))
+    assert data(c.get(ANA, url))["contentRich"] is None

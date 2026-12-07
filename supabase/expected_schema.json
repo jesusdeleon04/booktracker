@@ -1665,6 +1665,82 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261216120000_writing_rich",
+   "items": {
+    "table": {},
+    "column": {
+     "studio_writings.content_rich": "text | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
+  },
+  {
+   "name": "20261216120100_snapshot_rich",
+   "items": {
+    "table": {},
+    "column": {
+     "writing_snapshots.content_rich": "text | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
@@ -2167,6 +2243,7 @@
    "studio_writings.char_count": "integer | nulo=sí | defecto=—",
    "studio_writings.client_key": "character varying(64) | nulo=sí | defecto=—",
    "studio_writings.content": "text | nulo=sí | defecto=—",
+   "studio_writings.content_rich": "text | nulo=sí | defecto=—",
    "studio_writings.cover_image_id": "integer | nulo=sí | defecto=—",
    "studio_writings.created_at": "timestamp without time zone | nulo=sí | defecto=—",
    "studio_writings.description": "character varying(600) | nulo=sí | defecto=—",
@@ -2194,6 +2271,7 @@
    "users.supabase_uid": "character varying(40) | nulo=sí | defecto=—",
    "writing_snapshots.auto": "boolean | nulo=no | defecto=—",
    "writing_snapshots.content": "text | nulo=no | defecto=—",
+   "writing_snapshots.content_rich": "text | nulo=sí | defecto=—",
    "writing_snapshots.created_at": "timestamp without time zone | nulo=sí | defecto=—",
    "writing_snapshots.id": "integer | nulo=no | defecto=nextval('writing_snapshots_id_seq'::regclass)",
    "writing_snapshots.label": "character varying(120) | nulo=sí | defecto=—",

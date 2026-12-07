@@ -11,6 +11,7 @@ and are read exactly as before. The same pattern lives in frontend/src/lib/studi
 Words, characters, excerpts and anything frozen into a publication or a letter count only the
 text: `strip_media` removes the marker lines.
 """
+import json
 import re
 
 NL, CR = chr(10), chr(13)
@@ -84,6 +85,25 @@ def parse_blocks(content):
     while blocks and blocks[-1]["type"] == "break":
         blocks.pop()
     return blocks
+
+
+MAX_RICH = 3_000_000
+
+
+def clean_rich(value):
+    """The formatted document of a sheet as it is stored: a JSON text of a {type: 'doc'} object, or None.
+    Raises ValueError for anything else (the app draws it with its own editor: unknown nodes are dropped there)."""
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str) or len(value) > MAX_RICH:
+        raise ValueError("El formato del escrito no es válido o es demasiado grande.")
+    try:
+        doc = json.loads(value)
+    except (ValueError, RecursionError) as err:
+        raise ValueError("El formato del escrito no es válido.") from err
+    if not isinstance(doc, dict) or doc.get("type") != "doc" or not isinstance(doc.get("content", []), list):
+        raise ValueError("El formato del escrito no es válido.")
+    return value
 
 
 def count_words(content):

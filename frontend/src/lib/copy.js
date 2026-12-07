@@ -839,3 +839,13 @@ export const find = {
   guestSkipped: 'Los capítulos invitados de otros libros también cambian: son el mismo texto.',
   searching: 'Buscando…', failed: 'No se pudo buscar. Prueba de nuevo.', open_chapter: 'Ir',
 }
+
+export const rich = {
+  toggle: 'Hoja con formato', toggleHint: 'Negrita, títulos, listas, tipografías y color en este escrito. La máquina de escribir sigue disponible.',
+  tools: 'Fijar las herramientas de formato', toolbar: 'Formato del texto',
+  offTitle: '¿Volver a la máquina de escribir?', offMessage: 'El texto se queda igual; se quita el formato. Antes se guarda una versión con el formato, por si quieres recuperarlo.', offConfirm: 'Quitar el formato',
+  exportNote: 'Por ahora el PDF, el DOCX y el EPUB salen sin negritas, colores ni tipografías.',
+  bold: 'Negrita (Ctrl+B)', italic: 'Cursiva (Ctrl+I)', underline: 'Subrayado (Ctrl+U)', strike: 'Tachado', h2: 'Título', h3: 'Subtítulo', quote: 'Cita', bullets: 'Lista', numbers: 'Lista numerada', box: 'Recuadro', scene: 'Separador de escena',
+  align: { left: 'Alinear a la izquierda', center: 'Centrar', right: 'Alinear a la derecha', justify: 'Justificar' }, indent: 'Sangría de primera línea', spaced: 'Espacio después del párrafo',
+  font: 'Tipografía', sheetFont: 'La de la hoja', size: 'Tamaño de letra', sizeShort: 'Tam.', color: 'Color', colors: ['Tinta', 'Rojo', 'Azul', 'Verde', 'Ciruela', 'Sepia'], otherColor: 'Otro color', clear: 'Quitar formato',
+}

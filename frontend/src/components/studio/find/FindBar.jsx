@@ -21,7 +21,7 @@ function Flag({ label, short, on, onChange }) {
  *   onEdit(text, caret)       one replacement (a normal edit)
  *   onReplaceAll(text, count) every replacement at once (the editor keeps a version first)
  */
-export default function FindBar({ open, withReplace, onClose, text, textRef, measure, onEdit, onReplaceAll, bookId, writingId, flush }) {
+export default function FindBar({ open, withReplace, onClose, text, textRef, measure, onEdit, onReplaceAll, bookId, writingId, flush, onMarks }) {
   const [query, setQuery] = useState('')
   const [replacement, setReplacement] = useState('')
   const [showReplace, setShowReplace] = useState(!!withReplace)
@@ -63,8 +63,15 @@ export default function FindBar({ open, withReplace, onClose, text, textRef, mea
     if (!open || !here || !el || !measure) return
     const top = measure(el, here.start)
     const y = el.getBoundingClientRect().top + top
-    if (y < 120 || y > window.innerHeight - 120) window.scrollTo({ top: Math.max(0, window.scrollY + y - window.innerHeight / 3) })
+    if (y < 220 || y > window.innerHeight - 120) window.scrollTo({ top: Math.max(0, window.scrollY + y - window.innerHeight / 3) })
   }, [open, here, measure, textRef])
+
+  // the formatted sheet draws the matches itself
+  useEffect(() => {
+    if (!onMarks) return
+    onMarks(open && scope === 'chapter' ? matches.map((m, i) => ({ start: m.start, end: m.end, className: i === current ? 'fr-hit is-current' : 'fr-hit' })) : [])
+    return () => onMarks([])
+  }, [onMarks, open, scope, matches, current])
 
   if (!open) return null
 
@@ -155,7 +162,7 @@ export default function FindBar({ open, withReplace, onClose, text, textRef, mea
       </div>,
       document.querySelector('.studio-root') || document.body,
       )}
-      {scope === 'chapter' && matches.length > 0 && <FindMarks textRef={textRef} text={text} matches={matches} current={current} />}
+      {!onMarks && scope === 'chapter' && matches.length > 0 && <FindMarks textRef={textRef} text={text} matches={matches} current={current} />}
     </>
   )
 }
