@@ -22,7 +22,9 @@ from datetime import datetime
 from flask import Blueprint, Response, request, send_from_directory
 
 import config
-from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
+from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db, WritingSnapshot
+from social_models import BookEdition
+from services import book_copies
 from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
 from services.studio_blocks import count_words, media_tokens, remap_tokens, strip_media
@@ -431,6 +433,7 @@ def delete_writing(writing_id):
         return fail("Escrito no encontrado.", 404)
     books = _books_of(user, w)
     BookItem.query.filter_by(user_id=user.id, writing_id=w.id).delete(synchronize_session=False)
+    WritingSnapshot.query.filter_by(writing_id=w.id).delete(synchronize_session=False)
     db.session.delete(w)
     db.session.commit()
     return ok({"id": writing_id, "books": books})
@@ -529,6 +532,7 @@ def book_impact(category_id):
     pub = _publication_of(user, cat.id)
     return ok({
         "id": cat.id, "name": cat.name, "writings": own, "guests": guests, "items": len(rows),
+        "editions": BookEdition.query.filter_by(user_id=user.id, book_id=cat.id).count(),
         "hasSheet": StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).first() is not None,
         "publication": {"id": pub.id, "audience": pub.audience, "withdrawn": pub.withdrawn_at is not None} if pub else None,
     })
@@ -551,6 +555,11 @@ def delete_category(category_id):
     moved = Writing.query.filter_by(user_id=user.id, category_id=cat.id).update({"category_id": target.id if target else None})
     BookItem.query.filter_by(user_id=user.id, book_id=cat.id).delete(synchronize_session=False)
     StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).delete()  # its sheet goes; the writings stay
+    for edition in BookEdition.query.filter_by(user_id=user.id, book_id=cat.id).all():  # its saved editions go with it
+        copy_id = edition.copy_id
+        db.session.delete(edition)
+        db.session.flush()
+        book_copies.delete_if_orphan(copy_id)
     pub = _publication_of(user, cat.id)
     retired = False
     if pub is not None and retire:

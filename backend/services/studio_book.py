@@ -18,7 +18,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import load_only
 
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
-from services import book_design, book_look, epub_css
+from services import book_design, book_look, book_meta, epub_css
 from services.studio_blocks import parse_blocks, strip_media
 
 MAX_TITLE = 200
@@ -293,6 +293,7 @@ def assemble(user, category, author_default=""):
         "author": s["author"],
         "edition": s["edition"],
         "design": book_design.read(row),
+        "meta": book_meta.read(row),
         "front": {"cover": s["cover"], "dedication": s["dedication"], "epigraph": s["epigraph"], "preface": s["preface"], "items": front_items},
         "back": {"items": back_items},
         "chapters": chapters,

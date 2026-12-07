@@ -180,9 +180,9 @@
      "poetry_notes.poetry_notes_touch": "CREATE TRIGGER poetry_notes_touch BEFORE UPDATE ON poetry_notes FOR EACH ROW EXECUTE FUNCTION poetry_touch_updated_at()"
     },
     "function": {
-     "poetry_ensure_default_categories()": "f1aadcdd5300f16cf9be8453d14e29e3",
-     "poetry_save_poem(p jsonb)": "872546756207a21a75c8fc7cf8b92b2c",
-     "poetry_touch_updated_at()": "d402a35d9f0ea25847e44e1ca67e419a"
+     "poetry_ensure_default_categories()": "2ce511c4dd629cce7e380ba00c33ef41",
+     "poetry_save_poem(p jsonb)": "1837fa1714b1f3537990adeb1ce292bf",
+     "poetry_touch_updated_at()": "9dd53cf95376eee172d7c5aced178e48"
     }
    },
    "removed": {
@@ -1370,7 +1370,7 @@
      "users.users_purge_author_books": "CREATE TRIGGER users_purge_author_books BEFORE DELETE ON users FOR EACH ROW EXECUTE FUNCTION purge_author_books()"
     },
     "function": {
-     "purge_author_books()": "2a1d1bd9f5ca934b9500639e5485e34d"
+     "purge_author_books()": "dfa15487d141a7e47afe7dfee135038f"
     }
    },
    "removed": {
@@ -1508,12 +1508,170 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261213120000_book_editions",
+   "items": {
+    "table": {
+     "book_editions": "existe"
+    },
+    "column": {
+     "book_editions.book_id": "integer | nulo=no | defecto=—",
+     "book_editions.copy_id": "integer | nulo=no | defecto=—",
+     "book_editions.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "book_editions.id": "integer | nulo=no | defecto=nextval('book_editions_id_seq'::regclass)",
+     "book_editions.note": "character varying(200) | nulo=sí | defecto=—",
+     "book_editions.number": "integer | nulo=no | defecto=—",
+     "book_editions.user_id": "integer | nulo=no | defecto=—"
+    },
+    "index": {
+     "book_editions.book_editions_pkey": "CREATE UNIQUE INDEX book_editions_pkey ON book_editions USING btree (id)",
+     "book_editions.ix_book_editions_book_id": "CREATE INDEX ix_book_editions_book_id ON book_editions USING btree (book_id)",
+     "book_editions.ix_book_editions_copy_id": "CREATE INDEX ix_book_editions_copy_id ON book_editions USING btree (copy_id)",
+     "book_editions.ix_book_editions_user_id": "CREATE INDEX ix_book_editions_user_id ON book_editions USING btree (user_id)",
+     "book_editions.uq_book_edition_number": "CREATE UNIQUE INDEX uq_book_edition_number ON book_editions USING btree (book_id, number)"
+    },
+    "constraint": {
+     "book_editions.book_editions_book_id_fkey": "f FOREIGN KEY (book_id) REFERENCES studio_categories(id) ON DELETE CASCADE",
+     "book_editions.book_editions_copy_id_fkey": "f FOREIGN KEY (copy_id) REFERENCES book_copies(id) ON DELETE CASCADE",
+     "book_editions.book_editions_pkey": "p PRIMARY KEY (id)",
+     "book_editions.book_editions_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+     "book_editions.uq_book_edition_number": "u UNIQUE (book_id, number)"
+    },
+    "rls": {
+     "book_editions": "activado"
+    },
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
+  },
+  {
+   "name": "20261214120000_book_copies_design",
+   "items": {
+    "table": {},
+    "column": {
+     "book_copies.design": "text | nulo=sí | defecto=—",
+     "book_copies.meta": "text | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
+  },
+  {
+   "name": "20261215120000_writing_snapshots",
+   "items": {
+    "table": {
+     "writing_snapshots": "existe"
+    },
+    "column": {
+     "writing_snapshots.auto": "boolean | nulo=no | defecto=—",
+     "writing_snapshots.content": "text | nulo=no | defecto=—",
+     "writing_snapshots.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "writing_snapshots.id": "integer | nulo=no | defecto=nextval('writing_snapshots_id_seq'::regclass)",
+     "writing_snapshots.label": "character varying(120) | nulo=sí | defecto=—",
+     "writing_snapshots.title": "character varying(300) | nulo=sí | defecto=—",
+     "writing_snapshots.user_id": "integer | nulo=no | defecto=—",
+     "writing_snapshots.words": "integer | nulo=sí | defecto=—",
+     "writing_snapshots.writing_id": "integer | nulo=no | defecto=—"
+    },
+    "index": {
+     "writing_snapshots.ix_writing_snapshots_user_id": "CREATE INDEX ix_writing_snapshots_user_id ON writing_snapshots USING btree (user_id)",
+     "writing_snapshots.ix_writing_snapshots_writing_id": "CREATE INDEX ix_writing_snapshots_writing_id ON writing_snapshots USING btree (writing_id)",
+     "writing_snapshots.writing_snapshots_pkey": "CREATE UNIQUE INDEX writing_snapshots_pkey ON writing_snapshots USING btree (id)"
+    },
+    "constraint": {
+     "writing_snapshots.writing_snapshots_pkey": "p PRIMARY KEY (id)",
+     "writing_snapshots.writing_snapshots_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+     "writing_snapshots.writing_snapshots_writing_id_fkey": "f FOREIGN KEY (writing_id) REFERENCES studio_writings(id) ON DELETE CASCADE"
+    },
+    "rls": {
+     "writing_snapshots": "activado"
+    },
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
   "table": {
    "book_copies": "existe",
    "book_copy_media": "existe",
+   "book_editions": "existe",
    "book_files": "existe",
    "book_gift_recipients": "existe",
    "book_gifts": "existe",
@@ -1551,7 +1709,8 @@
    "studio_images": "existe",
    "studio_writings": "existe",
    "user_blocks": "existe",
-   "users": "existe"
+   "users": "existe",
+   "writing_snapshots": "existe"
   },
   "column": {
    "book_copies.author_name": "character varying(200) | nulo=sí | defecto=—",
@@ -1563,11 +1722,13 @@
    "book_copies.cover_width": "integer | nulo=sí | defecto=—",
    "book_copies.created_at": "timestamp without time zone | nulo=sí | defecto=—",
    "book_copies.dedication": "text | nulo=sí | defecto=—",
+   "book_copies.design": "text | nulo=sí | defecto=—",
    "book_copies.edition": "character varying(24) | nulo=no | defecto=—",
    "book_copies.epigraph": "text | nulo=sí | defecto=—",
    "book_copies.id": "integer | nulo=no | defecto=nextval('book_copies_id_seq'::regclass)",
    "book_copies.look": "text | nulo=sí | defecto=—",
    "book_copies.media_bytes": "bigint | nulo=sí | defecto=—",
+   "book_copies.meta": "text | nulo=sí | defecto=—",
    "book_copies.owner_id": "integer | nulo=sí | defecto=—",
    "book_copies.preface": "text | nulo=sí | defecto=—",
    "book_copies.subtitle": "character varying(300) | nulo=sí | defecto=—",
@@ -1583,6 +1744,13 @@
    "book_copy_media.size_bytes": "bigint | nulo=sí | defecto=—",
    "book_copy_media.token": "character varying(40) | nulo=no | defecto=—",
    "book_copy_media.width": "integer | nulo=sí | defecto=—",
+   "book_editions.book_id": "integer | nulo=no | defecto=—",
+   "book_editions.copy_id": "integer | nulo=no | defecto=—",
+   "book_editions.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "book_editions.id": "integer | nulo=no | defecto=nextval('book_editions_id_seq'::regclass)",
+   "book_editions.note": "character varying(200) | nulo=sí | defecto=—",
+   "book_editions.number": "integer | nulo=no | defecto=—",
+   "book_editions.user_id": "integer | nulo=no | defecto=—",
    "book_files.book_id": "integer | nulo=no | defecto=—",
    "book_files.cover_data": "bytea | nulo=sí | defecto=—",
    "book_files.cover_mime": "character varying(30) | nulo=sí | defecto=—",
@@ -2023,7 +2191,16 @@
    "users.email": "character varying(255) | nulo=sí | defecto=—",
    "users.handle": "character varying(80) | nulo=no | defecto=—",
    "users.id": "integer | nulo=no | defecto=nextval('users_id_seq'::regclass)",
-   "users.supabase_uid": "character varying(40) | nulo=sí | defecto=—"
+   "users.supabase_uid": "character varying(40) | nulo=sí | defecto=—",
+   "writing_snapshots.auto": "boolean | nulo=no | defecto=—",
+   "writing_snapshots.content": "text | nulo=no | defecto=—",
+   "writing_snapshots.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "writing_snapshots.id": "integer | nulo=no | defecto=nextval('writing_snapshots_id_seq'::regclass)",
+   "writing_snapshots.label": "character varying(120) | nulo=sí | defecto=—",
+   "writing_snapshots.title": "character varying(300) | nulo=sí | defecto=—",
+   "writing_snapshots.user_id": "integer | nulo=no | defecto=—",
+   "writing_snapshots.words": "integer | nulo=sí | defecto=—",
+   "writing_snapshots.writing_id": "integer | nulo=no | defecto=—"
   },
   "index": {
    "book_copies.book_copies_pkey": "CREATE UNIQUE INDEX book_copies_pkey ON book_copies USING btree (id)",
@@ -2031,6 +2208,11 @@
    "book_copy_media.book_copy_media_pkey": "CREATE UNIQUE INDEX book_copy_media_pkey ON book_copy_media USING btree (id)",
    "book_copy_media.book_copy_media_token_key": "CREATE UNIQUE INDEX book_copy_media_token_key ON book_copy_media USING btree (token)",
    "book_copy_media.ix_book_copy_media_copy_id": "CREATE INDEX ix_book_copy_media_copy_id ON book_copy_media USING btree (copy_id)",
+   "book_editions.book_editions_pkey": "CREATE UNIQUE INDEX book_editions_pkey ON book_editions USING btree (id)",
+   "book_editions.ix_book_editions_book_id": "CREATE INDEX ix_book_editions_book_id ON book_editions USING btree (book_id)",
+   "book_editions.ix_book_editions_copy_id": "CREATE INDEX ix_book_editions_copy_id ON book_editions USING btree (copy_id)",
+   "book_editions.ix_book_editions_user_id": "CREATE INDEX ix_book_editions_user_id ON book_editions USING btree (user_id)",
+   "book_editions.uq_book_edition_number": "CREATE UNIQUE INDEX uq_book_edition_number ON book_editions USING btree (book_id, number)",
    "book_files.book_files_pkey": "CREATE UNIQUE INDEX book_files_pkey ON book_files USING btree (id)",
    "book_files.ix_book_files_book_id": "CREATE INDEX ix_book_files_book_id ON book_files USING btree (book_id)",
    "book_files.ix_book_files_cover_token": "CREATE INDEX ix_book_files_cover_token ON book_files USING btree (cover_token)",
@@ -2184,7 +2366,10 @@
    "user_blocks.user_blocks_pkey": "CREATE UNIQUE INDEX user_blocks_pkey ON user_blocks USING btree (id)",
    "users.ix_users_supabase_uid": "CREATE UNIQUE INDEX ix_users_supabase_uid ON users USING btree (supabase_uid)",
    "users.users_handle_key": "CREATE UNIQUE INDEX users_handle_key ON users USING btree (handle)",
-   "users.users_pkey": "CREATE UNIQUE INDEX users_pkey ON users USING btree (id)"
+   "users.users_pkey": "CREATE UNIQUE INDEX users_pkey ON users USING btree (id)",
+   "writing_snapshots.ix_writing_snapshots_user_id": "CREATE INDEX ix_writing_snapshots_user_id ON writing_snapshots USING btree (user_id)",
+   "writing_snapshots.ix_writing_snapshots_writing_id": "CREATE INDEX ix_writing_snapshots_writing_id ON writing_snapshots USING btree (writing_id)",
+   "writing_snapshots.writing_snapshots_pkey": "CREATE UNIQUE INDEX writing_snapshots_pkey ON writing_snapshots USING btree (id)"
   },
   "constraint": {
    "book_copies.book_copies_owner_id_fkey": "f FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL",
@@ -2193,6 +2378,11 @@
    "book_copy_media.book_copy_media_pkey": "p PRIMARY KEY (id)",
    "book_copy_media.book_copy_media_token_key": "u UNIQUE (token)",
    "book_copy_media.ck_book_media_kind": "c CHECK (((kind)::text = ANY ((ARRAY['image'::character varying, 'audio'::character varying])::text[])))",
+   "book_editions.book_editions_book_id_fkey": "f FOREIGN KEY (book_id) REFERENCES studio_categories(id) ON DELETE CASCADE",
+   "book_editions.book_editions_copy_id_fkey": "f FOREIGN KEY (copy_id) REFERENCES book_copies(id) ON DELETE CASCADE",
+   "book_editions.book_editions_pkey": "p PRIMARY KEY (id)",
+   "book_editions.book_editions_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+   "book_editions.uq_book_edition_number": "u UNIQUE (book_id, number)",
    "book_files.book_files_book_id_fkey": "f FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE",
    "book_files.book_files_pkey": "p PRIMARY KEY (id)",
    "book_files.book_files_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
@@ -2364,11 +2554,15 @@
    "user_blocks.user_blocks_blocker_id_fkey": "f FOREIGN KEY (blocker_id) REFERENCES users(id) ON DELETE CASCADE",
    "user_blocks.user_blocks_pkey": "p PRIMARY KEY (id)",
    "users.users_handle_key": "u UNIQUE (handle)",
-   "users.users_pkey": "p PRIMARY KEY (id)"
+   "users.users_pkey": "p PRIMARY KEY (id)",
+   "writing_snapshots.writing_snapshots_pkey": "p PRIMARY KEY (id)",
+   "writing_snapshots.writing_snapshots_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+   "writing_snapshots.writing_snapshots_writing_id_fkey": "f FOREIGN KEY (writing_id) REFERENCES studio_writings(id) ON DELETE CASCADE"
   },
   "rls": {
    "book_copies": "activado",
    "book_copy_media": "activado",
+   "book_editions": "activado",
    "book_files": "activado",
    "book_gift_recipients": "activado",
    "book_gifts": "activado",
@@ -2406,7 +2600,8 @@
    "studio_images": "activado",
    "studio_writings": "activado",
    "user_blocks": "activado",
-   "users": "activado"
+   "users": "activado",
+   "writing_snapshots": "activado"
   },
   "policy": {
    "public.poetry_authors.Catálogo legible por usuarios": "SELECT roles={authenticated} using=true check=",
@@ -2464,10 +2659,10 @@
   },
   "function": {
    "letters_immutable()": "302ce79d04466ca29b7c45757ef2a4bc",
-   "poetry_ensure_default_categories()": "f1aadcdd5300f16cf9be8453d14e29e3",
-   "poetry_save_poem(p jsonb)": "872546756207a21a75c8fc7cf8b92b2c",
-   "poetry_touch_updated_at()": "d402a35d9f0ea25847e44e1ca67e419a",
-   "purge_author_books()": "2a1d1bd9f5ca934b9500639e5485e34d"
+   "poetry_ensure_default_categories()": "2ce511c4dd629cce7e380ba00c33ef41",
+   "poetry_save_poem(p jsonb)": "1837fa1714b1f3537990adeb1ce292bf",
+   "poetry_touch_updated_at()": "9dd53cf95376eee172d7c5aced178e48",
+   "purge_author_books()": "dfa15487d141a7e47afe7dfee135038f"
   }
  }
 }

@@ -12,7 +12,7 @@ import secrets
 
 from models import StudioImage, db
 from services import book_look, epub_builder, studio_book
-from social_models import BookCopy, BookCopyMedia
+from social_models import BookEdition, BookCopy, BookCopyMedia
 
 MAX_TEXT_CHARS = 2_000_000
 
@@ -110,6 +110,11 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.chapters = chapters
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
     copy.look = look
+    copy.design = book.get("design") or None
+    kept = dict(book.get("meta") or {})
+    pieces = {"front": book["front"].get("items") or [], "back": (book.get("back") or {}).get("items") or []}
+    kept.update({k: v for k, v in pieces.items() if v})
+    copy.meta = kept or None
     copy.word_count, copy.chapter_count, copy.media_bytes = words, len(chapters), total
     db.session.flush()
     for _, row in new_media:
@@ -146,15 +151,31 @@ def read_payload(copy, base):
             if ch.get(key):
                 out[key] = ch[key]
         chapters.append(out)
+    design = _dict(copy.design)
+    meta = _dict(copy.meta)
+    front_items, back_items = meta.pop("front", []), meta.pop("back", [])
     cover = {"url": f"{base}/cover", "width": copy.cover_width, "height": copy.cover_height} if copy.cover_data else None
     return {
         "title": copy.title, "subtitle": copy.subtitle or "", "author": copy.author_name or "", "edition": copy.edition,
         "front": {"cover": {"token": "cover", "url": f"{base}/cover"} if cover else None,
-                  "dedication": copy.dedication or "", "epigraph": copy.epigraph or "", "preface": copy.preface or ""},
+                  "dedication": copy.dedication or "", "epigraph": copy.epigraph or "", "preface": copy.preface or "",
+                  "items": front_items},
+        "back": {"items": back_items},
+        "design": design,
+        "meta": meta,
         "chapters": chapters,
         "wordCount": copy.word_count, "chapterCount": copy.chapter_count,
         "look": book_look.clean(_look_value(copy)),
     }
+
+
+def _dict(value):
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    return dict(value) if isinstance(value, dict) else {}
 
 
 def _look_value(copy):
@@ -177,7 +198,8 @@ def delete_if_orphan(copy_id):
 
     if copy_id is None:
         return
-    if PublishedBook.query.filter_by(copy_id=copy_id).first() or BookGift.query.filter_by(copy_id=copy_id).first():
+    if (PublishedBook.query.filter_by(copy_id=copy_id).first() or BookGift.query.filter_by(copy_id=copy_id).first()
+            or BookEdition.query.filter_by(copy_id=copy_id).first()):
         return
     copy = db.session.get(BookCopy, copy_id)
     if copy:

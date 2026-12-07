@@ -16,8 +16,9 @@ from xml.sax.saxutils import escape, quoteattr
 
 import config
 from services import epub_css
+from services.book_meta import ROLES
 
-GENERATOR_VERSION = "3"
+GENERATOR_VERSION = "4"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -313,6 +314,14 @@ def build_epub(book, load_media, dest_path, identifier=None):
     )
     sp = "\n".join(f'<itemref idref="{i}"' + ('' if lin else ' linear="no"') + "/>" for i, lin in spine)
     creator = f"<dc:creator>{escape(author)}</dc:creator>" if author else ""
+    meta = book.get("meta") or {}
+    if meta.get("description"):
+        creator += f"<dc:description>{escape(meta['description'])}</dc:description>"
+    creator += "".join(f"<dc:subject>{escape(t)}</dc:subject>" for t in meta.get("tags") or [])
+    for n, person in enumerate(meta.get("collaborators") or [], start=1):
+        code = ROLES.get(person.get("role"), ROLES["other"])[1]
+        creator += (f'<dc:contributor id="c{n}">{escape(person["name"])}</dc:contributor>'
+                    f'<meta refines="#c{n}" property="role" scheme="marc:relators">{code}</meta>')
     opf = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="es">\n'

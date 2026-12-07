@@ -9,7 +9,7 @@ import os
 from flask import Blueprint, request, send_file
 
 from models import StudioAudio, StudioCategory, StudioImage, db
-from services import book_design, book_look, epub_builder, social, studio_access, studio_book
+from services import book_design, book_look, book_meta, epub_builder, social, studio_access, studio_book
 from services.users import current_user
 
 from .common import fail, ok
@@ -102,6 +102,23 @@ def patch_design(category_id):
         return fail(str(err))
     epub_builder.purge_cache(user.id, category_id)
     return ok({"design": design})
+
+
+@bp.patch("/api/studio/books/<int:category_id>/meta")
+@bp.patch("/api/studio/categories/<int:category_id>/meta")
+def patch_meta(category_id):
+    """Description, tags and collaborators. Partial: only the keys sent change."""
+    user = current_user()
+    cat = _category(user, category_id)
+    if not cat:
+        return fail("Libro no encontrado.", 404)
+    try:
+        meta = book_meta.apply(user, cat, request.get_json(silent=True) or {})
+    except book_meta.MetaError as err:
+        db.session.rollback()
+        return fail(str(err))
+    epub_builder.purge_cache(user.id, category_id)
+    return ok({"meta": meta})
 
 
 @bp.get("/api/studio/books/<int:category_id>/library")

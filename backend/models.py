@@ -338,6 +338,21 @@ class StudioBook(db.Model):
     updated_at = db.Column(db.DateTime, default=_now)
 
 
+class WritingSnapshot(db.Model):
+    """An earlier version of a writing's text, kept to compare and to go back to."""
+
+    __tablename__ = "writing_snapshots"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    writing_id = db.Column(db.Integer, db.ForeignKey("studio_writings.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(300), default="")
+    content = db.Column(db.Text, nullable=False, default="")
+    words = db.Column(db.Integer, default=0)
+    label = db.Column(db.String(120), default="")
+    auto = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
 class BookItem(db.Model):
     """One node of a book's structure: a writing (chapter or scene), a section (part or named chapter)
     or an editorial piece (dedication, preface…). `book_id` is the id of the book (studio_categories).
