@@ -1,7 +1,10 @@
 """Etapa C · the design of a book and what the assembled book carries: parts, depth and editorial pieces."""
 import json
 import os
+import subprocess
 import sys
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -93,3 +96,28 @@ def test_the_epub_carries_the_design_parts_and_pieces(c):
         assert piece in text, piece
     assert any("CourierPrime_400Regular.ttf" in n for n in names)
     assert text.index("© Ana 2026") < text.index("Gracias.")
+
+
+EPUBCHECK = os.environ.get("EPUBCHECK_JAR")  # the official validator (W3C): only where somebody has it
+
+
+@pytest.mark.skipif(not EPUBCHECK, reason="define EPUBCHECK_JAR para validar con EPUBCheck")
+@pytest.mark.parametrize("edition", ["clasica", "antigua", "moderna", "mecanografiada", "horaAzul"])
+def test_epubcheck_finds_nothing_wrong(c, tmp_path, edition):
+    book = new_book(c, "Válido & <raro> " + edition)["id"]
+    body = "Un párrafo.\n\n* * *\n\nVerso uno\nverso dos"
+    w = [data(c.post(ANA, "/api/studio/writings", json={"title": t, "content": body, "clientKey": f"v-{t}-{edition}", "bookId": book}), 201) for t in ("Uno", "Dos")]
+    data(put(c, book, {"baseVersion": 0, "edition": edition, "subtitle": "Sub", "dedication": "Para ti", "epigraph": "Algo", "preface": "Prólogo."}))
+    s = data(c.get(ANA, f"/api/studio/books/{book}"))
+    data(structure(c, book, [
+        {"kind": "matter", "matterKind": "credits", "zone": "front", "body": "© Ana"},
+        {"kind": "section", "title": "Parte & <1>", "children": [leaf(w[0]), {"kind": "section", "title": "Noche", "children": [leaf(w[1])]}]},
+        {"kind": "matter", "matterKind": "other", "zone": "back", "body": "Otro libro."},
+    ], s["version"]))
+    data(design(c, book, {"backText": "Detrás.", "aboutText": "Sobre."}))
+    r = c.get(ANA, f"/api/studio/books/{book}/file.epub")
+    assert r.status_code == 200
+    path = tmp_path / "libro.epub"
+    path.write_bytes(r.data)
+    got = subprocess.run(["java", "-jar", EPUBCHECK, str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    assert got.returncode == 0, (got.stdout + got.stderr)[-3000:]
