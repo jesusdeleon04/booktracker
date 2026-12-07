@@ -10,14 +10,14 @@ const PublishDialog = lazy(() => import('../../components/social/PublishDialog')
 import CoverPicker from '../../components/studio/CoverPicker'
 import BookManager from '../../components/studio/BookManager'
 import BookShelf from '../../components/studio/BookShelf'
-import ChapterList from '../../components/studio/ChapterList'
+import ChapterList, { readBookView, saveBookView } from '../../components/studio/ChapterList'
 import BookLook from '../../components/studio/BookLook'
 import TypewriterBase from '../../components/studio/TypewriterBase'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
-import { studio as copy } from '../../lib/copy'
+import { shelf as shelfCopy, studio as copy } from '../../lib/copy'
 
 const SORTS = {
   updated: { label: 'Última modificación', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
@@ -69,6 +69,7 @@ export default function Studio() {
   const [q, setQ] = useState('')
   const [cat, setCat] = useState(null)
   const [sort, setSortState] = useState(readSort)
+  const [bookView, setBookViewState] = useState(readBookView)
   const [managerOpen, setManagerOpen] = useState(false)
   const [lookFor, setLookFor] = useState(null)
   const [coverFor, setCoverFor] = useState(null)
@@ -82,6 +83,11 @@ export default function Studio() {
   useEffect(() => {
     load()
   }, [load])
+
+  const setBookView = (v) => {
+    setBookViewState(v)
+    saveBookView(v)
+  }
 
   const setSort = (s) => {
     setSortState(s)
@@ -110,6 +116,7 @@ export default function Studio() {
   const lastWritten = writings.reduce((m, w) => ((w.lastWrittenAt || '') > m ? w.lastWrittenAt : m), '')
   const manual = sort === 'manual' && !q && !cat
   const chosenBook = typeof cat === 'number' ? books.find((b) => b.id === cat) : null
+  const asList = !!chosenBook && bookView === 'list' // a chosen book read as numbered chapters instead of cards
   const resumeWriting = resume && writings.find((w) => w.id === resume.id)
   const hasDraft = newDraft && (newDraft.content?.trim() || newDraft.title?.trim())
 
@@ -198,8 +205,12 @@ export default function Studio() {
         onManage={() => setManagerOpen(true)}
       />
 
-      {/* Toolbar (a chosen book is read as chapters, in its own order, instead) */}
-      {!chosenBook && (
+      {chosenBook && writings.length > 0 && (
+        <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} onCustomize={setLookFor} view={bookView} onView={setBookView} />
+      )}
+
+      {/* Toolbar (a book read as a list of chapters keeps its own order instead) */}
+      {!asList && (
       <div className="mb-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
         <div className="flex items-center gap-2">
           <div className="relative flex-1 lg:w-64 lg:flex-none">
@@ -216,7 +227,7 @@ export default function Studio() {
         </div>
       </div>
       )}
-      {sort === 'manual' && (q || cat) && <p className="-mt-4 mb-6 text-xs text-ink-3">Quita la búsqueda y el filtro para reordenar arrastrando.</p>}
+      {sort === 'manual' && (q || cat) && !asList && <p className="-mt-4 mb-6 text-xs text-ink-3">Quita la búsqueda y el filtro para reordenar arrastrando.</p>}
       {manual && writings.length > 1 && <p className="-mt-4 mb-6 text-xs text-ink-3">Arrastra las portadas para ordenar tu biblioteca a tu gusto.</p>}
 
       {status === 'error' && writings.length === 0 ? (
@@ -251,13 +262,15 @@ export default function Studio() {
             </button>
           </div>
         </div>
-      ) : chosenBook ? (
-        <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} onCustomize={setLookFor} />
-      ) : visible.length === 0 ? (
+      ) : asList ? null : visible.length === 0 ? (
+        chosenBook && !q ? (
+          <p className="chapters-empty">{shelfCopy.noChapters}</p>
+        ) : (
         <div className="rounded-2xl border border-dashed border-line-strong p-10 text-center">
           <p className="font-display text-2xl">Ningún escrito coincide</p>
           <p className="mt-2 text-sm text-ink-2">Prueba con otro título o quita el filtro de libro.</p>
         </div>
+        )
       ) : (
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
           {!q && !cat && <NewSheet />}

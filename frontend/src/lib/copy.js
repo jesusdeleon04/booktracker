@@ -262,6 +262,7 @@ export const shelf = {
   excluded: 'fuera del libro',
   noChapters: 'Este libro aún no tiene capítulos. Escribe un escrito nuevo o muévelo aquí desde sus ajustes.',
   chaptersOf: (name) => `Capítulos de «${name}»`,
+  views: { label: 'Ver el libro como', cards: 'Tarjetas', list: 'Lista' },
   editions: { antigua: 'Antigua', clasica: 'Clásica', moderna: 'Moderna', mecanografiada: 'Mecanografiada', horaAzul: 'Hora azul' },
   selected: (name, kind, n, edition) => [name, kind, `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`, edition && `edición ${edition}`].filter(Boolean).join(' · '),
 }

@@ -137,6 +137,45 @@ describe('the chosen book read as chapters', () => {
   })
 })
 
+describe('«Tarjetas» or «Lista» for a chosen book', () => {
+  it('defaults to cards, remembers the choice and shows the chapter list only in the list view', async () => {
+    localStorage.removeItem('bt-studio-book-view')
+    const { readBookView, saveBookView } = await import('../../components/studio/ChapterList')
+    expect(readBookView()).toBe('cards')
+    saveBookView('list')
+    expect(readBookView()).toBe('list')
+    localStorage.setItem('bt-studio-book-view', 'raro')
+    expect(readBookView()).toBe('cards')
+
+    vi.spyOn(studioApi, 'book').mockResolvedValue({
+      categoryId: 1, chapters: [{ writingId: 10, title: 'Nocturno', words: 210, included: true, guest: false, status: 'final' }],
+    })
+    const onView = vi.fn()
+    const { rerender } = render(
+      <MemoryRouter>
+        <ChapterList book={{ id: 1, name: 'Poesía' }} refreshKey="a" view="cards" onView={onView} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByText(/1 capítulo/)).toBeTruthy())
+    expect(screen.queryByText('Nocturno')).toBeNull()
+    const group = screen.getByRole('group', { name: 'Ver el libro como' })
+    const cards = screen.getByRole('button', { name: 'Tarjetas' })
+    const list = screen.getByRole('button', { name: 'Lista' })
+    expect(group.contains(cards)).toBe(true)
+    expect(cards.getAttribute('aria-pressed')).toBe('true')
+    expect(list.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(list)
+    expect(onView).toHaveBeenCalledWith('list')
+    rerender(
+      <MemoryRouter>
+        <ChapterList book={{ id: 1, name: 'Poesía' }} refreshKey="a" view="list" onView={onView} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Nocturno')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Abrir libro/ })).toBeTruthy()
+  })
+})
+
 describe('a spine with an image', () => {
   const url = '/api/studio/media/' + 'b'.repeat(32)
   const withCover = [{ id: 1, name: 'Poesía', color: '#B07A9E', count: 4, edition: 'clasica', cover: { id: 5, url }, look: { text: 'auto', crop: { x: 0.2, y: 0.8 } } }, { id: 2, name: 'Ideas', color: '#6F9BB5', count: 1 }]

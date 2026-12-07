@@ -1,15 +1,54 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { BookOpen, Palette } from 'lucide-react'
+import { BookOpen, LayoutGrid, List, Palette } from 'lucide-react'
 import { studioApi } from '../../lib/studio'
 import { finishOf } from '../../lib/shelf'
 import { look as lookCopy, shelf as copy } from '../../lib/copy'
 
+const VIEW_KEY = 'bt-studio-book-view'
+export const BOOK_VIEWS = ['cards', 'list']
+
+/** How a chosen book is shown in the Studio: as cards (the default) or as a numbered list. Remembered here. */
+export function readBookView() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY)
+    return BOOK_VIEWS.includes(v) ? v : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+export function saveBookView(v) {
+  try {
+    localStorage.setItem(VIEW_KEY, v)
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Two pressed-state buttons: «Tarjetas» and «Lista». */
+export function ViewSwitch({ view, onView }) {
+  const items = [
+    { key: 'cards', label: copy.views.cards, Icon: LayoutGrid },
+    { key: 'list', label: copy.views.list, Icon: List },
+  ]
+  return (
+    <div className="view-switch" role="group" aria-label={copy.views.label}>
+      {items.map(({ key, label, Icon }) => (
+        <button key={key} type="button" aria-pressed={view === key} data-active={view === key} title={label} onClick={() => onView(key)}>
+          <Icon size={16} aria-hidden="true" />
+          <span className="view-switch-label">{label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /**
- * The writings of the chosen book, read as chapters in the book's own order. Read-only in E2:
- * re-ordering and structure arrive with the book editor.
+ * The chosen book: its header (name, kind, chapters, words, «Personalizar», «Abrir libro») and, in the
+ * list view, its writings read as chapters in the book's own order. In the cards view the Studio draws
+ * the cards under this header.
  */
-export default function ChapterList({ book, refreshKey, onCustomize }) {
+export default function ChapterList({ book, refreshKey, onCustomize, view = 'list', onView }) {
   const [sheet, setSheet] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -44,6 +83,7 @@ export default function ChapterList({ book, refreshKey, onCustomize }) {
           </p>
         </div>
         <div className="chapters-actions">
+          {onView && <ViewSwitch view={view} onView={onView} />}
           {onCustomize && (
             <button type="button" className="btn h-11 shrink-0" onClick={() => onCustomize(book.id)} aria-label={lookCopy.title(book.name)}>
               <Palette size={16} aria-hidden="true" /> {lookCopy.open}
@@ -55,7 +95,7 @@ export default function ChapterList({ book, refreshKey, onCustomize }) {
         </div>
       </header>
 
-      {failed ? (
+      {view === 'cards' ? null : failed ? (
         <p className="chapters-empty">No pudimos leer los capítulos de este libro. Prueba de nuevo en un momento.</p>
       ) : shown.length === 0 && left.length === 0 ? (
         <p className="chapters-empty">{sheet ? copy.noChapters : ' '}</p>

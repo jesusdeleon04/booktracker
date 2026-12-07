@@ -516,3 +516,43 @@
 }
 
 [role="dialog"] input[type="range"] { accent-color: var(--brass); }
+
+/* «Tarjetas» / «Lista»: how a chosen book is shown */
+.view-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 38px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.view-switch button:hover {
+  color: var(--text);
+}
+.view-switch button[data-active='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.view-switch button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 639px) {
+  .chapters-actions > .view-switch {
+    flex: 1 0 100%;
+  }
+  .view-switch button {
+    flex: 1;
+  }
+}
