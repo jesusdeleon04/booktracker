@@ -18,6 +18,19 @@ import { WIDTHS } from '../settings/useReadingSettings'
  * The content comes from a route that already decided who may read it; this adapter only
  * draws it. Two ways to read: pages (CSS columns, one or two at a time) or continuous scroll.
  */
+const PIECE_TITLES = { preface: 'Prólogo', acknowledgements: 'Agradecimientos', about: 'Sobre quien escribe', afterword: 'Epílogo', other: 'Otras obras', credits: 'Créditos', dedication: 'Dedicatoria', epigraph: 'Epígrafe' }
+const SHORT = ['credits', 'dedication', 'epigraph'] // short pages set on their own, not listed in the index
+
+/** The editorial pieces before and after the chapters, with the texts the design adds at the end. */
+export function piecesOf(book) {
+  const named = (m) => ({ ...m, label: m.title || PIECE_TITLES[m.kind] || '' })
+  const front = (book.front?.items || []).map(named)
+  const back = (book.back?.items || []).map(named)
+  if (book.design?.aboutText) back.push({ id: 'about-author', kind: 'about', title: '', label: PIECE_TITLES.about, text: book.design.aboutText })
+  if (book.design?.backText) back.push({ id: 'back-cover', kind: 'back', title: '', label: 'Contraportada', text: book.design.backText })
+  return { front, back }
+}
+
 /** Every part of the book the room can jump to, in reading order. */
 export function sectionsOf(book) {
   const front = book.front || {}
@@ -25,8 +38,14 @@ export function sectionsOf(book) {
   if (front.dedication) out.push({ id: 'front-dedication', label: 'Dedicatoria', toc: true })
   if (front.epigraph) out.push({ id: 'front-epigraph', label: 'Epígrafe', toc: false })
   out.push({ id: 'front-index', label: 'Índice', toc: true })
+  const pieces = piecesOf(book)
   if (front.preface) out.push({ id: 'front-preface', label: 'Prólogo', toc: true })
-  book.chapters.forEach((c, i) => out.push({ id: c.id, label: c.title || `Capítulo ${i + 1}`, toc: true }))
+  for (const m of pieces.front) out.push({ id: m.id, label: m.label, toc: !SHORT.includes(m.kind) })
+  book.chapters.forEach((c, i) => {
+    for (const p of c.parts || []) if ((p.depth || 1) === 1) out.push({ id: p.id, label: p.title || 'Parte', toc: true })
+    out.push({ id: c.id, label: c.title || `Capítulo ${i + 1}`, toc: true })
+  })
+  for (const m of pieces.back) out.push({ id: m.id, label: m.label, toc: m.kind !== 'back' })
   return out
 }
 
@@ -225,7 +244,23 @@ export default class StudioBookAdapter {
         ]),
       )
     }
+    const pieces = piecesOf(book)
+    const piece = (m) =>
+      h('section', { key: m.id, id: `rr-ch-${m.id}`, 'data-chapter': m.id, className: `rr-chapter${SHORT.includes(m.kind) ? ` rr-front rr-${m.kind}` : ''}` }, [
+        !SHORT.includes(m.kind) && m.kind !== 'back' && m.label && h('header', { key: 'h' }, [h('h2', { key: 't' }, m.label)]),
+        ...paragraphs(m.text, m.id),
+      ])
+    sections.push(...pieces.front.map(piece))
     for (const { c, n } of numbered) {
+      for (const p of c.parts || []) {
+        if ((p.depth || 1) > 1) continue
+        sections.push(
+          h('section', { key: p.id, id: `rr-ch-${p.id}`, 'data-chapter': p.id, className: 'rr-chapter rr-front rr-part' }, [
+            p.number && h('p', { key: 'n', className: 'rr-subtitle' }, `Parte ${p.number}`),
+            h('h1', { key: 't' }, p.title || ''),
+          ]),
+        )
+      }
       const blocks = (c.blocks || []).flatMap((b, k) => {
         if (b.type === 'image') return [h(ImageBlock, { key: k, src: b.src, alt: b.alt, caption: b.caption })]
         if (b.type === 'audio') return [h(AudioBlock, { key: k, src: b.src, title: b.title })]
@@ -233,6 +268,7 @@ export default class StudioBookAdapter {
       })
       sections.push(
         h('section', { key: c.id, id: `rr-ch-${c.id}`, 'data-chapter': c.id, className: 'rr-chapter' }, [
+          ...(c.parts || []).filter((p) => p.depth > 1).map((p) => h('p', { key: p.id, className: 'rr-subtitle' }, p.title)),
           h('header', { key: 'h' }, [
             n && h('span', { key: 'n', className: 'rr-chapter-num' }, n),
             h('h2', { key: 't' }, c.title || ''),
@@ -242,6 +278,7 @@ export default class StudioBookAdapter {
         ]),
       )
     }
+    sections.push(...pieces.back.map(piece))
     this.#root.render(h('article', { className: 'rr-prose', 'data-dropcap': ed.dropcap, 'data-separator': ed.separator, lang: 'es' }, sections))
   }
 

@@ -4,11 +4,11 @@ import { ArrowDown, ArrowUp, ChevronRight, CornerDownRight, CornerUpLeft, Folder
 import MenuButton from './MenuButton'
 import { usePointerDrag, zoneOf } from './usePointerDrag'
 import {
-  addSection, ancestors, dropPlace, find, flatten, indent, levelName, moveStep, moveTo, outdent, place, remove, update, where,
+  addPiece, addSection, ancestors, dropPlace, find, flatten, indent, levelName, moveStep, moveTo, outdent, place, remove, update, where,
 } from '../../../lib/outline'
 import { studioBook as copy } from '../../../lib/copy'
 
-const titleOf = (n) => n.title || (n.kind === 'section' ? copy.untitledPart : copy.untitled)
+const titleOf = (n) => n.title || (n.kind === 'section' ? copy.untitledPart : n.kind === 'matter' ? copy.matter[n.matterKind] || copy.levels.matter : copy.untitled)
 const STATUS_DOT = { draft: 'bg-ink-3', revised: 'bg-dusk', final: 'bg-sage' }
 
 /**
@@ -287,9 +287,27 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
           </ul>
         )}
 
-        <button type="button" className="btn btn-sm wk-touch mt-3" onClick={addPart}>
-          <Plus size={14} /> {copy.addPart}
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="btn btn-sm wk-touch" onClick={addPart}>
+            <Plus size={14} /> {copy.addPart}
+          </button>
+          <MenuButton
+            label={copy.addPiece}
+            align="left"
+            className="btn btn-sm wk-touch"
+            items={Object.entries(copy.matter).map(([kind, label]) => ({
+              label,
+              onSelect: () => {
+                const [next, key] = addPiece(tree, kind)
+                change(() => next)
+                onSelect(key)
+                announce(`«${label}»: ${copy.addPiece}.`)
+              },
+            }))}
+          >
+            <Plus size={14} aria-hidden="true" /> {copy.addPiece}
+          </MenuButton>
+        </div>
 
         {unplaced.length > 0 && (
           <section className="wk-tray mt-5" aria-labelledby="wk-unplaced">

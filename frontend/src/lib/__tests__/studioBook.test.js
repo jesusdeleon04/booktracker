@@ -58,3 +58,17 @@ describe('book PDF', () => {
     vi.unstubAllGlobals()
   }, 60000)
 })
+
+describe('the room shows parts and editorial pieces', () => {
+  it('in reading order, with what belongs in the index', () => {
+    const book = {
+      title: 'T', design: { aboutText: 'Sobre', backText: 'Detrás' },
+      front: { items: [{ id: 'm1', kind: 'credits', text: '©' }] },
+      back: { items: [{ id: 'm2', kind: 'acknowledgements', text: 'Gracias' }] },
+      chapters: [{ id: 'w1', title: 'Uno', parts: [{ id: 's1', title: 'Invierno', number: 'I', depth: 1 }] }],
+    }
+    const s = sectionsOf(book)
+    expect(s.map((x) => x.id)).toEqual(['front-title', 'front-index', 'm1', 's1', 'w1', 'm2', 'about-author', 'back-cover'])
+    expect(s.filter((x) => x.toc).map((x) => x.label)).toEqual(['Índice', 'Invierno', 'Uno', 'Agradecimientos', 'Sobre quien escribe'])
+  })
+})

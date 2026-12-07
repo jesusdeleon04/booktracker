@@ -4,6 +4,7 @@ import { ChevronDown, ImagePlus, PenLine, X } from 'lucide-react'
 import { EDITION_LIST } from '../../../reading/editions'
 import { look as lookCopy, studioBook as copy } from '../../../lib/copy'
 import { levelName } from '../../../lib/outline'
+import DesignControls from './DesignControls'
 
 const SUMMARY_MAX = 160
 
@@ -35,11 +36,37 @@ function Group({ title, open, onToggle, children }) {
   )
 }
 
+/** An editorial piece chosen in the index: its words and where it goes. */
+function Piece({ node, onChange }) {
+  const kind = copy.matter[node.matterKind] || copy.levels.matter
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-surface-2/60 p-4">
+      <p className="kicker">{copy.selected} · {kind}</p>
+      <Field label={copy.matterTitle}>
+        <input className="field" maxLength={300} value={node.title} placeholder={kind} onChange={(e) => onChange(node.key, { title: e.target.value })} />
+      </Field>
+      <Field label={copy.matterBody} hint={node.matterKind === 'credits' ? copy.creditsHint : !node.body ? copy.matterEmpty : undefined}>
+        <textarea className="field" rows={7} maxLength={40000} value={node.body || ''} onChange={(e) => onChange(node.key, { body: e.target.value })} />
+      </Field>
+      <Field label={copy.matterZone}>
+        <select className="field" value={node.zone || 'front'} onChange={(e) => onChange(node.key, { zone: e.target.value })}>
+          {Object.entries(copy.zones).map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
+  )
+}
+
 /** The item chosen in the index: its name, its summary for the cards, whether it is read. */
 function Selected({ at, onChange }) {
   const { categoryId: bookId } = useParams()
   if (!at) return <p className="rounded-2xl border border-dashed border-line-strong p-4 text-sm text-ink-2">{copy.pickSomething}</p>
   const { node, depth } = at
+  if (node.kind === 'matter') return <Piece node={node} onChange={onChange} />
   const name = copy.levels[levelName(node, depth)]
   const title = node.title || (node.kind === 'section' ? copy.untitledPart : copy.untitled)
   const summary = node.extra?.summary || ''
@@ -83,7 +110,7 @@ function Selected({ at, onChange }) {
 }
 
 /** The sheet of the book, grouped: cover and spine, edition, front matter, state and kind. */
-export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook }) {
+export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign }) {
   const [open, setOpen] = useState(() => new Set(['cover']))
   const toggle = (k) => setOpen((s) => {
     const n = new Set(s)
@@ -153,6 +180,7 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
               </button>
             ))}
           </div>
+          {design && <DesignControls edition={form.edition} chosen={design} onChange={onDesign} />}
         </Group>
 
         <Group title={copy.sections.front} open={open.has('front')} onToggle={() => toggle('front')}>

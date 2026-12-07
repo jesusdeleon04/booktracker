@@ -216,6 +216,30 @@ export function remove(tree, key) {
   return out
 }
 
+/** Where new chapters and parts go on the first level: before the pieces that close the book. */
+const endOfBody = (tree) => {
+  let i = tree.length
+  while (i > 0 && tree[i - 1].kind === 'matter' && tree[i - 1].zone === 'back') i--
+  return i
+}
+
+export const MATTER = {
+  credits: 'front', dedication: 'front', epigraph: 'front', preface: 'front',
+  acknowledgements: 'back', afterword: 'back', about: 'back', other: 'back', custom: 'back',
+}
+
+/** An editorial piece (credits, acknowledgements…): front ones after the other front ones, back ones last. */
+export function addPiece(tree, matterKind) {
+  const zone = MATTER[matterKind] || 'back'
+  const node = { key: tempKey(), kind: 'matter', matterKind, zone, included: true, title: '', body: '', children: [] }
+  let at = tree.length
+  if (zone === 'front') {
+    at = 0
+    while (at < tree.length && tree[at].kind === 'matter' && tree[at].zone !== 'back') at++
+  }
+  return [insert(tree, node, null, at), node.key]
+}
+
 export function addSection(tree, title, parentKey = null) {
   const node = { key: tempKey(), kind: 'section', included: true, title: title || '', children: [] }
   if (parentKey != null) {
@@ -223,7 +247,7 @@ export function addSection(tree, title, parentKey = null) {
     if (!t || t.node.kind !== 'section' || t.depth + 1 >= MAX_DEPTH) return [tree, null]
     return [insert(tree, node, parentKey, t.node.children.length), node.key]
   }
-  return [[...tree, node], node.key]
+  return [insert(tree, node, null, endOfBody(tree)), node.key]
 }
 
 /** Puts a writing of the book back into the structure (at the end, or inside a section). */
@@ -238,7 +262,7 @@ export function place(tree, writing, parentKey = null) {
     const t = find(tree, parentKey)
     return insert(tree, node, parentKey, t.node.children.length)
   }
-  return [...tree, node]
+  return insert(tree, node, null, endOfBody(tree))
 }
 
 /** The book's own writings that have no place in the structure. */

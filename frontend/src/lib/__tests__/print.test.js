@@ -169,3 +169,27 @@ describe('the PDF itself', () => {
     expect(took).toBeLessThan(15000)
   }, 120000)
 })
+
+describe('before going to print', () => {
+  it('names what to look at, errors first, and finds low resolution pictures', async () => {
+    const { preflight } = await import('../print/preflight')
+    const b = {
+      title: 'T', front: {},
+      chapters: [
+        { id: 'w1', title: 'Uno', blocks: [{ type: 'text', text: 'Llegó tarde tarde.' }, { type: 'image', token: 'a', caption: '' }, { type: 'audio', title: 'x' }] },
+        { id: 'w2', title: 'Sin título', blocks: [] },
+      ],
+    }
+    const images = new Map([['a', { width: 300, height: 200 }]])
+    const layout = layoutBook(b, resolveDesign('clasica'), { mode: 'print', width, images })
+    const found = preflight(b, layout, images)
+    expect(found[0].level).toBe('error')
+    const text = found.map((f) => f.text).join(' | ')
+    expect(text).toMatch(/no tiene texto/)
+    expect(text).toMatch(/puntos por pulgada/)
+    expect(text).toMatch(/al menos 24/)
+    expect(text).toMatch(/1 posible error/)
+    expect(text).toMatch(/no suenan/)
+    expect(text).toMatch(/créditos/)
+  })
+})

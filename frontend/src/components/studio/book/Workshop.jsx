@@ -11,6 +11,8 @@ import OutlineBoard from './OutlineBoard'
 import PreviewPane from './PreviewPane'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
+import PrintDialog from './PrintDialog'
+import { resolveDesign } from '../../../lib/print/design'
 import { useBookStructure } from '../../../hooks/useBookStructure'
 import { useStudio } from '../../../store/useStudio'
 import { useStore } from '../../../store/useStore'
@@ -166,6 +168,10 @@ export default function Workshop() {
   const [coverOpen, setCoverOpen] = useState(false)
   const [lookOpen, setLookOpen] = useState(false)
   const [bringOpen, setBringOpen] = useState(false)
+  const [printOpen, setPrintOpen] = useState(false)
+  const [design, setDesign] = useState(null) // the author's choices; null until the book has been read
+  const designQueue = useRef(Promise.resolve())
+  const [designSaved, setDesignSaved] = useState(0)
   const tabRefs = useRef({})
   const [query, setQuery] = useSearchParams()
 
@@ -185,11 +191,11 @@ export default function Workshop() {
   useEffect(() => {
     if (b.status === 'loading' || b.status === 'failed') return
     let on = true
-    api.get(`/studio/books/${bookId}/read`).then((r) => on && setRead(r)).catch(() => {})
+    api.get(`/studio/books/${bookId}/read`).then((r) => on && (setRead(r), setDesign((d) => d ?? r.design ?? {}))).catch(() => {})
     return () => {
       on = false
     }
-  }, [bookId, b.savedAt, b.status === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bookId, b.savedAt, designSaved, b.status === 'loading']) // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickTab = (t) => {
     setTab(t)
@@ -209,11 +215,27 @@ export default function Workshop() {
     tabRefs.current[t]?.focus()
   }
 
+  // design choices: shown at once, saved one after another (only the keys that changed)
+  const changeDesign = (patch) => {
+    setDesign((d) => {
+      if (patch.reset) return Object.fromEntries(Object.entries(d || {}).filter(([k]) => k === 'backText' || k === 'aboutText'))
+      return { ...d, ...patch }
+    })
+    designQueue.current = designQueue.current
+      .then(() => api.patch(`/studio/books/${bookId}/design`, patch))
+      .then(() => setDesignSaved((n) => n + 1))
+      .catch(() => useStore.getState().toast(copy.design.failed, { tone: 'error' }))
+  }
+  const flushAll = async () => {
+    await b.flush()
+    await designQueue.current
+  }
+
   const preview = useMemo(() => {
     if (!read || !b.form) return null
     const f = b.form
-    return { ...read, title: f.title, subtitle: f.subtitle, author: f.author, edition: f.edition, front: { ...read.front, cover: f.cover, dedication: f.dedication, epigraph: f.epigraph, preface: f.preface } }
-  }, [read, b.form])
+    return { ...read, design: design || read.design, title: f.title, subtitle: f.subtitle, author: f.author, edition: f.edition, front: { ...read.front, cover: f.cover, dedication: f.dedication, epigraph: f.epigraph, preface: f.preface } }
+  }, [read, b.form, design])
   const previewKey = useMemo(() => JSON.stringify({ ...preview, edition: undefined }), [preview])
   const stablePreview = useMemo(() => (preview?.chapters?.length ? preview : null), [previewKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -295,7 +317,7 @@ export default function Workshop() {
         <button type="button" className="btn btn-sm wk-touch shrink-0" disabled={!included} onClick={async () => (await b.flush(), navigate(`/leer/estudio/${bookId}`))}>
           <BookOpen size={15} /> <span className="max-xs:hidden">{copy.read}</span>
         </button>
-        <PublishMenu bookId={bookId} title={b.form.title} flush={b.flush} canRead={included} social={social} onShare={setShare} />
+        <PublishMenu bookId={bookId} title={b.form.title} flush={flushAll} canRead={included} social={social} onShare={setShare} onPrint={() => setPrintOpen(true)} />
       </header>
 
       {!desktop && (
@@ -340,7 +362,7 @@ export default function Workshop() {
           {desktop && wide ? (
             rail(copy.showSheet, () => setWide(false))
           ) : (
-            <FichaPanel form={b.form} edit={b.edit} selected={selected} onNode={(key, patch) => b.change((t) => update(t, key, patch))} onCover={() => setCoverOpen(true)} onLook={openLook} />
+            <FichaPanel form={b.form} edit={b.edit} selected={selected} onNode={(key, patch) => b.change((t) => update(t, key, patch))} onCover={() => setCoverOpen(true)} onLook={openLook} design={design} onDesign={changeDesign} />
           )}
         </section>
         <section
@@ -351,7 +373,7 @@ export default function Workshop() {
           hidden={!showPanel('preview')}
           className="wk-panel wk-panel-preview"
         >
-          <PreviewPane book={stablePreview} editionId={b.form.edition} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
+          <PreviewPane book={stablePreview} editionId={b.form.edition} design={resolveDesign(b.form.edition, design)} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
         </section>
       </main>
 
@@ -360,6 +382,8 @@ export default function Workshop() {
       </p>
 
       <ConflictDialog b={b} />
+
+      {printOpen && <PrintDialog open onClose={() => setPrintOpen(false)} bookId={bookId} flush={flushAll} />}
 
       <LibraryDialog
         open={bringOpen}

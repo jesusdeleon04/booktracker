@@ -210,3 +210,14 @@ it('flatten marks what a left-out section hides', () => {
   const rows = flatten(t)
   expect(rows.filter((r) => r.hidden).map((r) => r.node.title)).toEqual(['Capítulo', 'E2', 'E3'])
 })
+
+it('editorial pieces: front ones first, back ones last, and new chapters stay before the closing ones', async () => {
+  const { addPiece, place, addSection } = await import('../outline')
+  let [t] = addPiece(book(), 'acknowledgements')
+  ;[t] = addPiece(t, 'credits')
+  ;[t] = addPiece(t, 'dedication')
+  expect(t.map((n) => n.matterKind || n.kind)).toEqual(['credits', 'dedication', 'section', 'section', 'writing', 'acknowledgements'])
+  expect(place(t, { writingId: 9 }).at(-2).writingId).toBe(9)
+  expect(addSection(t, 'Parte III')[0].at(-2).title).toBe('Parte III')
+  expect(toServer(t)[0]).toMatchObject({ kind: 'matter', matterKind: 'credits', zone: 'front', body: '' })
+})
