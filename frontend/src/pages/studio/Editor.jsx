@@ -9,6 +9,8 @@ import {
   Image as ImageIcon,
   Info,
   SpellCheck,
+  History,
+  Columns2,
   Music2,
   Paperclip,
   LoaderCircle,
@@ -34,7 +36,7 @@ import AudioDialog from '../../components/studio/AudioDialog'
 import MediaBlocks from '../../components/studio/MediaBlocks'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { clock, drafts, lastCategory, longDate, newClientKey, relativeTime, rememberCategory, studioApi, studioPrefs, textStats } from '../../lib/studio'
-import { authHeaders } from '../../lib/api'
+import { api, authHeaders } from '../../lib/api'
 import { typewriter } from '../../lib/typewriterSound'
 import { lettersApi, when } from '../../lib/social'
 import { brand, publish as publishCopy, studio as studioCopy, studioMedia as mediaCopy } from '../../lib/copy'
@@ -42,8 +44,10 @@ import { backspaceWouldBreak, buildMarker, caretEscape, insertMarkerAtCaret, rel
 import { audioApi } from '../../lib/studioMedia'
 import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
+import VersionsDialog from '../../components/studio/VersionsDialog'
+import ReferencePanel from '../../components/studio/ReferencePanel'
 import '../../components/studio/book/book-strip.css'
-import { proof as proofCopy, studioBook as bookCopy } from '../../lib/copy'
+import { proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
 
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
 const SendLetterDialog = lazy(() => import('../../components/social/SendLetterDialog'))
@@ -230,6 +234,9 @@ export default function StudioEditor() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
   const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
+  const [versionsOpen, setVersionsOpen] = useState(false)
+  const [refOpen, setRefOpen] = useState(false)
+  const keptBeforeReview = useRef(false) // one automatic version before the first accepted correction
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
@@ -859,6 +866,12 @@ export default function StudioEditor() {
               <Mail size={15} /> <span className="hidden sm:inline">Enviar carta</span>
             </button>
           )}
+          <button className="btn btn-ghost btn-icon btn-sm max-sm:hidden" onClick={() => setVersionsOpen(true)} disabled={!doc} aria-label={versionsCopy.open} title={versionsCopy.open}>
+            <History size={16} />
+          </button>
+          <button className={`btn btn-ghost btn-icon btn-sm max-sm:hidden ${refOpen ? 'bg-surface-2' : ''}`} onClick={() => setRefOpen(!refOpen)} aria-expanded={refOpen} aria-label={referenceCopy.open} title={referenceCopy.open}>
+            <Columns2 size={16} />
+          </button>
           <button
             className={`btn btn-sm ${proofOpen ? 'bg-surface-2' : ''}`}
             onClick={() => {
@@ -877,7 +890,7 @@ export default function StudioEditor() {
         </div>
       </header>
 
-      <main className={`relative z-10 mx-auto max-w-[880px] px-2 pt-20 pb-40 transition-transform duration-500 sm:px-6 ${panelOpen || proofOpen ? 'xl:-translate-x-[170px]' : ''}`}>
+      <main className={`relative z-10 mx-auto max-w-[880px] px-2 pt-20 pb-40 transition-transform duration-500 sm:px-6 ${(panelOpen || proofOpen) && !refOpen ? 'xl:-translate-x-[170px]' : refOpen && !(panelOpen || proofOpen) ? 'xl:translate-x-[170px]' : ''}`}>
         <AnimatePresence>
           {notice && (
             <motion.div
@@ -1098,7 +1111,7 @@ export default function StudioEditor() {
 
       {/* Status line, typed at the bottom like a page footer */}
       {doc && (
-        <footer className={`studio-chrome pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 transition-transform duration-500 ${panelOpen || proofOpen ? 'xl:-translate-x-[170px]' : ''}`}>
+        <footer className={`studio-chrome pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 transition-transform duration-500 ${(panelOpen || proofOpen) && !refOpen ? 'xl:-translate-x-[170px]' : refOpen && !(panelOpen || proofOpen) ? 'xl:translate-x-[170px]' : ''}`}>
           <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-full border border-line bg-bg/85 px-4 py-2 font-mono text-[11.5px] text-ink-2 shadow-[var(--shadow-pop)] backdrop-blur">
             {prefs.counters && (
               <>
@@ -1130,7 +1143,13 @@ export default function StudioEditor() {
         text={doc?.content || ''}
         writingId={idRef.current}
         onFindings={(data, at) => setProofFound(data ? { data, at } : null)}
-        onApply={(next) => update({ content: next })}
+        onApply={(next) => {
+          if (!keptBeforeReview.current && idRef.current) {
+            keptBeforeReview.current = true
+            api.post(`/studio/writings/${idRef.current}/snapshots`, { auto: true }).catch(() => {}) // the server still has the text from before
+          }
+          update({ content: next })
+        }}
         onFocusRange={(start, end) => {
           const el = textRef.current
           if (!el) return
@@ -1141,6 +1160,20 @@ export default function StudioEditor() {
           refreshCaret()
         }}
       />
+
+      {versionsOpen && (
+        <VersionsDialog
+          open
+          onClose={() => setVersionsOpen(false)}
+          writingId={idRef.current}
+          text={doc?.content || ''}
+          flush={async () => {
+            await performSave()
+          }}
+          onRestore={(content) => update({ content })}
+        />
+      )}
+      {refOpen && <ReferencePanel bookId={inBook} writingId={idRef.current} onClose={() => setRefOpen(false)} />}
 
       {/* Details panel */}
       <AnimatePresence>
@@ -1157,6 +1190,16 @@ export default function StudioEditor() {
               <h2 className="font-display text-2xl">Detalles</h2>
               <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setPanelOpen(false)} aria-label="Cerrar detalles">
                 <X size={16} />
+              </button>
+            </div>
+
+            {/* on a phone the top bar has no room for these two: they live here */}
+            <div className="mb-4 flex flex-wrap gap-2 sm:hidden">
+              <button className="btn btn-sm min-h-11" onClick={() => (setPanelOpen(false), setVersionsOpen(true))}>
+                <History size={15} /> {versionsCopy.open}
+              </button>
+              <button className="btn btn-sm min-h-11" onClick={() => (setPanelOpen(false), setRefOpen(true))}>
+                <Columns2 size={15} /> {referenceCopy.open}
               </button>
             </div>
 

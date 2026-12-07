@@ -499,3 +499,23 @@
 .wk-guest-card {
   color: #3e5985;
 }
+
+/* Etapa D · tags and the filter (what does not match steps back, nothing disappears) */
+.wk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+.wk-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--h) 55% 50% / 0.7);
+  background: hsl(var(--h) 60% 50% / 0.14);
+  color: var(--text);
+}
+.wk-row.is-filtered {
+  opacity: 0.35;
+}

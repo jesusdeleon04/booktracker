@@ -1,0 +1,61 @@
+.v-diff {
+  max-height: 48dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  border-radius: 6px;
+  padding: 1rem;
+}
+.v-diff del {
+  color: #8c2a1f;
+  text-decoration: line-through;
+}
+.v-diff ins {
+  background: rgba(92, 114, 64, 0.28);
+  text-decoration: underline;
+}
+.ref-panel {
+  position: fixed;
+  z-index: 40;
+  inset: auto 0 0 0;
+  max-height: 55dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem calc(0.9rem + env(safe-area-inset-bottom));
+  border: 1px solid var(--line);
+  border-radius: 26px 26px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+@media (min-width: 768px) {
+  .ref-panel {
+    inset: 5rem auto 1rem 1rem;
+    width: 340px;
+    max-height: none;
+    border-radius: 26px;
+  }
+}
+.ref-text {
+  overflow: auto;
+  white-space: pre-wrap;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.7;
+  border-radius: 6px;
+  padding: 0.9rem;
+  flex: 1;
+  min-height: 8rem;
+}
+@media (pointer: coarse) {
+  .v-touch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

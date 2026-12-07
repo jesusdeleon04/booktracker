@@ -46,6 +46,7 @@ export function useBookStructure(bookId) {
     () => ({
       edit: (patch) => saver.current?.edit(patch),
       change: (fn) => saver.current?.change(fn),
+      touch: (fn) => saver.current?.touch(fn),
       flush: () => saver.current?.flush() ?? Promise.resolve(true),
       resolve: (choice) => saver.current?.resolve(choice),
       retry: () => saver.current?.retry(),

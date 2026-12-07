@@ -222,6 +222,11 @@ export function createBookSaver({ bookId, api, storage = globalThis.localStorage
       dirtySheet = true
       schedule()
     },
+    /** Repaint facts that are saved elsewhere (a writing's tags): the book itself has nothing new to send. */
+    touch(fn) {
+      st.tree = fn(st.tree)
+      emit()
+    },
     change(fn) {
       const next = fn(st.tree)
       if (next === st.tree) return false

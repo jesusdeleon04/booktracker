@@ -5,6 +5,7 @@ import { EDITION_LIST } from '../../../reading/editions'
 import { look as lookCopy, studioBook as copy } from '../../../lib/copy'
 import { levelName } from '../../../lib/outline'
 import DesignControls from './DesignControls'
+import { Tags } from './BookData'
 
 const SUMMARY_MAX = 160
 
@@ -62,7 +63,7 @@ function Piece({ node, onChange }) {
 }
 
 /** The item chosen in the index: its name, its summary for the cards, whether it is read. */
-function Selected({ at, onChange }) {
+function Selected({ at, onChange, onTags }) {
   const { categoryId: bookId } = useParams()
   if (!at) return <p className="rounded-2xl border border-dashed border-line-strong p-4 text-sm text-ink-2">{copy.pickSomething}</p>
   const { node, depth } = at
@@ -100,6 +101,11 @@ function Selected({ at, onChange }) {
         </Field>
         <p className="mt-1 text-right font-mono text-[11px] text-ink-3">{summary.length}/{SUMMARY_MAX}</p>
       </div>
+      {node.kind === 'writing' && onTags && (
+        <div className="mt-3">
+          <Tags label={copy.tagsLabel} add={copy.addWritingTag} values={node.tags || []} onChange={(tags) => onTags(node, tags)} />
+        </div>
+      )}
       {node.kind === 'writing' && (
         <Link to={bookId ? `/estudio/libro/${bookId}/escrito/${node.writingId}` : `/estudio/escrito/${node.writingId}`} className="btn btn-sm wk-touch mt-2">
           <PenLine size={14} /> {copy.openWriting}
@@ -110,7 +116,7 @@ function Selected({ at, onChange }) {
 }
 
 /** The sheet of the book, grouped: cover and spine, edition, front matter, state and kind. */
-export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign }) {
+export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign, extras = [], onTags }) {
   const [open, setOpen] = useState(() => new Set(['cover']))
   const toggle = (k) => setOpen((s) => {
     const n = new Set(s)
@@ -119,7 +125,7 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
   })
   return (
     <div className="space-y-5">
-      <Selected at={selected} onChange={onNode} />
+      <Selected at={selected} onChange={onNode} onTags={onTags} />
       <div>
         <Field label={copy.titleLabel}>
           <input className="field" maxLength={200} value={form.title} onChange={(e) => edit({ title: e.target.value })} />
@@ -194,6 +200,12 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
             <textarea className="field" rows={6} maxLength={20000} value={form.preface} onChange={(e) => edit({ preface: e.target.value })} />
           </Field>
         </Group>
+
+        {extras.map((x) => (
+          <Group key={x.id} title={copy.sections[x.id]} open={open.has(x.id)} onToggle={() => toggle(x.id)}>
+            {open.has(x.id) ? x.render() : null}
+          </Group>
+        ))}
 
         <Group title={copy.sections.state} open={open.has('state')} onToggle={() => toggle('state')}>
           <Field label={copy.bookState}>

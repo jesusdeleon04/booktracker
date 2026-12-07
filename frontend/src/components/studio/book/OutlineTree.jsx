@@ -9,6 +9,8 @@ import {
 import { studioBook as copy } from '../../../lib/copy'
 
 const titleOf = (n) => n.title || (n.kind === 'section' ? copy.untitledPart : n.kind === 'matter' ? copy.matter[n.matterKind] || copy.levels.matter : copy.untitled)
+/** A steady colour for a tag, from its letters. */
+const hue = (t) => [...t.toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 7)
 const STATUS_DOT = { draft: 'bg-ink-3', revised: 'bg-dusk', final: 'bg-sage' }
 
 /**
@@ -26,7 +28,10 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
   const scroller = useRef(null)
   const refocus = useRef(null)
   const view = grab?.draft || tree
+  const [tag, setTag] = useState('')
   const rows = flatten(view, collapsed)
+  const tags = [...new Set(flatten(view).flatMap((r) => r.node.tags || []))].sort((a, b) => a.localeCompare(b, 'es'))
+  const active = tags.includes(tag) ? tag : ''
 
   // after a move React moves the row: keep the focus on the same handle
   useLayoutEffect(() => {
@@ -151,6 +156,15 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
 
   return (
     <div className="flex min-h-0 flex-col">
+      {tags.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label={copy.filterBy}>
+          {['', ...tags].map((t) => (
+            <button key={t || '*'} type="button" className="wk-chip wk-touch" aria-pressed={active === t} onClick={() => setTag(t)}>
+              {t || copy.filterAll}
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={scroller} className="wk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
         {rows.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-line-strong p-6 text-center text-sm text-ink-2">{copy.emptyOutline}</p>
@@ -194,7 +208,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                   key={n.key}
                   data-row={n.key}
                   data-kind={n.kind}
-                  className={`wk-row group ${selectedKey === n.key ? 'is-selected' : ''} ${hidden ? 'is-hidden' : ''} ${isGrab ? 'is-grabbed' : ''} ${dropHere ? `drop-${dropHere.zone} ${dropHere.ok ? '' : 'drop-bad'}` : ''} ${over?.key === n.key ? 'is-dragged' : ''}`}
+                  className={`wk-row group ${selectedKey === n.key ? 'is-selected' : ''} ${hidden ? 'is-hidden' : ''} ${isGrab ? 'is-grabbed' : ''} ${dropHere ? `drop-${dropHere.zone} ${dropHere.ok ? '' : 'drop-bad'}` : ''} ${over?.key === n.key ? 'is-dragged' : ''} ${active && !(n.tags || []).includes(active) ? 'is-filtered' : ''}`}
                   style={{ '--depth': r.depth - 1 }}
                 >
                   <div className="wk-line">
@@ -254,6 +268,15 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                       >
                         {title}
                       </button>
+                    )}
+                    {(n.tags || []).length > 0 && (
+                      <span className="wk-tags">
+                        {n.tags.slice(0, 3).map((t) => (
+                          <span key={t} className="wk-tag" style={{ '--h': hue(t) }}>
+                            {t}
+                          </span>
+                        ))}
+                      </span>
                     )}
                   </span>
                   <label className="wk-touch wk-check" title={copy.include}>

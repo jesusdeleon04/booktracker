@@ -12,6 +12,7 @@ import PreviewPane from './PreviewPane'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
 import PrintDialog from './PrintDialog'
+import { BookMeta, Editions, Progress } from './BookData'
 import { resolveDesign } from '../../../lib/print/design'
 import { useBookStructure } from '../../../hooks/useBookStructure'
 import { useStudio } from '../../../store/useStudio'
@@ -172,6 +173,7 @@ export default function Workshop() {
   const [design, setDesign] = useState(null) // the author's choices; null until the book has been read
   const designQueue = useRef(Promise.resolve())
   const [designSaved, setDesignSaved] = useState(0)
+  const [meta, setMeta] = useState(null)
   const tabRefs = useRef({})
   const [query, setQuery] = useSearchParams()
 
@@ -191,7 +193,7 @@ export default function Workshop() {
   useEffect(() => {
     if (b.status === 'loading' || b.status === 'failed') return
     let on = true
-    api.get(`/studio/books/${bookId}/read`).then((r) => on && (setRead(r), setDesign((d) => d ?? r.design ?? {}))).catch(() => {})
+    api.get(`/studio/books/${bookId}/read`).then((r) => on && (setRead(r), setDesign((d) => d ?? r.design ?? {}), setMeta((m) => m ?? r.meta ?? {}))).catch(() => {})
     return () => {
       on = false
     }
@@ -225,6 +227,18 @@ export default function Workshop() {
       .then(() => api.patch(`/studio/books/${bookId}/design`, patch))
       .then(() => setDesignSaved((n) => n + 1))
       .catch(() => useStore.getState().toast(copy.design.failed, { tone: 'error' }))
+  }
+  // description, tags, collaborators, goal: same queue, only what changed
+  const changeMeta = (patch) => {
+    setMeta((m) => ({ ...m, ...patch }))
+    designQueue.current = designQueue.current
+      .then(() => api.patch(`/studio/books/${bookId}/meta`, patch))
+      .catch(() => useStore.getState().toast(copy.design.failed, { tone: 'error' }))
+  }
+  // tags belong to the writing itself: saved there, shown here at once
+  const changeTags = (node, tags) => {
+    b.touch((t) => update(t, node.key, { tags }))
+    api.patch(`/studio/writings/${node.writingId}`, { tags }).catch(() => useStore.getState().toast(copy.tagFailed, { tone: 'error' }))
   }
   const flushAll = async () => {
     await b.flush()
@@ -362,7 +376,19 @@ export default function Workshop() {
           {desktop && wide ? (
             rail(copy.showSheet, () => setWide(false))
           ) : (
-            <FichaPanel form={b.form} edit={b.edit} selected={selected} onNode={(key, patch) => b.change((t) => update(t, key, patch))} onCover={() => setCoverOpen(true)} onLook={openLook} design={design} onDesign={changeDesign} />
+            <FichaPanel form={b.form} edit={b.edit} selected={selected} onNode={(key, patch) => b.change((t) => update(t, key, patch))} onCover={() => setCoverOpen(true)} onLook={openLook} design={design}
+              onDesign={changeDesign}
+              onTags={changeTags}
+              extras={
+                meta
+                  ? [
+                      { id: 'meta', render: () => <BookMeta meta={meta} onChange={changeMeta} /> },
+                      { id: 'editions', render: () => <Editions bookId={bookId} flush={flushAll} /> },
+                      { id: 'progress', render: () => <Progress bookId={bookId} tree={b.tree} loose={b.unplaced} goal={meta.goal} onGoal={(goal) => changeMeta({ goal })} flush={flushAll} /> },
+                    ]
+                  : []
+              }
+            />
           )}
         </section>
         <section

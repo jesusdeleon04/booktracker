@@ -48,6 +48,8 @@ La interfaz llama a cada elemento según dónde está, no según algo guardado: 
 - `book_items.extra.summary`: el resumen que la persona escribe para la ficha de un capítulo (hasta 160 caracteres, lo limita la interfaz). Es del escritor: el Atlas puede leerlo, no escribirlo.
 - `studio_books.extra.design`: cómo se maqueta el libro (tamaño de página, márgenes, letras, textos de contraportada). Lo escribe solo `PATCH /api/studio/books/<id>/design`. El Atlas puede leerlo, no escribirlo.
 - Piezas editoriales (`book_items.kind = 'matter'`): `matter_kind` incluye `credits` y `other`. Como siempre, un valor desconocido se ignora.
+- `studio_books.extra.meta`: descripción, etiquetas, colaboradores y meta de palabras del libro (solo vía `PATCH /api/studio/books/<id>/meta`). El Atlas lo lee, no lo escribe.
+- Ediciones (`book_editions`) son copias congeladas: **no son un ancla**. Las versiones de un escrito (`writing_snapshots`) tampoco: el Atlas se ancla al escrito y a `studio_writings.version`, nunca a una versión guardada. Restaurar una versión es una edición normal del texto (sube `version`).
 - `studio_books.work_id`: reservado para agrupar libros en una obra mayor. Hoy siempre NULL.
 - `studio_books.kind` (novela, poemario…), `studio_books.state` (idea, escribiendo, revisando, terminado).
 - `studio_writings.kind` (poema, cuento, ensayo…), `studio_writings.tags` (JSON, lista de etiquetas), `studio_writings.status` (`draft` | `revised` | `final`).
