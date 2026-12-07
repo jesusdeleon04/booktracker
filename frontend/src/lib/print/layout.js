@@ -486,7 +486,7 @@ function compose(book, design, env) {
       if (words.length) p.items.push({ t: 'text', words, x: lx + (measure - s.lineWidth(words, 'italic', 8.5)) / 2, y: trim.h - s.mg.top / 2, font: 'italic', size: 8.5, color: 'soft', extra: 0, head: true })
     }
   })
-  return { pages: s.pages, trim, margins: { ...s.mg, inside: s.inside }, starts: Object.fromEntries(Object.entries(starts).map(([id, i]) => [id, folioOf(i)])) }
+  return { pages: s.pages, trim, margins: { ...s.mg, inside: s.inside }, starts: Object.fromEntries(Object.entries(starts).map(([id, i]) => [id, folioOf(i)])), at: starts }
 }
 
 /** The front cover of the screen PDF: the author's image, or one of three typeset compositions. */

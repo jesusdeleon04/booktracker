@@ -240,18 +240,6 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
           {design && <DesignControls edition={form.edition} chosen={design} onChange={onDesign} />}
         </Group>
 
-        <Group title={copy.sections.front} open={open.has('front')} onToggle={() => toggle('front')}>
-          <Field label={copy.dedicationLabel} hint={copy.dedicationHint}>
-            <textarea className="field" rows={2} maxLength={4000} value={form.dedication} onChange={(e) => edit({ dedication: e.target.value })} />
-          </Field>
-          <Field label={copy.epigraphLabel} hint={copy.epigraphHint}>
-            <textarea className="field" rows={3} maxLength={4000} value={form.epigraph} onChange={(e) => edit({ epigraph: e.target.value })} />
-          </Field>
-          <Field label={copy.prefaceLabel} hint={copy.prefaceHint}>
-            <textarea className="field" rows={6} maxLength={20000} value={form.preface} onChange={(e) => edit({ preface: e.target.value })} />
-          </Field>
-        </Group>
-
         {extras.map((x) => (
           <Group key={x.id} id={x.id} title={copy.sections[x.id]} open={open.has(x.id)} onToggle={() => toggle(x.id)}>
             {open.has(x.id) ? x.render() : null}

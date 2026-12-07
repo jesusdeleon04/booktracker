@@ -630,6 +630,8 @@ export const studioBook = {
   },
   chapterGoal: 'Meta de palabras del capítulo (solo para ti)', chapterNotes: 'Notas del capítulo', chapterNotesHint: 'Ideas, fuentes, pendientes. Solo las ves tú; nunca se imprimen. Las tienes a la vista al escribir, en «Consultar al lado».',
   moreDesign: 'Más diseño', goals: 'Metas',
+  centerLabel: 'Qué ver en el centro', center: { view: 'Vista', front: 'Preliminares', notebook: 'Notas', meta: 'Datos' },
+  previewPage: (p, n) => `Página ${p} de ${n}`, previewFailed: 'No se pudo dibujar la vista del libro.',
   tagsLabel: 'Etiquetas del escrito', addWritingTag: 'Nueva etiqueta', filterBy: 'Filtrar por etiqueta', filterAll: 'Todas', tagFailed: 'No se pudo guardar la etiqueta.',
   // Etapa C · imprenta
   print: {

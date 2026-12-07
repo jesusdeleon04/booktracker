@@ -9,6 +9,7 @@ import FichaPanel from './FichaPanel'
 import OutlineTree from './OutlineTree'
 import OutlineBoard from './OutlineBoard'
 import PreviewPane from './PreviewPane'
+import Preliminaries from './Preliminaries'
 import { DesignBand, ProgressBand } from './Bands'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
@@ -177,6 +178,7 @@ export default function Workshop() {
   const [designSaved, setDesignSaved] = useState(0)
   const [meta, setMeta] = useState(null)
   const tabRefs = useRef({})
+  const [writing, setWriting] = useState('view') // what the middle shows: the pages, or the texts edited on them
   const [reveal, setReveal] = useState(null) // a group of the sheet one of the bands asked for
   const revealGroup = (id) => {
     setWide(false)
@@ -269,7 +271,7 @@ export default function Workshop() {
     const f = b.form
     return { ...read, design: design || read.design, title: f.title, subtitle: f.subtitle, author: f.author, edition: f.edition, front: { ...read.front, cover: f.cover, dedication: f.dedication, epigraph: f.epigraph, preface: f.preface } }
   }, [read, b.form, design])
-  const previewKey = useMemo(() => JSON.stringify({ ...preview, edition: undefined }), [preview])
+  const previewKey = useMemo(() => JSON.stringify(preview), [preview])
   const stablePreview = useMemo(() => (preview?.chapters?.length ? preview : null), [previewKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = selectedKey ? find(b.tree, selectedKey) : null
@@ -394,7 +396,23 @@ export default function Workshop() {
           hidden={!showPanel('preview')}
           className="wk-panel wk-panel-preview"
         >
-          <PreviewPane book={stablePreview} editionId={b.form.edition} design={resolveDesign(b.form.edition, design)} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
+          <PreviewPane
+            tabs={
+              <div role="group" aria-label={copy.centerLabel} className="wk-seg">
+                {Object.entries(copy.center).map(([k, label]) => (
+                  <button key={k} type="button" className="wk-touch" aria-pressed={writing === k} onClick={() => setWriting(k)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            }
+            panel={
+              writing === 'front' ? <Preliminaries form={b.form} edit={b.edit} />
+                : writing === 'notebook' && meta ? <Notebook meta={meta} onChange={changeMeta} />
+                  : writing === 'meta' && meta ? <BookMeta meta={meta} onChange={changeMeta} />
+                    : null
+            }
+            book={stablePreview} editionId={b.form.edition} design={resolveDesign(b.form.edition, design)} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
         </section>
         <section
           id="wk-panel-sheet"
@@ -416,8 +434,6 @@ export default function Workshop() {
               extras={
                 meta
                   ? [
-                      { id: 'notebook', render: () => <Notebook meta={meta} onChange={changeMeta} /> },
-                      { id: 'meta', render: () => <BookMeta meta={meta} onChange={changeMeta} /> },
                       { id: 'editions', render: () => <Editions bookId={bookId} flush={flushAll} /> },
                       { id: 'progress', render: () => <Progress bookId={bookId} tree={b.tree} loose={b.unplaced} goal={meta.goal} onGoal={(goal) => changeMeta({ goal })} flush={flushAll} dailyGoal={meta.dailyGoal} today={meta.today} onMeta={changeMeta} /> },
                     ]

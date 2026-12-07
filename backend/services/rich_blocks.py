@@ -174,6 +174,8 @@ def line_paragraphs(content, rich):
                 out.append(_retext(p, old[i], lines[j]))
             else:
                 out.append(_plain(lines[j]))
+    if all(p["k"] == "p" and len(p) == 2 and not any(style for _t, style in p["r"]) for p in out):
+        return None  # nothing is formatted: the exports treat it as the typewriter's text
     return out
 
 

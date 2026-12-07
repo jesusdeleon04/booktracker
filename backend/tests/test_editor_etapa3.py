@@ -71,7 +71,9 @@ def test_broken_or_hostile_documents_fall_back_to_the_text():
         blocks = formatted_blocks("a" + NL + "b", rich) if rich != '{"type":"doc","content":[1,{"type":"paragraph","content":5}]}' else parse_blocks("a")
         assert blocks[0]["text"].startswith("a")
     bad = {"type": "doc", "content": [p(t("x", {"type": "textStyle", "attrs": {"color": 'red" onload="x', "fontSize": "900px"}}))]}
-    assert line_paragraphs("x", json.dumps(bad))[0]["r"] == [["x", {}]]
+    assert line_paragraphs("x", json.dumps(bad)) is None  # nothing valid in it: plain text
+    plain = {"type": "doc", "content": [p(t("x"))]}
+    assert formatted_blocks("x", json.dumps(plain)) == parse_blocks("x")
 
 
 def test_epub_and_published_copy_carry_the_format(c):

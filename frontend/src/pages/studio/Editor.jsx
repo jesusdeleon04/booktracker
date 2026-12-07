@@ -46,6 +46,7 @@ import { brand, publish as publishCopy, studio as studioCopy, studioMedia as med
 import { backspaceWouldBreak, buildMarker, caretEscape, insertBreakAtCaret, cleanLabel, insertMarkerAtCaret, relabelBlock, removeBlock, textForFile } from '../../lib/studioBlocks'
 import { audioApi } from '../../lib/studioMedia'
 import { createHistory } from '../../lib/history'
+import { fromPlain } from '../../lib/richDoc'
 import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import VersionsDialog from '../../components/studio/VersionsDialog'
@@ -249,7 +250,6 @@ export default function StudioEditor() {
   const [refOpen, setRefOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(null) // null | { replace }
   const [findMarks, setFindMarks] = useState([])
-  const [toolsPinned, setToolsPinned] = useState(false)
   const [confirmPlain, setConfirmPlain] = useState(false)
   const [sheetKey, setSheetKey] = useState(0) // a new writing loaded = a new sheet, with its own undo
   const [sheetReady, setSheetReady] = useState(null)
@@ -299,6 +299,12 @@ export default function StudioEditor() {
   const lineHeightPx = fontSize * lineValue
   const category = useMemo(() => categories.find((c) => c.id === doc?.categoryId) || null, [categories, doc?.categoryId])
   const stats = useMemo(() => textStats(doc?.content || ''), [doc?.content])
+
+  // the format tools are on the typewriter from the start; the writer can put either away
+  const toolsPinned = prefs.tools !== false
+  const setToolsPinned = (on) => setPrefs({ tools: on })
+  // a writing opens with the formatted sheet unless the writer chose the bare one. Nothing is saved until they type
+  const shaped = (d) => (d.contentRich || prefsRef.current.format === false ? d : { ...d, contentRich: JSON.stringify(fromPlain(d.content)) })
 
   const setPrefs = (patch) => {
     const next = { ...prefsRef.current, ...patch }
@@ -579,9 +585,10 @@ export default function StudioEditor() {
         createdAtRef.current = null
         clientKeyRef.current = local?.clientKey || newClientKey()
         sentRef.current = { title: '', content: '', contentRich: null, description: '', categoryId: null, coverImageId: null }
-        const initial = local
-          ? pick(local)
-          : { title: '', content: '', contentRich: null, description: '', categoryId: inBook || lastCategory(), coverImageId: null }
+        const initial = shaped(
+          local ? pick(local) : { title: '', content: '', contentRich: null, description: '', categoryId: inBook || lastCategory(), coverImageId: null },
+        )
+        sentRef.current = { ...sentRef.current, contentRich: initial.contentRich }
         docRef.current = initial
         history.current.reset()
         setSheetKey((k) => k + 1)
@@ -622,6 +629,10 @@ export default function StudioEditor() {
           schedule(600)
         } else if (local) {
           drafts.clear(server.id)
+        }
+        if (!initial.contentRich) {
+          initial = shaped(initial)
+          if (!serverDoc.contentRich) sentRef.current = { ...serverDoc, contentRich: initial.contentRich }
         }
         docRef.current = initial
         history.current.reset()
@@ -815,9 +826,10 @@ export default function StudioEditor() {
 
   // The same writing, typewriter or formatted. Going back keeps the text and a version with the format.
   const setFormatted = async (on) => {
-    const { fromPlain, hasFormat } = await import('../../lib/richDoc')
+    const { hasFormat } = await import('../../lib/richDoc')
     const d = docRef.current
     if (!d) return
+    setPrefs({ format: on })
     if (on) {
       update({ contentRich: JSON.stringify(fromPlain(d.content)) })
       setSheetKey((k) => k + 1)
