@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { ArrowLeft, BookOpen, Check, CloudOff, LayoutGrid, Library, List, PanelLeftOpen, RotateCcw } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, CloudOff, LayoutGrid, Library, List, PanelLeftOpen, PanelRightOpen, RotateCcw } from 'lucide-react'
 import { Spinner } from '../../ui/Bits'
 import { Dialog } from '../../ui/Dialog'
 import CoverPicker from '../CoverPicker'
@@ -9,6 +9,7 @@ import FichaPanel from './FichaPanel'
 import OutlineTree from './OutlineTree'
 import OutlineBoard from './OutlineBoard'
 import PreviewPane from './PreviewPane'
+import { DesignBand, ProgressBand } from './Bands'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
 import PrintDialog from './PrintDialog'
@@ -148,8 +149,8 @@ function ConflictDialog({ b }) {
 }
 
 /**
- * The book's workshop. Desktop (≥1024): three panels, index · sheet · preview, and «Ampliar vista» folds
- * the first two into rails. Phone: one panel at a time behind three tabs (the last one is remembered).
+ * The book's workshop. Desktop (≥1024): index on the left, the preview in the middle, the sheet on the right,
+ * a design band above and a progress band below; «Ampliar vista» folds the two sides into rails. Phone: one panel at a time behind three tabs (the last one is remembered).
  */
 export default function Workshop() {
   const { categoryId } = useParams()
@@ -175,6 +176,11 @@ export default function Workshop() {
   const [designSaved, setDesignSaved] = useState(0)
   const [meta, setMeta] = useState(null)
   const tabRefs = useRef({})
+  const [reveal, setReveal] = useState(null) // a group of the sheet one of the bands asked for
+  const revealGroup = (id) => {
+    setWide(false)
+    setReveal({ id, at: Date.now() })
+  }
   const [query, setQuery] = useSearchParams()
 
   // «Ver en la vista del libro» from a chapter: choose it, and on a phone open the preview
@@ -311,9 +317,9 @@ export default function Workshop() {
     </div>
   )
 
-  const rail = (label, onClick) => (
+  const rail = (label, onClick, Icon = PanelLeftOpen) => (
     <button type="button" className="wk-rail wk-touch" onClick={onClick} aria-label={label} title={label}>
-      <PanelLeftOpen size={16} aria-hidden="true" />
+      <Icon size={16} aria-hidden="true" />
       <span className="wk-rail-text">{label}</span>
     </button>
   )
@@ -354,6 +360,8 @@ export default function Workshop() {
         </div>
       )}
 
+      {desktop && <DesignBand edition={b.form.edition} design={design} onEdition={(edition) => b.edit({ edition })} onChange={changeDesign} onMore={() => revealGroup('edition')} />}
+
       <main className="wk-grid min-h-0 flex-1">
         <section
           id="wk-panel-outline"
@@ -366,6 +374,16 @@ export default function Workshop() {
           {desktop && wide ? rail(copy.showOutline, () => setWide(false)) : outline}
         </section>
         <section
+          id="wk-panel-preview"
+          role={desktop ? 'region' : 'tabpanel'}
+          aria-labelledby={desktop ? undefined : 'wk-tab-preview'}
+          aria-label={desktop ? copy.tabs.preview : undefined}
+          hidden={!showPanel('preview')}
+          className="wk-panel wk-panel-preview"
+        >
+          <PreviewPane book={stablePreview} editionId={b.form.edition} design={resolveDesign(b.form.edition, design)} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
+        </section>
+        <section
           id="wk-panel-sheet"
           role={desktop ? 'region' : 'tabpanel'}
           aria-labelledby={desktop ? undefined : 'wk-tab-sheet'}
@@ -374,11 +392,12 @@ export default function Workshop() {
           className="wk-panel wk-panel-sheet wk-scroll"
         >
           {desktop && wide ? (
-            rail(copy.showSheet, () => setWide(false))
+            rail(copy.showSheet, () => setWide(false), PanelRightOpen)
           ) : (
             <FichaPanel form={b.form} edit={b.edit} selected={selected} onNode={(key, patch) => b.change((t) => update(t, key, patch))} onCover={() => setCoverOpen(true)} onLook={openLook} design={design}
               onDesign={changeDesign}
               onTags={changeTags}
+              reveal={reveal}
               extras={
                 meta
                   ? [
@@ -391,17 +410,9 @@ export default function Workshop() {
             />
           )}
         </section>
-        <section
-          id="wk-panel-preview"
-          role={desktop ? 'region' : 'tabpanel'}
-          aria-labelledby={desktop ? undefined : 'wk-tab-preview'}
-          aria-label={desktop ? copy.tabs.preview : undefined}
-          hidden={!showPanel('preview')}
-          className="wk-panel wk-panel-preview"
-        >
-          <PreviewPane book={stablePreview} editionId={b.form.edition} design={resolveDesign(b.form.edition, design)} target={target} wide={wide} onWide={() => setWide((w) => !w)} canWiden={desktop} />
-        </section>
       </main>
+
+      {desktop && <ProgressBand tree={b.tree} loose={b.unplaced} meta={meta} onMeta={changeMeta} onMore={() => revealGroup('progress')} />}
 
       <p className="sr-only" aria-live="assertive">
         {live}

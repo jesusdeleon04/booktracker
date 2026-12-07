@@ -629,6 +629,7 @@ export const studioBook = {
     count: 'Contar páginas', counting: 'Contando…', of: (w, g) => `${w.toLocaleString('es-ES')} de ${g.toLocaleString('es-ES')} (${Math.min(100, Math.round((w / g) * 100))} %)`,
   },
   chapterGoal: 'Meta de palabras del capítulo (solo para ti)', chapterNotes: 'Notas del capítulo', chapterNotesHint: 'Ideas, fuentes, pendientes. Solo las ves tú; nunca se imprimen. Las tienes a la vista al escribir, en «Consultar al lado».',
+  moreDesign: 'Más diseño', goals: 'Metas',
   tagsLabel: 'Etiquetas del escrito', addWritingTag: 'Nueva etiqueta', filterBy: 'Filtrar por etiqueta', filterAll: 'Todas', tagFailed: 'No se pudo guardar la etiqueta.',
   // Etapa C · imprenta
   print: {

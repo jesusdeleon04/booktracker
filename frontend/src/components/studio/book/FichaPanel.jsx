@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ChevronDown, ImagePlus, PenLine, X } from 'lucide-react'
 import { EDITION_LIST } from '../../../reading/editions'
@@ -20,10 +20,10 @@ function Field({ label, hint, children }) {
 }
 
 /** One group of the sheet that opens and closes (a real button with aria-expanded). */
-function Group({ title, open, onToggle, children }) {
+function Group({ id: name, title, open, onToggle, children }) {
   const id = useId()
   return (
-    <section className="border-b border-line">
+    <section className="border-b border-line" data-group={name}>
       <h3>
         <button type="button" className="wk-touch flex w-full items-center justify-between gap-2 py-3 text-left font-display text-xl" aria-expanded={open} aria-controls={id} onClick={onToggle}>
           {title}
@@ -159,8 +159,15 @@ function Selected({ at, onChange, onTags }) {
 }
 
 /** The sheet of the book, grouped: cover and spine, edition, front matter, state and kind. */
-export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign, extras = [], onTags }) {
+export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign, extras = [], onTags, reveal }) {
   const [open, setOpen] = useState(() => new Set(['cover']))
+  const groups = useRef(null)
+  // a band above or below asks for one of the groups: open it and bring it into view
+  useEffect(() => {
+    if (!reveal) return
+    setOpen((s) => new Set(s).add(reveal.id))
+    requestAnimationFrame(() => groups.current?.querySelector(`[data-group="${reveal.id}"]`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }))
+  }, [reveal])
   const toggle = (k) => setOpen((s) => {
     const n = new Set(s)
     n.has(k) ? n.delete(k) : n.add(k)
@@ -183,7 +190,7 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
         </div>
       </div>
 
-      <div className="border-t border-line">
+      <div className="border-t border-line" ref={groups}>
         <Group title={copy.sections.cover} open={open.has('cover')} onToggle={() => toggle('cover')}>
           <div className="flex items-center gap-3">
             {form.cover ? (
@@ -212,7 +219,7 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
           </div>
         </Group>
 
-        <Group title={copy.sections.edition} open={open.has('edition')} onToggle={() => toggle('edition')}>
+        <Group id="edition" title={copy.sections.edition} open={open.has('edition')} onToggle={() => toggle('edition')}>
           <div className="grid grid-cols-1 gap-2">
             {EDITION_LIST.map((e) => (
               <button
@@ -245,7 +252,7 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
         </Group>
 
         {extras.map((x) => (
-          <Group key={x.id} title={copy.sections[x.id]} open={open.has(x.id)} onToggle={() => toggle(x.id)}>
+          <Group key={x.id} id={x.id} title={copy.sections[x.id]} open={open.has(x.id)} onToggle={() => toggle(x.id)}>
             {open.has(x.id) ? x.render() : null}
           </Group>
         ))}

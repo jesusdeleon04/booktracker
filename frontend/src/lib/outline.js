@@ -31,7 +31,7 @@ export function fromChapters(chapters) {
   return withKeys(
     (chapters || []).map((c) => ({
       kind: 'writing', writingId: c.writingId, included: c.included !== false, title: c.title || '',
-      words: c.words || 0, guest: !!c.guest, status: c.status || 'draft', excerpt: c.excerpt || '', tags: c.tags || [], children: [],
+      words: c.words || 0, chars: c.chars || 0, guest: !!c.guest, status: c.status || 'draft', excerpt: c.excerpt || '', tags: c.tags || [], children: [],
     })),
   )
 }

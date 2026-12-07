@@ -200,13 +200,17 @@ export function Editions({ bookId, flush }) {
 /** The author's own date (not UTC): a day of writing ends at their midnight. */
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export function Progress({ bookId, tree, loose, goal, onGoal, flush, dailyGoal, today, onMeta }) {
+/** The chapters that count (included, plus the loose ones) with their words and characters. */
+export function bookTotals(tree, loose) {
   const writings = []
   const walk = (list, out) => (list || []).forEach((n) => (n.kind === 'writing' && n.included !== false && !out ? writings.push(n) : walk(n.children, out || n.included === false)))
   walk(tree, false)
   const all = [...writings, ...(loose || [])]
-  const words = all.reduce((n, w) => n + (w.words || 0), 0)
-  const chars = all.reduce((n, w) => n + (w.chars || 0), 0)
+  return { all, words: all.reduce((n, w) => n + (w.words || 0), 0), chars: all.reduce((n, w) => n + (w.chars || 0), 0) }
+}
+
+export function Progress({ bookId, tree, loose, goal, onGoal, flush, dailyGoal, today, onMeta }) {
+  const { all, words, chars } = bookTotals(tree, loose)
   const day = localDay()
   const startOfDay = today?.date === day ? today.start : null
   // the first look of the day sets where the day starts (only ever moves forward a day at a time)

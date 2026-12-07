@@ -75,24 +75,24 @@
 }
 @media (min-width: 1024px) {
   .wk-grid {
-    grid-template-columns: var(--wk-side, 20rem) var(--wk-side, 20rem) minmax(0, 1fr);
-  }
-  .wk-grid {
-    --wk-side: 20rem;
+    --wk-side: 17rem;
+    --wk-right: 19rem;
+    grid-template-columns: var(--wk-side) minmax(0, 1fr) var(--wk-right);
+    grid-template-rows: minmax(0, 1fr);
   }
 }
-/* from 1440 the preview has room for two pages (≥760 px) with both side panels open */
-@media (min-width: 1440px) {
+@media (min-width: 1600px) {
   .wk-grid {
     --wk-side: 19rem;
+    --wk-right: 21rem;
   }
 }
 @media (min-width: 1024px) {
   .wk[data-view='board'] .wk-grid {
-    grid-template-columns: minmax(24rem, 1.3fr) minmax(19rem, 22rem) minmax(0, 1fr);
+    grid-template-columns: minmax(24rem, 1.3fr) minmax(0, 1fr) var(--wk-right);
   }
   .wk[data-wide='true'] .wk-grid {
-    grid-template-columns: 3.25rem 3.25rem minmax(0, 1fr);
+    grid-template-columns: 3.25rem minmax(0, 1fr) 3.25rem;
   }
   .wk-panel + .wk-panel {
     border-left: 1px solid var(--line);
@@ -127,6 +127,70 @@
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+
+/* the two horizontal bands of the desk */
+.wk-band {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.4rem 1.1rem;
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+}
+.wk-band-top {
+  border-bottom: 1px solid var(--line);
+}
+.wk-band-bottom {
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.wk-band-bottom strong {
+  color: var(--text);
+}
+.wk-band-more {
+  margin-left: auto;
+}
+.wk-band-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wk-bar {
+  display: inline-block;
+  width: 6rem;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+.wk-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.wk-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.wk-pick > span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.wk-pick select {
+  height: 2rem;
+  max-width: 11rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.7rem;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.82rem;
+  padding: 0 0.45rem;
 }
 
 /* list / board switch */

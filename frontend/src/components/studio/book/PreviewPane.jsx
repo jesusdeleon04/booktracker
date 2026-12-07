@@ -123,7 +123,7 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
         ref={frame}
         className="mx-auto min-h-0 w-full flex-1 overflow-hidden rounded-[14px] border border-line"
         // the page keeps the proportion of the trim size (two of them when there is room for a spread)
-        style={{ ...editionVars(ed), background: ed.paper.bg, color: ed.paper.ink, maxWidth: trim ? `calc(max(22rem, 100dvh - 9rem) * ${((trim.w / trim.h) * (spread ? 2 : 1)).toFixed(4)})` : undefined }}
+        style={{ ...editionVars(ed), background: ed.paper.bg, color: ed.paper.ink, maxWidth: trim ? `calc(max(22rem, 100dvh - 15rem) * ${((trim.w / trim.h) * (spread ? 2 : 1)).toFixed(4)})` : undefined }}
         data-spread={spread ? 'true' : 'false'}
       >
         {book ? (
