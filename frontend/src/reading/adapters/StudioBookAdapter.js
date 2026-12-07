@@ -223,7 +223,7 @@ export default class StudioBookAdapter {
     if (front.dedication) sections.push(h('section', { key: 'front-dedication', id: 'rr-ch-front-dedication', 'data-chapter': 'front-dedication', className: 'rr-chapter rr-front rr-dedication' }, paragraphs(front.dedication, 'd')))
     if (front.epigraph) sections.push(h('section', { key: 'front-epigraph', id: 'rr-ch-front-epigraph', 'data-chapter': 'front-epigraph', className: 'rr-chapter rr-front rr-epigraph' }, paragraphs(front.epigraph, 'e')))
     // automatic index: the preface and every chapter, numbered the way the edition prints them
-    const numbered = book.chapters.map((c, i) => ({ c, n: chapterNumber(ed, i + 1) }))
+    const numbered = book.chapters.map((c, i) => ({ c, n: chapterNumber(book.design?.numbering ? { ...ed, numbering: book.design.numbering } : ed, i + 1) }))
     sections.push(
       h('section', { key: 'front-index', id: 'rr-ch-front-index', 'data-chapter': 'front-index', className: 'rr-chapter rr-front rr-index' }, [
         h('header', { key: 'h' }, [h('h2', { key: 't' }, 'Índice')]),
@@ -273,6 +273,7 @@ export default class StudioBookAdapter {
           h('header', { key: 'h' }, [
             n && h('span', { key: 'n', className: 'rr-chapter-num' }, n),
             h('h2', { key: 't' }, c.title || ''),
+            c.date && h('p', { key: 'd', className: 'rr-subtitle' }, c.date),
             ed.separator !== 'none' && h('span', { key: 'o', className: 'rr-ornament', 'aria-hidden': true }, ed.ornament),
           ]),
           ...blocks,

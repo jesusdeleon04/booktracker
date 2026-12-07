@@ -200,6 +200,32 @@ export function Editions({ bookId, flush }) {
 /** The author's own date (not UTC): a day of writing ends at their midnight. */
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
+/** The author's notebook for the book: notes, ideas and sources, one per line. Only the sources can be printed. */
+export function Notebook({ meta, onChange }) {
+  const [notes, setNotes] = useState(meta.notes || '')
+  const [ideas, setIdeas] = useState((meta.ideas || []).join('\n'))
+  const [sources, setSources] = useState((meta.sources || []).join('\n'))
+  const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+  const box = (label, value, set, rows, key, shape, hint) => (
+    <label className="block">
+      <span className="kicker mb-1.5 block">{label}</span>
+      <textarea className="field" rows={rows} maxLength={6000} value={value} onChange={(e) => set(e.target.value)} onBlur={() => onChange({ [key]: shape(value) })} />
+      {hint && <span className="mt-1 block text-xs text-ink-3">{hint}</span>}
+    </label>
+  )
+  return (
+    <div className="space-y-3">
+      {box(copy.notebook.notes, notes, setNotes, 5, 'notes', (t) => t, copy.notebook.private)}
+      {box(copy.notebook.ideas, ideas, setIdeas, 4, 'ideas', lines, copy.notebook.perLine)}
+      {box(copy.notebook.sources, sources, setSources, 4, 'sources', lines, copy.notebook.perLine)}
+      <label className="wk-touch flex items-center gap-3">
+        <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={!!meta.printSources} onChange={(e) => onChange({ sources: lines(sources), printSources: e.target.checked })} />
+        <span>{copy.notebook.printSources}</span>
+      </label>
+    </div>
+  )
+}
+
 /** The chapters that count (included, plus the loose ones) with their words and characters. */
 export function bookTotals(tree, loose) {
   const writings = []

@@ -427,6 +427,10 @@ function compose(book, design, env) {
       }
     }
     s.heading(c.title || '', { number: s.numberOf(i + 1) })
+    if (c.date) {
+      s.block(c.date, { font: 'italic', sz: size - 1, color: 'soft' })
+      s.y -= lh * 0.8
+    }
     let start = true
     s.columns(true)
     for (const b of c.blocks) {

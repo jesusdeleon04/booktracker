@@ -6,6 +6,7 @@ import { EDITION_LIST } from '../../../reading/editions'
 import { BODY_FONTS, LEADINGS, MARGINS, SIZES, TRIMS, resolveDesign } from '../../../lib/print/design'
 import { studioBook as copy } from '../../../lib/copy'
 import { bookTotals, localDay } from './BookData'
+import { WORK_TYPES, typeOf } from '../../../lib/workTypes'
 
 const d = copy.design
 const g = copy.progress
@@ -25,11 +26,12 @@ function Pick({ label, value, options, onChange }) {
   )
 }
 
-export function DesignBand({ edition, design, onEdition, onChange, onMore }) {
+export function DesignBand({ edition, design, onEdition, onChange, onMore, kind, onType }) {
   const now = resolveDesign(edition, design || {})
   const set = (key, number) => (v) => onChange({ [key]: number ? Number(v) : v })
   return (
     <div className="wk-band wk-band-top" role="toolbar" aria-label={copy.sections.edition}>
+      <Pick label={copy.bookKind} value={typeOf(kind) || ''} options={[['', kind && !typeOf(kind) ? kind : copy.noType], ...Object.entries(WORK_TYPES).map(([v, t]) => [v, t.label])]} onChange={(v) => v && onType(v)} />
       <Pick label={d.base} value={edition} options={EDITION_LIST.map((e) => [e.id, e.name])} onChange={onEdition} />
       {design && (
         <>

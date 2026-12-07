@@ -29,7 +29,7 @@ export function bookText(book) {
     book.title, book.subtitle, book.author, f.dedication, f.epigraph, f.preface, d.backText, d.aboutText, d.headerText, d.footerText,
     ...(f.items || []).flatMap((m) => [m.title, m.text]),
     ...(book.back?.items || []).flatMap((m) => [m.title, m.text]),
-    ...book.chapters.flatMap((c) => [c.title, ...(c.parts || []).map((p) => p.title), ...c.blocks.flatMap((b) => [b.text, b.caption, b.title])]),
+    ...book.chapters.flatMap((c) => [c.title, c.date, ...(c.parts || []).map((p) => p.title), ...c.blocks.flatMap((b) => [b.text, b.caption, b.title])]),
   ].filter(Boolean).join(' ')
 }
 
@@ -59,7 +59,7 @@ export async function buildBookPdf(book, { fetchImage, mode = 'screen', onLayout
     if (img) images.set(key, img)
   }
 
-  const layout = layoutBook(book, design, { mode, width: tools.width, images, numberOf: (n) => chapterNumber(ed, n) })
+  const layout = layoutBook(book, design, { mode, width: tools.width, images, numberOf: (n) => chapterNumber({ ...ed, numbering: design.numbering }, n) })
   onLayout?.(layout, images)
 
   const colors = mode === 'print'

@@ -117,3 +117,25 @@ def test_epubcheck_accepts_a_formatted_book(c, tmp_path):
     path.write_bytes(c.get(ANA, f"/api/studio/books/{book}/file.epub").data)
     got = subprocess.run(["java", "-jar", os.environ["EPUBCHECK_JAR"], str(path)], capture_output=True, text=True, errors="replace")
     assert got.returncode == 0, got.stdout + got.stderr
+
+
+def test_work_type_notebook_diary_dates_and_printed_sources(c):
+    befriend(c, ANA, BEA)
+    book = new_book(c, "Diario")["id"]
+    write(c, "Lunes", book)
+    sheet = data(c.get(ANA, f"/api/studio/books/{book}"))
+    data(c.put(ANA, f"/api/studio/books/{book}", json={"baseVersion": sheet["version"], "title": "Diario", "kind": "diario", "chapters": [{"writingId": r["writingId"]} for r in sheet["chapters"]]}))
+    data(c.patch(ANA, f"/api/studio/books/{book}/design", json={"numbering": "none"}))
+    assert c.patch(ANA, f"/api/studio/books/{book}/design", json={"numbering": "letras"}).status_code == 400
+    meta = data(c.patch(ANA, f"/api/studio/books/{book}/meta", json={"notes": "secreta", "ideas": ["una", " "], "sources": ["Rilke, Cartas"], "printSources": True}))["meta"]
+    assert meta["ideas"] == ["una"] and meta["notes"] == "secreta"
+    got = data(c.get(ANA, f"/api/studio/books/{book}/read"))
+    assert " de " in got["chapters"][0]["date"]
+    assert got["back"]["items"][-1] == {"id": "fuentes", "kind": "custom", "title": "Fuentes", "text": "Rilke, Cartas"}
+    z = zipfile.ZipFile(io.BytesIO(c.get(ANA, f"/api/studio/books/{book}/file.epub").data))
+    text = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".xhtml"))
+    assert 'class="entry-date"' in text and "Rilke, Cartas" in text and "secreta" not in text
+    from tests.test_book_tertulia import publish
+    pb = data(publish(c, ANA, book), 201)
+    shared = c.get(BEA, f"/api/book-publications/{pb['id']}/read").get_data(as_text=True)
+    assert "secreta" not in shared and "Rilke" in shared and '"date"' in shared

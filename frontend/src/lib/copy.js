@@ -583,7 +583,7 @@ export const studioBook = {
   status: { draft: 'Borrador', revised: 'Revisado', final: 'Final' },
   selected: 'Elemento elegido',
   pickSomething: 'Elige un capítulo o una parte en el índice para ver aquí su resumen.',
-  sections: { cover: 'Portada y lomo', edition: 'Diseño', front: 'Preliminares', state: 'Estado y tipo', meta: 'Datos del libro', editions: 'Ediciones', progress: 'Progreso' },
+  sections: { cover: 'Portada y lomo', edition: 'Diseño', front: 'Preliminares', state: 'Estado y tipo', meta: 'Datos del libro', editions: 'Ediciones', progress: 'Progreso', notebook: 'Notas, ideas y fuentes' },
   // Etapa C · piezas editoriales
   addPiece: 'Añadir pieza',
   matter: { credits: 'Créditos', dedication: 'Dedicatoria', epigraph: 'Epígrafe', preface: 'Prólogo', acknowledgements: 'Agradecimientos', afterword: 'Epílogo', about: 'Sobre quien escribe', other: 'Otras obras', custom: 'Pieza libre' },
@@ -657,6 +657,9 @@ export const studioBook = {
   bookState: 'Estado del libro',
   bookKind: 'Tipo de libro',
   bookKindHint: 'Novela, poemario, ensayo…',
+  noType: 'Sin elegir', typeHint: 'Al elegir uno se ajusta el diseño; después puedes cambiar lo que quieras.', addTypePieces: 'Añadir sus piezas habituales',
+  typeApplied: (t) => `Diseño ajustado para ${t.toLowerCase()}.`, piecesAdded: (n) => (n ? `${n} ${n === 1 ? 'pieza añadida' : 'piezas añadidas'} al índice.` : 'El libro ya tiene esas piezas.'),
+  notebook: { notes: 'Notas del libro', ideas: 'Ideas', sources: 'Fuentes y referencias', perLine: 'Una por línea.', private: 'Solo las ves tú; nunca se imprimen.', printSources: 'Imprimir las fuentes al final del libro' },
   states: { '': 'Sin indicar', idea: 'Idea', escribiendo: 'Escribiendo', revisando: 'Revisando', terminado: 'Terminado' },
   widen: 'Ampliar vista',
   narrow: 'Volver a los tres paneles',

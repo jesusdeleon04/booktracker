@@ -267,12 +267,20 @@ def parts_before(user_id, category_id, rows=None):
     return out
 
 
+MONTHS = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+
+
+def long_date(value):
+    return f"{value.day} de {MONTHS[value.month - 1]} de {value.year}"
+
+
 def assemble(user, category, author_default=""):
     """The book as the reader draws it: front matter + chapters with their blocks."""
     row = StudioBook.query.filter_by(user_id=user.id, category_id=category.id).first()
     s = sheet(user, category, author_default)
     chapters = []
     openings = parts_before(user.id, category.id)
+    kind = ((row.kind if row else None) or "").strip().lower()
     for e in entries(user.id, category.id, row):
         if not e["included"]:
             continue
@@ -291,19 +299,24 @@ def assemble(user, category, author_default=""):
             chapter["parts"] = parts
         if depth > 1:
             chapter["depth"] = depth
+        if kind == "diario" and w.created_at:
+            chapter["date"] = long_date(w.created_at)
         chapters.append(chapter)
     front_items, back_items = [], []
     for r in item_rows(user.id, category.id):
         if r.kind == "matter" and r.included and (r.body or "").strip():
             piece = {"id": f"m{r.id}", "kind": r.matter_kind or "custom", "title": r.title or "", "text": r.body}
             (back_items if r.zone == "back" else front_items).append(piece)
+    meta = book_meta.read(row)
+    if meta.get("printSources") and meta.get("sources"):
+        back_items.append({"id": "fuentes", "kind": "custom", "title": "Fuentes", "text": "\n\n".join(meta["sources"])})
     return {
         "title": s["title"],
         "subtitle": s["subtitle"],
         "author": s["author"],
         "edition": s["edition"],
         "design": book_design.read(row),
-        "meta": book_meta.read(row),
+        "meta": meta,
         "front": {"cover": s["cover"], "dedication": s["dedication"], "epigraph": s["epigraph"], "preface": s["preface"], "items": front_items},
         "back": {"items": back_items},
         "chapters": chapters,

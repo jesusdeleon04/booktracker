@@ -13,13 +13,14 @@ import { DesignBand, ProgressBand } from './Bands'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
 import PrintDialog from './PrintDialog'
-import { BookMeta, Editions, Progress } from './BookData'
+import { BookMeta, Editions, Notebook, Progress } from './BookData'
+import { WORK_TYPES } from '../../../lib/workTypes'
 import { resolveDesign } from '../../../lib/print/design'
 import { useBookStructure } from '../../../hooks/useBookStructure'
 import { useStudio } from '../../../store/useStudio'
 import { useStore } from '../../../store/useStore'
 import { api } from '../../../lib/api'
-import { find, flatten, place, update, writingIds } from '../../../lib/outline'
+import { addPiece, find, flatten, place, update, writingIds } from '../../../lib/outline'
 import { treeOf } from '../../../lib/bookSaver'
 import { studioBook as copy } from '../../../lib/copy'
 import './workshop.css'
@@ -246,6 +247,18 @@ export default function Workshop() {
     b.touch((t) => update(t, node.key, { tags }))
     api.patch(`/studio/writings/${node.writingId}`, { tags }).catch(() => useStore.getState().toast(copy.tagFailed, { tone: 'error' }))
   }
+  // choosing the kind of work sets the design that suits it (each choice can be changed afterwards)
+  const chooseType = (kind) => {
+    b.edit({ kind })
+    if (design) changeDesign(WORK_TYPES[kind].design)
+    useStore.getState().toast(copy.typeApplied(WORK_TYPES[kind].label), { tone: 'success' })
+  }
+  const addTypePieces = (kinds) => {
+    const have = new Set(flatten(b.tree).filter((r) => r.node.kind === 'matter').map((r) => r.node.matterKind))
+    const missing = kinds.filter((k) => !have.has(k))
+    if (missing.length) b.change((t) => missing.reduce((acc, k) => addPiece(acc, k)[0], t))
+    useStore.getState().toast(copy.piecesAdded(missing.length), { tone: 'success' })
+  }
   const flushAll = async () => {
     await b.flush()
     await designQueue.current
@@ -360,7 +373,7 @@ export default function Workshop() {
         </div>
       )}
 
-      {desktop && <DesignBand edition={b.form.edition} design={design} onEdition={(edition) => b.edit({ edition })} onChange={changeDesign} onMore={() => revealGroup('edition')} />}
+      {desktop && <DesignBand edition={b.form.edition} design={design} onEdition={(edition) => b.edit({ edition })} onChange={changeDesign} onMore={() => revealGroup('edition')} kind={b.form.kind} onType={chooseType} />}
 
       <main className="wk-grid min-h-0 flex-1">
         <section
@@ -398,9 +411,12 @@ export default function Workshop() {
               onDesign={changeDesign}
               onTags={changeTags}
               reveal={reveal}
+              onType={chooseType}
+              onPieces={addTypePieces}
               extras={
                 meta
                   ? [
+                      { id: 'notebook', render: () => <Notebook meta={meta} onChange={changeMeta} /> },
                       { id: 'meta', render: () => <BookMeta meta={meta} onChange={changeMeta} /> },
                       { id: 'editions', render: () => <Editions bookId={bookId} flush={flushAll} /> },
                       { id: 'progress', render: () => <Progress bookId={bookId} tree={b.tree} loose={b.unplaced} goal={meta.goal} onGoal={(goal) => changeMeta({ goal })} flush={flushAll} dailyGoal={meta.dailyGoal} today={meta.today} onMeta={changeMeta} /> },

@@ -194,8 +194,9 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
         brk = true
       } else centered(part.title, { italics: true }, { pageBreakBefore: brk && !(brk = false) ? true : false })
     }
-    const n = manuscript ? '' : chapterNumber(ed, i + 1)
+    const n = manuscript ? '' : chapterNumber({ ...ed, numbering: design.numbering }, i + 1)
     heading(`${n ? `${n}. ` : ''}${c.title || ''}`, chapterLevel, { pageBreakBefore: brk && newPage(), spacing: { after: twip(size * 2) } })
+    if (c.date) centered(c.date, { italics: true }, { spacing: { after: twip(size * 1.4) } })
     for (const b of c.blocks) {
       if (b.type === 'text') b.rich ? sheet(b.rich, b.text.split('\n')) : prose(b.text)
       else if (b.type === 'break') p(new PageBreak())

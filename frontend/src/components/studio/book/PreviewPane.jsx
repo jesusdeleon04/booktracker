@@ -21,6 +21,7 @@ export function designedEdition(editionId, design) {
     ...ed,
     type: { ...ed.type, body: STACKS[design.bodyFont], display: STACKS[design.titleFont], justify: design.justify, hyphens: design.justify, leading: LEADINGS[design.leading].value + 0.15 },
     dropcap: design.dropcap ? (ed.dropcap === 'none' ? 'plain' : ed.dropcap) : 'none',
+    numbering: design.numbering,
   }
 }
 
@@ -37,7 +38,7 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
   const frame = useRef(null)
   const adapter = useRef(null)
   const [spread, setSpread] = useState(false)
-  const designKey = design ? `${design.bodyFont}${design.titleFont}${design.justify}${design.leading}${design.dropcap}` : ''
+  const designKey = design ? `${design.bodyFont}${design.titleFont}${design.justify}${design.leading}${design.dropcap}${design.numbering}` : ''
   const ed = useMemo(() => designedEdition(editionId, design), [editionId, designKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const trim = design ? TRIMS[design.trim] : null
   const latest = useRef({ spread, ed, target })

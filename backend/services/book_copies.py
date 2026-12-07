@@ -82,7 +82,7 @@ def freeze(user, category, author_default, load_media, copy=None):
                 key = "caption" if b["type"] == "image" else "title"
                 blocks.append({"type": b["type"], "token": fresh, key: b.get(key, "")})
         frozen = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
-        for key in ("parts", "depth"):
+        for key in ("parts", "depth", "date"):
             if ch.get(key):
                 frozen[key] = ch[key]
         chapters.append(frozen)
@@ -113,7 +113,7 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
     copy.look = look
     copy.design = book.get("design") or None
-    kept = {k: v for k, v in (book.get("meta") or {}).items() if k not in ("goal", "dailyGoal", "today")}  # the author's own aims never travel
+    kept = {k: v for k, v in (book.get("meta") or {}).items() if k not in ("goal", "dailyGoal", "today", "notes", "ideas", "sources", "printSources")}  # the author's own aims never travel
     pieces = {"front": book["front"].get("items") or [], "back": (book.get("back") or {}).get("items") or []}
     kept.update({k: v for k, v in pieces.items() if v})
     copy.meta = kept or None
@@ -149,7 +149,7 @@ def read_payload(copy, base):
             else:
                 blocks.append(b)
         out = {"id": ch["id"], "title": ch["title"], "blocks": blocks}
-        for key in ("parts", "depth"):
+        for key in ("parts", "depth", "date"):
             if ch.get(key):
                 out[key] = ch[key]
         chapters.append(out)

@@ -53,6 +53,8 @@ def with_design(ed, design):
         out["type"]["body"] = DESIGN_STACKS[design["bodyFont"]]
     if design.get("titleFont") in DESIGN_STACKS:
         out["type"]["display"] = DESIGN_STACKS[design["titleFont"]]
+    if design.get("numbering") in ("arabic", "roman", "none"):
+        out["numbering"] = design["numbering"]
     if "justify" in design:
         out["type"]["justify"] = out["type"]["hyphens"] = bool(design["justify"])
     if "dropcap" in design:
@@ -167,6 +169,7 @@ nav a {{ text-decoration: none; }}
 .scene-break {{ text-indent: 0; text-align: center; margin: 1.2em 0; color: {paper['soft']}; letter-spacing: .3em; }}
 hr.scene-rule {{ width: 4em; margin: 1.6em auto; border: 0; border-top: 1px solid {paper['soft']}; }}
 .scene-space {{ height: 1.6em; }}
+.entry-date {{ text-indent: 0; text-align: center; font-style: italic; color: {paper['soft']}; margin: 0 0 1.4em; }}
 p.sheet.in {{ text-indent: 1.5em; }}
 .al-left {{ text-align: left; }}
 .al-center {{ text-align: center; text-indent: 0; }}

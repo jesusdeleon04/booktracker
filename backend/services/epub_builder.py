@@ -19,7 +19,7 @@ import config
 from services import epub_css
 from services.book_meta import ROLES
 
-GENERATOR_VERSION = "6"
+GENERATOR_VERSION = "7"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -349,6 +349,8 @@ def build_epub(book, load_media, dest_path, identifier=None):
             + (f'<span class="chapter-num">{escape(num)}</span>' if num else "")
             + f'<h1>{escape(ch["title"])}</h1>{orn}</header>'
         )
+        if ch.get("date"):
+            head += f'<p class="entry-date">{escape(ch["date"])}</p>'
         label = f"{num}. {ch['title']}" if num else ch["title"]
         page(f"ch{i:03d}", f"text/ch{i:03d}.xhtml", ch["title"], f'<section epub:type="chapter">{subheads}{head}\n' + "\n".join(blocks) + "</section>", nav=label)
 

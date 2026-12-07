@@ -6,6 +6,7 @@ import { look as lookCopy, studioBook as copy } from '../../../lib/copy'
 import { levelName } from '../../../lib/outline'
 import DesignControls from './DesignControls'
 import { Tags } from './BookData'
+import { WORK_TYPES, typeOf } from '../../../lib/workTypes'
 
 const SUMMARY_MAX = 160
 
@@ -159,7 +160,7 @@ function Selected({ at, onChange, onTags }) {
 }
 
 /** The sheet of the book, grouped: cover and spine, edition, front matter, state and kind. */
-export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign, extras = [], onTags, reveal }) {
+export default function FichaPanel({ form, edit, selected, onNode, onCover, onLook, design, onDesign, extras = [], onTags, reveal, onType, onPieces }) {
   const [open, setOpen] = useState(() => new Set(['cover']))
   const groups = useRef(null)
   // a band above or below asks for one of the groups: open it and bring it into view
@@ -267,9 +268,22 @@ export default function FichaPanel({ form, edit, selected, onNode, onCover, onLo
               ))}
             </select>
           </Field>
-          <Field label={copy.bookKind} hint={copy.bookKindHint}>
-            <input className="field" maxLength={24} value={form.kind || ''} onChange={(e) => edit({ kind: e.target.value })} />
+          <Field label={copy.bookKind} hint={typeOf(form.kind) ? WORK_TYPES[typeOf(form.kind)].hint : copy.typeHint}>
+            <select className="field" value={typeOf(form.kind) || form.kind || ''} onChange={(e) => (typeOf(e.target.value) ? onType?.(e.target.value) : edit({ kind: e.target.value }))}>
+              <option value="">{copy.noType}</option>
+              {form.kind && !typeOf(form.kind) && <option value={form.kind}>{form.kind}</option>}
+              {Object.entries(WORK_TYPES).map(([v, t]) => (
+                <option key={v} value={v}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
           </Field>
+          {typeOf(form.kind) && onPieces && (
+            <button type="button" className="btn btn-sm wk-touch" onClick={() => onPieces(WORK_TYPES[typeOf(form.kind)].pieces)}>
+              {copy.addTypePieces}
+            </button>
+          )}
         </Group>
       </div>
     </div>

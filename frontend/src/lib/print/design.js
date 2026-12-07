@@ -57,6 +57,7 @@ export function resolveDesign(editionId, chosen = {}) {
     dropcap: bool('dropcap'),
     separator: pick(c.separator, SEPARATORS, base.separator),
     columns: Number(c.columns) === 2 ? 2 : 1,
+    numbering: ['arabic', 'roman', 'none'].includes(c.numbering) ? c.numbering : ed.numbering,
     headerText: String(c.headerText || '').slice(0, 120),
     footerText: String(c.footerText || '').slice(0, 120),
     backText: String(c.backText || '').slice(0, 1200),
