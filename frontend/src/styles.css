@@ -720,7 +720,7 @@ input[type="range"].slider::-moz-range-thumb {
 
 /* ─── «Continúa donde lo dejaste»: the sheet sits in a typewriter ─────────────
    Pure decoration around the resume card (TypewriterBase.jsx): the platen with its
-   knobs and return lever, the paper bail over the sheet, and the keyboard below. */
+   knobs and return lever, the paper bail over the sheet, and the type basket below. */
 .tw-sheet {
   transition: transform 260ms cubic-bezier(0.2, 0.75, 0.2, 1);
 }
@@ -747,13 +747,13 @@ input[type="range"].slider::-moz-range-thumb {
   position: relative;
   flex: 1;
   height: 34px;
-  border-radius: 17px;
+  border-radius: 6px;
   background:
-    linear-gradient(180deg, rgba(255, 240, 215, 0.16) 0 2px, transparent 2px),
-    linear-gradient(180deg, #4d3e33 0%, #1d1611 36%, #0c0806 62%, #2c221b 100%);
+    linear-gradient(90deg, #15100c 0 26px, transparent 26px calc(100% - 26px), #15100c calc(100% - 26px)),
+    linear-gradient(180deg, #fbf6ea 0%, #e4d8bf 45%, #9d8f75 82%, #5d5242 100%);
   box-shadow:
     0 12px 22px -10px rgba(0, 0, 0, 0.85),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.6);
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
 }
 /* type guide + ribbon at the printing point */
 .tw-guide {
@@ -841,7 +841,7 @@ input[type="range"].slider::-moz-range-thumb {
   background: linear-gradient(180deg, #4a3d33, #120d0a 70%);
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
 }
-/* keyboard: on narrow screens keep the keys a readable size and crop the housing */
+/* body: on narrow screens keep the drawing a readable size and crop the housing */
 .tw-body {
   position: relative;
   margin: -12px 10px 0;
@@ -852,16 +852,10 @@ input[type="range"].slider::-moz-range-thumb {
   display: block;
   position: relative;
   left: 50%;
-  width: max(100%, 460px);
+  width: max(100%, 480px);
   max-width: none;
   height: auto;
   transform: translateX(-50%);
-}
-.tw-key-label {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-  fill: #2a1f17;
 }
 
 /* The sheet being typed on. */

@@ -1,13 +1,13 @@
-// Decoration only: the carriage, platen, knobs and keys of a typewriter that the
+// Decoration only: the carriage, platen, knobs, ribbon spools and type bars of a typewriter that the
 // «Continúa donde lo dejaste» sheet comes out of. Drawn with CSS and an inline SVG
 // (no images); hidden from assistive technology and from the pointer.
 
-const ROWS = [
-  { y: 40, dx: 0, keys: 'QWERTYUIOP' },
-  { y: 74, dx: 17, keys: 'ASDFGHJKLÑ' },
-  { y: 108, dx: 34, keys: 'ZXCVBNM,.-' },
-]
-const GAP = 52 // centre-to-centre distance between keys, in SVG units
+// The fan of type bars: from the hub at (400, -4) down to the rim of the basket.
+const BARS = Array.from({ length: 33 }, (_, i) => {
+  const a = ((12 + i * 4.875) * Math.PI) / 180
+  const at = (rx, ry) => [400 - Math.cos(a) * rx, -4 + Math.sin(a) * ry]
+  return { from: at(46, 30), to: at(150, 108) }
+})
 
 export default function TypewriterBase() {
   return (
@@ -41,32 +41,33 @@ export default function TypewriterBase() {
               <stop offset="0.18" stopColor="#1f1813" />
               <stop offset="1" stopColor="#0d0907" />
             </linearGradient>
-            <radialGradient id="twKeyFace" cx="0.4" cy="0.35" r="0.75">
-              <stop offset="0" stopColor="#fbf4e6" />
-              <stop offset="1" stopColor="#d9c9a8" />
+            <radialGradient id="twSpool" cx="0.4" cy="0.3" r="0.8">
+              <stop offset="0" stopColor="#5a5049" />
+              <stop offset="1" stopColor="#14100d" />
             </radialGradient>
           </defs>
-          {/* housing, with the type-bar cover right under the platen */}
           <path d="M34 0 H766 Q786 0 790 18 L800 140 H0 L10 18 Q14 0 34 0 Z" fill="url(#twHousing)" />
           <path d="M34 0.75 H766" stroke="rgba(255,236,205,0.22)" strokeWidth="1.5" />
-          <rect x="250" y="7" width="300" height="9" rx="4.5" fill="url(#twChrome)" opacity="0.75" />
-          {ROWS.map((row) => {
-            const start = 400 - ((row.keys.length - 1) * GAP) / 2 + row.dx - 17
-            return row.keys.split('').map((k, i) => {
-              const cx = start + i * GAP
-              return (
-                <g key={row.y + k}>
-                  <ellipse cx={cx} cy={row.y + 5} rx="15" ry="6" fill="rgba(0,0,0,0.55)" />
-                  <circle cx={cx} cy={row.y} r="15" fill="url(#twChrome)" />
-                  <circle cx={cx} cy={row.y} r="12" fill="url(#twKeyFace)" />
-                  <text x={cx} y={row.y + 4.5} textAnchor="middle" className="tw-key-label">
-                    {k}
-                  </text>
-                </g>
-              )
-            })
-          })}
-          <rect x="228" y="126" width="344" height="10" rx="5" fill="url(#twChrome)" />
+          {/* type basket */}
+          <path d="M228 -4 A172 128 0 0 0 572 -4 Z" fill="#080504" stroke="url(#twChrome)" strokeWidth="5" />
+          {BARS.map(({ from, to }) => (
+            <g key={to[0]}>
+              <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} stroke="url(#twChrome)" strokeWidth="2.4" />
+              <circle cx={to[0]} cy={to[1]} r="3" fill="#d8d0c2" />
+            </g>
+          ))}
+          <path d="M354 -4 A46 30 0 0 0 446 -4 Z" fill="url(#twChrome)" />
+          {/* ribbon, from each spool to the printing point */}
+          <path d="M196 30 L372 10 M604 30 L428 10" stroke="var(--ribbon)" strokeWidth="7" fill="none" />
+          {/* ribbon spools */}
+          {[196, 604].map((x) => (
+            <g key={x}>
+              <path d={`M${x - 68} 40 V66 A68 26 0 0 0 ${x + 68} 66 V40 Z`} fill="#0b0807" />
+              <ellipse cx={x} cy="40" rx="68" ry="26" fill="url(#twSpool)" stroke="url(#twChrome)" strokeWidth="3" />
+              <ellipse cx={x} cy="40" rx="44" ry="16" fill="none" stroke="rgba(255,236,205,0.16)" strokeWidth="2" />
+              <ellipse cx={x} cy="40" rx="11" ry="5" fill="url(#twChrome)" />
+            </g>
+          ))}
         </svg>
       </div>
     </div>
