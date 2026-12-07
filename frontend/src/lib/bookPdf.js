@@ -53,7 +53,7 @@ export async function buildBookPdf(book, { fetchImage, mode = 'screen', onLayout
   const images = new Map() // key → embedded image
   for (const { key, src, token } of imagesOf(book, mode)) {
     if (images.has(key)) continue
-    const get = fetchImage ? fetchImage(tools.doc, src) : loadStudioImage(tools.doc, src?.startsWith('/api/book-') ? src : token || src.split('/').pop())
+    const get = fetchImage ? fetchImage(tools.doc, src) : loadStudioImage(tools.doc, /^\/api\/(book-|studio\/editions\/)/.test(src || '') ? src : token || src.split('/').pop())
     const img = await Promise.resolve(get).catch(() => null)
     if (img) images.set(key, img)
   }
@@ -67,6 +67,8 @@ export async function buildBookPdf(book, { fetchImage, mode = 'screen', onLayout
   drawPages(tools, layout, { colors, images })
   const { doc } = tools
   doc.setTitle(book.title || 'Libro')
+  if (book.meta?.description) doc.setSubject(book.meta.description)
+  if (book.meta?.tags?.length) doc.setKeywords(book.meta.tags)
   if (book.author) doc.setAuthor(book.author)
   doc.setCreator("BookTracker · Writer's Studio")
   doc.setProducer('BookTracker (pdf-lib)')

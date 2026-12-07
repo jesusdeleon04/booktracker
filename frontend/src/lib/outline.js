@@ -31,7 +31,7 @@ export function fromChapters(chapters) {
   return withKeys(
     (chapters || []).map((c) => ({
       kind: 'writing', writingId: c.writingId, included: c.included !== false, title: c.title || '',
-      words: c.words || 0, guest: !!c.guest, status: c.status || 'draft', excerpt: c.excerpt || '', children: [],
+      words: c.words || 0, guest: !!c.guest, status: c.status || 'draft', excerpt: c.excerpt || '', tags: c.tags || [], children: [],
     })),
   )
 }
@@ -315,14 +315,14 @@ export function adoptIds(local, sent, saved) {
 export function refreshFacts(tree, facts) {
   return tree.map((n) => {
     const f = n.kind === 'writing' ? facts.get(n.writingId) : null
-    const next = f ? { ...n, title: f.title, words: f.words, status: f.status, excerpt: f.excerpt ?? n.excerpt, guest: f.guest, ...(f.home != null ? { home: f.home } : {}) } : n
+    const next = f ? { ...n, tags: f.tags || [], title: f.title, words: f.words, status: f.status, excerpt: f.excerpt ?? n.excerpt, guest: f.guest, ...(f.home != null ? { home: f.home } : {}) } : n
     return { ...next, children: refreshFacts(n.children || [], facts) }
   })
 }
 
 export function factsOf(tree, map = new Map()) {
   for (const n of tree || []) {
-    if (n.kind === 'writing') map.set(n.writingId, { title: n.title, words: n.words, status: n.status, excerpt: n.excerpt, guest: n.guest, home: n.home })
+    if (n.kind === 'writing') map.set(n.writingId, { tags: n.tags, title: n.title, words: n.words, status: n.status, excerpt: n.excerpt, guest: n.guest, home: n.home })
     factsOf(n.children, map)
   }
   return map

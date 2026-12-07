@@ -53,11 +53,29 @@ export default function PublishMenu({ bookId, title, flush, canRead, social, onS
     }
   }
 
+  const downloadDocx = async (mode) => {
+    setBusy('docx')
+    try {
+      await flush()
+      const book = await api.get(`/studio/books/${bookId}/read`)
+      if (!book.chapters.length) throw new Error(copy.allExcluded)
+      const { downloadBookDocx } = await import('../../../lib/bookDocx')
+      await downloadBookDocx(book, { mode })
+      toast(copy.downloadDone, { tone: 'success' })
+    } catch (err) {
+      toast(err.message, { tone: 'error' })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const items = [
     { label: copy.readInRoom, icon: BookOpen, disabled: !canRead, onSelect: async () => (await flush(), navigate(`/leer/estudio/${bookId}`)) },
     { label: copy.downloadEpub, icon: Download, disabled: !canRead || !!busy, onSelect: downloadEpub },
     { label: copy.downloadPdf, icon: Download, disabled: !canRead || !!busy, onSelect: downloadPdf },
     { label: copy.print.menu, icon: Printer, disabled: !canRead, onSelect: onPrint },
+    { label: copy.docx, icon: Download, disabled: !canRead || !!busy, onSelect: () => downloadDocx('book') },
+    { label: copy.manuscript, icon: Download, disabled: !canRead || !!busy, onSelect: () => downloadDocx('manuscript') },
     social && { label: copy.publish, icon: Users, disabled: !canRead, onSelect: () => onShare('publish') },
     social && { label: copy.sendToFriends, icon: Send, disabled: !canRead, onSelect: () => onShare('send') },
   ]

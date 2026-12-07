@@ -580,7 +580,7 @@ export const studioBook = {
   status: { draft: 'Borrador', revised: 'Revisado', final: 'Final' },
   selected: 'Elemento elegido',
   pickSomething: 'Elige un capítulo o una parte en el índice para ver aquí su resumen.',
-  sections: { cover: 'Portada y lomo', edition: 'Diseño', front: 'Preliminares', state: 'Estado y tipo' },
+  sections: { cover: 'Portada y lomo', edition: 'Diseño', front: 'Preliminares', state: 'Estado y tipo', meta: 'Datos del libro', editions: 'Ediciones', progress: 'Progreso' },
   // Etapa C · piezas editoriales
   addPiece: 'Añadir pieza',
   matter: { credits: 'Créditos', dedication: 'Dedicatoria', epigraph: 'Epígrafe', preface: 'Prólogo', acknowledgements: 'Agradecimientos', afterword: 'Epílogo', about: 'Sobre quien escribe', other: 'Otras obras', custom: 'Pieza libre' },
@@ -601,6 +601,28 @@ export const studioBook = {
     covers: { classic: 'Clásica', modern: 'Moderna', typed: 'Mecanografiada' },
     failed: 'No se pudo guardar el diseño. Prueba de nuevo.',
   },
+  // Etapa D
+  docx: 'Descargar DOCX (Word)',
+  manuscript: 'Manuscrito para editorial',
+  meta: {
+    description: 'Descripción', tags: 'Etiquetas del libro', addTag: 'Nueva etiqueta', removeTag: (t) => `Quitar «${t}»`,
+    people: 'Colaboradores', addPerson: 'Añadir colaborador', personName: 'Nombre', personRole: 'Papel', removePerson: (n) => `Quitar a ${n || 'colaborador'}`,
+    roles: { illustration: 'Ilustración', translation: 'Traducción', editing: 'Edición', foreword: 'Prólogo', proofreading: 'Corrección', other: 'Colaboración' },
+    note: 'Salen en el EPUB, el PDF, el DOCX y en lo que publiques o envíes.',
+  },
+  editions: {
+    intro: 'Una edición es una foto fija del libro: no cambia aunque sigas escribiendo. Puedes leerla y descargarla cuando quieras.',
+    save: 'Guardar esta versión como edición', note: 'Nota (opcional): corregida, para el concurso…',
+    name: (n) => `${n}.ª edición`, facts: (d, c, w) => `${d} · ${c} ${c === 1 ? 'capítulo' : 'capítulos'} · ${w.toLocaleString('es-ES')} palabras`,
+    read: 'Leer', epub: 'EPUB', pdf: 'PDF', docx: 'DOCX', remove: 'Borrar',
+    removeTitle: 'Borrar esta edición', removeMessage: (n) => `Se borra la ${n}.ª edición guardada. Tu libro y tus escritos no cambian.`,
+    saved: (n) => `Guardada la ${n}.ª edición.`, none: 'Todavía no has guardado ninguna.', failed: 'No se pudo completar. Prueba de nuevo.',
+  },
+  progress: {
+    words: 'Palabras', chapters: 'Capítulos', byStatus: 'Por estado', goal: 'Meta de palabras (solo para ti)', pages: 'Páginas en imprenta',
+    count: 'Contar páginas', counting: 'Contando…', of: (w, g) => `${w.toLocaleString('es-ES')} de ${g.toLocaleString('es-ES')} (${Math.min(100, Math.round((w / g) * 100))} %)`,
+  },
+  tagsLabel: 'Etiquetas del escrito', addWritingTag: 'Nueva etiqueta', filterBy: 'Filtrar por etiqueta', filterAll: 'Todas', tagFailed: 'No se pudo guardar la etiqueta.',
   // Etapa C · imprenta
   print: {
     menu: 'PDF para imprenta…',
@@ -774,5 +796,25 @@ export const proof = {
   remembered: (a) => `«${a}» está ahora en tu diccionario.`,
   changedHere: 'El texto cambió ahí desde la revisión: no se ha tocado nada. Se revisa de nuevo en un momento.',
   footer: 'Nada se cambia sin que pulses una opción. Cada aviso dice cómo se encontró.',
+}
+
+/* ------------------------------------------------------------------ */
+/* Etapa D · versiones de un escrito y panel de consulta                */
+/* ------------------------------------------------------------------ */
+export const versions = {
+  open: 'Versiones',
+  title: 'Versiones de este escrito',
+  intro: 'Guarda una versión antes de reescribir. Volver a ella es una edición normal: nada se borra, y lo que tienes ahora se guarda también.',
+  save: 'Guardar versión', label: 'Nombre (opcional)', auto: 'Automática', unnamed: 'Sin nombre',
+  none: 'Todavía no hay versiones.', compare: 'Comparar', back: 'Volver a la lista', restore: 'Restaurar esta versión', remove: 'Borrar versión',
+  legend: 'Tachado: estaba en la versión y ya no. Resaltado: nuevo desde entonces.', same: 'El texto es igual al de ahora.',
+  saved: 'Versión guardada.', restored: 'Versión restaurada. Lo que tenías quedó guardado como versión.', failed: 'No se pudo completar. Prueba de nuevo.',
+  facts: (d, w) => `${d} · ${w.toLocaleString('es-ES')} palabras`, close: 'Cerrar', needText: 'Escribe algo primero.',
+}
+
+export const reference = {
+  open: 'Consultar al lado', title: 'Consulta', close: 'Cerrar la consulta', pick: 'Qué ver', chapters: 'Capítulos de este libro', notes: 'Tus notas',
+  newNote: 'Nueva nota', noteTitle: 'Nota', empty: 'Elige un capítulo o una nota para tenerlo a la vista mientras escribes.', readonly: 'Solo lectura', edit: 'Abrir para escribir',
+  failed: 'No se pudo abrir. Prueba de nuevo.',
 }
 

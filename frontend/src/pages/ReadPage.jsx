@@ -23,6 +23,8 @@ export default function ReadPage() {
   if (tipo === 'estudio') return <ReadStudioBook categoryId={Number(id)} />
   if (tipo === 'tertulia-libro') return <ReadSharedBook kind="publicado" id={Number(id)} />
   if (tipo === 'obsequio-libro') return <ReadSharedBook kind="obsequio" id={Number(id)} />
+  // one of your saved editions: the server only answers its author
+  if (tipo === 'edicion') return <ReadAssembled endpoint={`/studio/editions/${Number(id)}/read`} storeKey={`edition-${Number(id)}`} closeTo="/estudio" />
   return <Missing text={copy.notFound} />
 }
 

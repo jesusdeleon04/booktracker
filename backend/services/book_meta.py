@@ -38,6 +38,9 @@ def _clean(raw):
             people.append({"name": name, "role": p.get("role") if p.get("role") in ROLES else "other"})
     if people:
         out["collaborators"] = people[:MAX_PEOPLE]
+    goal = raw.get("goal")
+    if isinstance(goal, int) and not isinstance(goal, bool) and 0 < goal <= 2_000_000:
+        out["goal"] = goal  # words the author is aiming for (only theirs: never printed)
     return out
 
 
@@ -48,7 +51,7 @@ def read(row):
 
 def apply(user, category, data):
     """Partial: only the keys sent change; every other key of `extra` stays."""
-    if not isinstance(data, dict) or any(k not in ("description", "tags", "collaborators") for k in data):
+    if not isinstance(data, dict) or any(k not in ("description", "tags", "collaborators", "goal") for k in data):
         raise MetaError("Los datos del libro no son válidos.")
     for key in ("tags", "collaborators"):
         if key in data and data[key] is not None and not isinstance(data[key], list):

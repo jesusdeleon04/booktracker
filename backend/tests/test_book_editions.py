@@ -114,7 +114,18 @@ def test_book_data_is_checked_and_keeps_the_rest(c):
     data(c.patch(ANA, url, json={"description": "Una."}))
     got = data(c.patch(ANA, url, json={"tags": ["a" * 60] + [str(i) for i in range(20)]}))["meta"]
     assert got["description"] == "Una." and len(got["tags"]) == 12 and len(got["tags"][0]) == 40
+    assert data(c.patch(ANA, url, json={"goal": 50000}))["meta"]["goal"] == 50000
+    assert "goal" not in data(c.patch(ANA, url, json={"goal": -3}))["meta"]
     assert c.patch(ANA, url, json={"tags": "no"}).status_code == 400
     assert c.patch(ANA, url, json={"isbn": "x"}).status_code == 400
     assert c.patch(BEA, url, json={"description": "x"}).status_code == 404
     assert data(c.get(ANA, f"/api/studio/books/{book}/read"))["meta"]["description"] == "Una."
+
+
+def test_the_sheet_carries_each_writings_tags(c):
+    book = new_book(c, "Etiquetas")["id"]
+    w = write(c, "Uno", book, tags=["mar", "noche"])
+    got = data(c.get(ANA, f"/api/studio/books/{book}"))
+    assert got["chapters"][0]["tags"] == ["mar", "noche"]
+    data(structure(c, book, [leaf(w)], 0))
+    assert data(c.get(ANA, f"/api/studio/books/{book}"))["items"][0]["tags"] == ["mar", "noche"]

@@ -35,7 +35,7 @@ STATES = ("idea", "escribiendo", "revisando", "terminado")
 NOT_FOUND = "not-found"  # a structure that names a writing this person does not have → 404
 EXCERPT_READ = 600  # characters read from the database per writing for its card: never the whole text
 EXCERPT_LEN = 140
-_LIGHT = (Writing.id, Writing.user_id, Writing.category_id, Writing.title, Writing.word_count, Writing.status, Writing.position)
+_LIGHT = (Writing.id, Writing.user_id, Writing.category_id, Writing.title, Writing.word_count, Writing.status, Writing.position, Writing.tags)
 
 
 # ── reading the structure ─────────────────────────────────────────────────
@@ -126,6 +126,14 @@ def chapter_list(user_id, category_id, row=None):
     return [(e["writing"], e["included"]) for e in entries(user_id, category_id, row)]
 
 
+def _tags(w):
+    try:
+        value = json.loads(w.tags) if w is not None and w.tags else []
+    except ValueError:
+        return []
+    return [t for t in value if isinstance(t, str)] if isinstance(value, list) else []
+
+
 def excerpts(user_id, ids):
     """{writing id: the first words of its text} reading only the first characters of each writing."""
     ids = [i for i in ids if i]
@@ -165,6 +173,7 @@ def _tree(user_id, category_id, row, rows=None, heads=None):
             w = writings.get(r.writing_id)
             d.update({"writingId": r.writing_id, "title": (w.title if w else "") or "", "words": (w.word_count if w else 0) or 0,
                       "guest": bool(w and w.category_id != category_id), "status": (w.status if w else None) or "draft",
+                      "tags": _tags(w),
                       "excerpt": heads.get(r.writing_id, "")})
             if d["guest"]:
                 d["home"] = homes.get(w.category_id, "") if w else ""  # the book it lives in ("" = loose)
@@ -207,7 +216,7 @@ def sheet(user, category, author_default=""):
         "items": _tree(user.id, category.id, row, rows=rows, heads=heads),
         "chapters": [
             {"writingId": e["writing"].id, "title": e["writing"].title or "", "words": e["writing"].word_count or 0,
-             "included": e["included"], "guest": e["guest"], "status": e["writing"].status or "draft",
+             "included": e["included"], "guest": e["guest"], "status": e["writing"].status or "draft", "tags": _tags(e["writing"]),
              "excerpt": heads.get(e["writing"].id, "")}
             for e in ents
         ],

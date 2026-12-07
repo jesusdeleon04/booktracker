@@ -111,7 +111,7 @@ def freeze(user, category, author_default, load_media, copy=None):
     copy.cover_data, copy.cover_mime, copy.cover_width, copy.cover_height = cover_data, cover_mime, cover_w, cover_h
     copy.look = look
     copy.design = book.get("design") or None
-    kept = dict(book.get("meta") or {})
+    kept = {k: v for k, v in (book.get("meta") or {}).items() if k != "goal"}
     pieces = {"front": book["front"].get("items") or [], "back": (book.get("back") or {}).get("items") or []}
     kept.update({k: v for k, v in pieces.items() if v})
     copy.meta = kept or None

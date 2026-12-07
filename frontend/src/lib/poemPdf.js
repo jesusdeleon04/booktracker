@@ -282,7 +282,7 @@ export function fitImage(w, h, maxW, maxH) {
 /** Fetch a studio image and give pdf-lib something it can embed (png/jpg as is; webp/gif through a canvas). */
 export async function loadStudioImage(doc, tokenOrUrl) {
   // a friend's frozen book serves its pictures only with the session; the author's own use the token URL
-  const priv = typeof tokenOrUrl === 'string' && tokenOrUrl.startsWith('/api/book-')
+  const priv = typeof tokenOrUrl === 'string' && /^\/api\/(book-|studio\/editions\/)/.test(tokenOrUrl)
   const res = await fetch(priv ? tokenOrUrl : `/api/studio/media/${tokenOrUrl}`, priv ? { headers: authHeaders() } : undefined)
   if (!res.ok) throw new Error('missing')
   const blob = await res.blob()
