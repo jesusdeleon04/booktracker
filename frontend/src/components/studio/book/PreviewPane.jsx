@@ -44,6 +44,14 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
   const latest = useRef({ spread, ed, target })
   latest.current = { spread, ed, target }
 
+  // where the reader of the preview is (0–1 of the book): a change redraws the pages, never sends them back
+  const place = useRef(null)
+  const settled = useRef(false) // false while a fresh drawing has not reached its place yet
+  const remember = () => {
+    const at = settled.current ? adapter.current?.position()?.fraction : null
+    if (typeof at === 'number') place.current = at
+  }
+
   /** To the chosen chapter, once the pages have settled (the adapter lays them out on the next frames). */
   const jump = useRef(null)
   jump.current = () => {
@@ -58,8 +66,7 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
     const el = frame.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
-      setSpread(el.clientWidth >= SPREAD_MIN)
-      jump.current() // a new width repaginates: stay on the chosen chapter
+      setSpread(el.clientWidth >= SPREAD_MIN) // a new width repaginates; the adapter keeps the place
     })
     ro.observe(el)
     setSpread(el.clientWidth >= SPREAD_MIN)
@@ -79,12 +86,21 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
         edition: e,
         settings: { flow: 'paginated', noAnimation: reducedMotion() },
         layout: { spread: sp },
-        locator: t ? { chapterId: t } : undefined,
+        locator: place.current != null ? { fraction: place.current } : t ? { chapterId: t } : undefined,
       })
-      jump.current()
+      if (!live) return
+      // once more when fonts and pictures have landed and the pages are final
+      jump.timer = setTimeout(() => {
+        if (place.current != null) a.goTo({ fraction: place.current })
+        else if (latest.current.target) a.goTo({ chapterId: latest.current.target })
+        settled.current = true
+      }, 220)
     })()
     return () => {
       live = false
+      remember()
+      settled.current = false
+      clearTimeout(jump.timer)
       a.destroy()
       adapter.current = null
     }
@@ -92,10 +108,14 @@ export default function PreviewPane({ book, editionId, design, target, wide, onW
 
   useEffect(() => {
     adapter.current?.applySettings({ flow: 'paginated', noAnimation: reducedMotion() }, ed, undefined, { spread })
-    jump.current()
   }, [ed, spread])
 
+  // only choosing another chapter in the index moves the preview
+  const shown = useRef(target)
   useEffect(() => {
+    if (shown.current === target) return
+    shown.current = target
+    place.current = null
     jump.current()
   }, [target])
 
