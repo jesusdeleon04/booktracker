@@ -72,7 +72,7 @@ def freeze(user, category, author_default, load_media, copy=None):
         for b in ch["blocks"]:
             if b["type"] == "text":
                 words += len(b["text"].split())
-                blocks.append({"type": "text", "text": b["text"]})
+                blocks.append({k: b[k] for k in ("type", "text", "rich") if k in b})
             elif b["type"] == "break":
                 blocks.append({"type": "break", "text": ""})
             else:

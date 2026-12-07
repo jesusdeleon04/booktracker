@@ -3,8 +3,22 @@
 import { PDFDocument, PDFOperator, PDFOperatorNames, beginText, endText, popGraphicsState, pushGraphicsState, rgb, setFillingRgbColor, setFontAndSize, setTextMatrix } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { PDF_STYLES, UnsupportedScriptError, fontBytes, hex, sanitize } from '../poemPdf'
+import ebBold from '@expo-google-fonts/eb-garamond/700Bold/EBGaramond_700Bold.ttf?url'
+import ebBoldItalic from '@expo-google-fonts/eb-garamond/700Bold_Italic/EBGaramond_700Bold_Italic.ttf?url'
+import cormorantItalic from '@expo-google-fonts/cormorant-garamond/500Medium_Italic/CormorantGaramond_500Medium_Italic.ttf?url'
+import cormorantBold from '@expo-google-fonts/cormorant-garamond/700Bold/CormorantGaramond_700Bold.ttf?url'
+import cormorantBoldItalic from '@expo-google-fonts/cormorant-garamond/700Bold_Italic/CormorantGaramond_700Bold_Italic.ttf?url'
+import sansBold from '@expo-google-fonts/instrument-sans/700Bold/InstrumentSans_700Bold.ttf?url'
+import sansBoldItalic from '@expo-google-fonts/instrument-sans/700Bold_Italic/InstrumentSans_700Bold_Italic.ttf?url'
+import courierBoldItalic from '@expo-google-fonts/courier-prime/700Bold_Italic/CourierPrime_700Bold_Italic.ttf?url'
 
 const { clasico, moderno, mecanografiado } = PDF_STYLES
+const FACES = {
+  eb: { r: clasico.fonts.body, i: clasico.fonts.italic, b: ebBold, bi: ebBoldItalic },
+  cormorant: { r: clasico.fonts.title, i: cormorantItalic, b: cormorantBold, bi: cormorantBoldItalic },
+  sans: { r: moderno.fonts.body, i: moderno.fonts.italic, b: sansBold, bi: sansBoldItalic },
+  courier: { r: mecanografiado.fonts.body, i: mecanografiado.fonts.italic, b: mecanografiado.fonts.title, bi: courierBoldItalic },
+}
 // Fonts are embedded whole (pdf-lib's subsetting loses letters of these fonts), which is also what KDP asks.
 export const FAMILIES = {
   eb: { regular: clasico.fonts.body, italic: clasico.fonts.italic, title: clasico.fonts.body },
@@ -14,10 +28,15 @@ export const FAMILIES = {
 }
 
 /** The document with the three faces a design needs, and a way to ask how wide a text is. */
-export async function openDocument(design, texts) {
+export async function openDocument(design, texts, faces = []) {
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
   const urls = { body: FAMILIES[design.bodyFont].regular, italic: FAMILIES[design.bodyFont].italic, title: FAMILIES[design.titleFont].title }
+  // the faces a formatted sheet asks for: `x-<family>-<r|b|i|bi>`
+  for (const face of faces) {
+    const [, family, variant] = face.split('-')
+    urls[face] = FACES[family]?.[variant] || FAMILIES[design.bodyFont].regular
+  }
   const byUrl = new Map()
   const fonts = {}
   for (const [role, url] of Object.entries(urls)) {
@@ -64,7 +83,7 @@ export function drawPages({ doc, fonts, clean }, layout, { colors, images }) {
           // justified lines: a negative adjustment (thousandths of the size) widens each space
           if (!last && it.extra) parts.push(num(doc, (-it.extra * 1000) / it.size))
         })
-        const c = palette[it.color]
+        const c = palette[it.color] || hex(it.color)
         page.pushOperators(
           pushGraphicsState(),
           beginText(),
@@ -78,9 +97,10 @@ export function drawPages({ doc, fonts, clean }, layout, { colors, images }) {
       } else if (it.t === 'image') {
         const img = images.get(it.key)
         if (img) page.drawImage(img, { x: it.x, y: it.y, width: it.w, height: it.h })
-      } else if (it.t === 'rule') page.drawLine({ start: { x: it.x, y: it.y }, end: { x: it.x + it.w, y: it.y }, thickness: 0.5, color: palette.accent })
+      } else if (it.t === 'line') page.drawLine({ start: { x: it.x, y: it.y }, end: { x: it.x + it.w, y: it.y }, thickness: it.thick, color: palette[it.color] || hex(it.color) })
+      else if (it.t === 'rule') page.drawLine({ start: { x: it.x, y: it.y }, end: { x: it.x + it.w, y: it.y }, thickness: 0.5, color: palette.accent })
       else if (it.t === 'band') page.drawRectangle({ x: it.x, y: it.y, width: it.w, height: it.h, color: palette.accent })
-      else if (it.t === 'frame') page.drawRectangle({ x: it.x, y: it.y, width: it.w, height: it.h, borderColor: palette.accent, borderWidth: 1.2, opacity: 0, borderOpacity: 1 })
+      else if (it.t === 'frame') page.drawRectangle({ x: it.x, y: it.y, width: it.w, height: it.h, borderColor: palette.accent, borderWidth: it.thin ? 0.6 : 1.2, opacity: 0, borderOpacity: 1 })
     }
   }
   return doc

@@ -7,6 +7,7 @@ import { chapterNumber, getEdition } from '../reading/editions'
 import { resolveDesign } from './print/design'
 import { blocksOf, layoutBook } from './print/layout'
 import { drawPages, openDocument } from './print/render'
+import { facesOf } from './print/rich'
 
 const BASE = { antigua: 'clasico', clasica: 'clasico', moderna: 'moderno', mecanografiada: 'mecanografiado', horaAzul: 'clasico' }
 
@@ -25,7 +26,7 @@ export function bookText(book) {
   const f = book.front || {}
   const d = book.design || {}
   return [
-    book.title, book.subtitle, book.author, f.dedication, f.epigraph, f.preface, d.backText, d.aboutText,
+    book.title, book.subtitle, book.author, f.dedication, f.epigraph, f.preface, d.backText, d.aboutText, d.headerText, d.footerText,
     ...(f.items || []).flatMap((m) => [m.title, m.text]),
     ...(book.back?.items || []).flatMap((m) => [m.title, m.text]),
     ...book.chapters.flatMap((c) => [c.title, ...(c.parts || []).map((p) => p.title), ...c.blocks.flatMap((b) => [b.text, b.caption, b.title])]),
@@ -48,7 +49,7 @@ function imagesOf(book, mode) {
 export async function buildBookPdf(book, { fetchImage, mode = 'screen', onLayout } = {}) {
   const design = resolveDesign(book.edition, book.design)
   const ed = getEdition(book.edition)
-  const tools = await openDocument(design, bookText(book))
+  const tools = await openDocument(design, bookText(book), facesOf(book, design))
 
   const images = new Map() // key → embedded image
   for (const { key, src, token } of imagesOf(book, mode)) {

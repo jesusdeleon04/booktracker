@@ -14,10 +14,11 @@ SIZES = (10, 11, 12, 13)
 LEADINGS = ("tight", "normal", "airy")
 SEPARATORS = ("asterism", "ornament", "rule", "space")
 COVERS = ("classic", "modern", "typed")
+COLUMNS = (1, 2)  # PDF and DOCX; an e-book always reads in one
 CHOICES = {"trim": TRIMS, "margins": MARGINS, "bodyFont": FONTS, "titleFont": FONTS, "size": SIZES,
-           "leading": LEADINGS, "separator": SEPARATORS, "cover": COVERS}
+           "leading": LEADINGS, "separator": SEPARATORS, "cover": COVERS, "columns": COLUMNS}
 FLAGS = ("justify", "indent", "dropcap")
-TEXTS = {"backText": 1200, "aboutText": 600}
+TEXTS = {"backText": 1200, "aboutText": 600, "headerText": 120, "footerText": 120}
 
 
 class DesignError(ValueError):

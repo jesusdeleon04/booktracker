@@ -19,7 +19,8 @@ from sqlalchemy.orm import load_only
 
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db
 from services import book_design, book_look, book_meta, epub_css
-from services.studio_blocks import parse_blocks, strip_media
+from services.rich_blocks import formatted_blocks
+from services.studio_blocks import strip_media
 
 MAX_TITLE = 200
 MAX_FRONT = 4000  # dedication, epigraph; the preface may be longer
@@ -277,7 +278,7 @@ def assemble(user, category, author_default=""):
             continue
         w = e["writing"]
         blocks = []
-        for b in parse_blocks(w.content or ""):
+        for b in formatted_blocks(w.content or "", w.content_rich):
             if b["type"] == "image":
                 blocks.append({"type": "image", "token": b["token"], "src": f"/api/studio/media/{b['token']}", "caption": b["caption"], "alt": b["caption"]})
             elif b["type"] == "audio":

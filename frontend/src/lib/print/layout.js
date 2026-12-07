@@ -5,6 +5,7 @@
 // page count, chapters and parts on right-hand pages, running heads, no cover, an even number of pages.
 // `screen`: cover and back cover, equal margins, no blank pages.
 import { breakLines } from './linebreak'
+import { richLines, wordsOf } from './rich'
 import { LEADINGS, MARGINS, SEPARATORS, TRIMS, gutterFor } from './design'
 
 const SCENE = /^\s*(\*\s*\*\s*\*|⁂|\*|-{3,}|~)\s*$/
@@ -33,7 +34,8 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
   const mg = MARGINS[design.margins]
   const print = mode === 'print'
   const inside = Math.max(mg.inside, gutter)
-  const measure = trim.w - inside - mg.outside
+  const full = trim.w - inside - mg.outside
+  let measure = full // the width being set into: a column's while the body runs in two
   const size = design.size
   const lh = size * LEADINGS[design.leading].value
   const top = trim.h - mg.top
@@ -41,13 +43,29 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
   const pages = []
   let page = null
   let y = 0
+  const cols = { on: false, i: 0, top: 0, gap: size * 1.6 }
 
-  const left = () => (!print ? (trim.w - measure) / 2 : pages.length % 2 === 1 ? inside : mg.outside)
+  const left = () => (!print ? (trim.w - full) / 2 : pages.length % 2 === 1 ? inside : mg.outside) + (cols.on ? cols.i * (measure + cols.gap) : 0)
   const newPage = (kind = 'body', extra = {}) => {
     page = { kind, items: [], head: page?.head || '', section: page?.section || 'front', ...extra }
     pages.push(page)
     y = top - size
+    cols.i = 0
+    cols.top = y
     return page
+  }
+  /** No more room here: the second column, or a new page. */
+  const more = () => {
+    if (cols.on && cols.i === 0) {
+      cols.i = 1
+      y = cols.top
+    } else newPage('body')
+  }
+  const columns = (on) => {
+    cols.on = on && design.columns === 2
+    cols.i = 0
+    cols.top = y
+    measure = cols.on ? (full - cols.gap) / 2 : full
   }
   /** Start a page; in print, on the right-hand side when asked. */
   const open = (kind, extra, recto = false) => {
@@ -66,7 +84,7 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
   /** Short centred or aligned text (titles, dedications): no widow rules. */
   const block = (str, { font = 'body', sz = size, color = 'ink', align = 'center', gap = 1.28, room = measure, indent = 0 } = {}) => {
     for (const l of lines(str, { font, sz, room: () => room })) {
-      if (y < bottom) newPage('body')
+      if (y < bottom) more()
       text(l.words, { x: at(align, lineWidth(l.words, font, sz), indent), font, sz, color })
       y -= sz * gap
     }
@@ -97,9 +115,9 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
       let take = Math.min(rest, room)
       if (take < rest) {
         if (rest - take < 2) take = rest - 2 // do not leave one line for the next page
-        const fresh = page.items.length === 0
+        const fresh = cols.on ? y >= cols.top - 0.1 : page.items.length === 0
         if (take < 2 && !fresh) {
-          newPage('body')
+          more()
           continue
         }
         take = Math.max(1, take)
@@ -113,7 +131,7 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
         text(l.words, { x: left() + offset(i), font, color, extra })
         y -= lh
       }
-      if (i < set.length) newPage('body')
+      if (i < set.length) more()
     }
     if (cap && set.length < 2) y -= lh // the capital is two lines tall: nothing may run into it
   }
@@ -125,7 +143,7 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
     for (const group of blocksOf(src)) {
       if (group.length === 1 && SCENE.test(group[0])) {
         y -= lh * 0.4
-        if (y < bottom + lh) newPage('body')
+        if (y < bottom + lh) more()
         block(design.separator === 'space' ? ' ' : SEPARATORS[design.separator] || '* * *', { font: 'italic', color: 'accent', gap: 1 })
         y -= lh
         first = true
@@ -147,6 +165,112 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
     y -= lh * 0.3
   }
 
+  /** A formatted chapter: a paragraph per line, with the quote, list or box it belongs to. */
+  const rich = (paragraphs, source) => {
+    let gap = false
+    let first = true
+    let frame = null // { id, page, column, x, top } of the box being filled
+    const closeFrame = () => {
+      if (!frame) return
+      const low = frame.page === page && frame.column === cols.i ? y + lh * 0.55 : bottom - 4
+      frame.page.items.push({ t: 'frame', x: frame.x, y: low, w: frame.w, h: Math.max(0, frame.top - low), thin: true })
+      frame = null
+    }
+    const openFrame = (id) => {
+      frame = { id, page, column: cols.i, x: left(), w: measure, top: y + size * 1.15 }
+    }
+    paragraphs.forEach((par, n) => {
+      const line = source[n] || ''
+      if (!line.trim()) {
+        gap = true
+        return
+      }
+      if (frame && frame.id !== par.box) {
+        closeFrame()
+        y -= lh * 0.3
+      }
+      if (gap && !first) y -= lh * 0.55
+      if (par.k === 'p' && SCENE.test(line)) {
+        gap = false
+        first = true
+        if (y < bottom + lh) more()
+        ornament()
+        return
+      }
+      const head = par.k !== 'p'
+      const words = wordsOf(par, { design, size, width, print })
+      if (!words.length) return
+      const tall = Math.max(...words.flatMap((w) => w.pieces.map((p) => p.size)), size)
+      const step = tall * (head ? 1.3 : LEADINGS[design.leading].value)
+      if (head && y - step - lh * 2 < bottom) more()
+      if (head && !first) y -= lh * 0.4
+      if (par.box && !frame) {
+        if (y - lh * 2 < bottom) more()
+        y -= size * 0.5
+        openFrame(par.box)
+      }
+      const mark = par.li ? (par.li === 'ol' ? `${par.n}.` : '•') : ''
+      const pad = par.box ? size * 0.8 : 0
+      const lead = pad + (par.li ? size * 1.6 : 0) + (par.q ? size * 1.8 : 0)
+      const plain = !head && !par.li && !par.q && !par.box && !par.a
+      const indent = par.in || (plain && design.indent && !first && !gap) ? size * 1.4 : 0
+      const align = par.a || (design.justify && !head && !par.li ? 'justify' : 'left')
+      const room = (i) => measure - lead - pad - (i === 0 ? indent : 0)
+      const set = richLines(words, room, width)
+      if (tall > size && !first) y -= tall - size // a bigger letter needs its own headroom
+      let i = 0
+      while (i < set.length) {
+        const fits = Math.max(0, Math.floor((y - bottom) / step) + 1)
+        const rest = set.length - i
+        let take = Math.min(rest, fits)
+        if (take < rest) {
+          if (rest - take < 2) take = rest - 2
+          const fresh = cols.on ? y >= cols.top - 0.1 : page.items.length === 0
+          if (take < 2 && !fresh) {
+            const id = frame?.id
+            closeFrame()
+            more()
+            if (id) openFrame(id)
+            continue
+          }
+          take = Math.max(1, take)
+        }
+        for (let k = 0; k < take; k++, i++) {
+          const l = set[i]
+          const free = room(i) - l.width
+          const space = l.words[0].space
+          const extra = align === 'justify' && !l.last && l.words.length > 1 && free / (l.words.length - 1) <= space * 2.5 ? free / (l.words.length - 1) : 0
+          let x = left() + lead + (i === 0 ? indent : 0) + (align === 'center' ? free / 2 : align === 'right' ? free : 0)
+          if (mark && i === 0) text([mark], { x: left() + pad + size * 0.3 })
+          l.words.forEach((word, w) => {
+            const gapAfter = w === l.words.length - 1 ? 0 : word.space + extra
+            word.pieces.forEach((p, q) => {
+              text([p.text], { x, font: p.font, sz: p.size, color: p.color })
+              // a line under or through the word also covers the space when the next word has it too
+              const next = q === word.pieces.length - 1 ? l.words[w + 1]?.pieces[0] : null
+              if (p.u) page.items.push({ t: 'line', x, y: y - p.size * 0.14, w: p.w + (next?.u ? gapAfter : 0), color: p.color, thick: p.size * 0.055 })
+              if (p.s) page.items.push({ t: 'line', x, y: y + p.size * 0.27, w: p.w + (next?.s ? gapAfter : 0), color: p.color, thick: p.size * 0.055 })
+              x += p.w
+            })
+            x += gapAfter
+          })
+          y -= step
+        }
+        if (i < set.length) {
+          const id = frame?.id
+          closeFrame()
+          more()
+          if (id) openFrame(id)
+        }
+      }
+      if (par.sp || head) y -= lh * (head ? 0.2 : 0.55)
+      first = head
+      gap = false
+    })
+    closeFrame()
+    y -= lh * 0.3
+  }
+
   const image = (b) => {
     const dim = images.get(b.token || b.src)
     if (!dim) {
@@ -158,7 +282,7 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
     const w = dim.width * 0.75 * scale
     const h = dim.height * 0.75 * scale
     const caption = b.caption ? lh * 1.6 : lh * 0.4
-    if (y - h - caption < bottom) newPage('body')
+    if (y - h - caption < bottom) more()
     y -= h - size
     page.items.push({ t: 'image', key: b.token || b.src, x: left() + (measure - w) / 2, y, w, h })
     y -= lh
@@ -178,7 +302,7 @@ function setter(book, design, { mode, width, images, numberOf, gutter, imageSize
     y -= lh * 0.6
   }
 
-  return { trim, mg, print, inside, measure, size, lh, top, bottom, pages, block, prose, image, heading, ornament, open, newPage, text, lineWidth, left, at, numberOf, width, imageSize, get page() { return page }, get y() { return y }, set y(v) { y = v } }
+  return { trim, mg, print, inside, measure: full, size, lh, top, bottom, pages, block, prose, rich, columns, more, image, heading, ornament, open, newPage, text, lineWidth, left, at, numberOf, width, imageSize, get page() { return page }, get y() { return y }, set y(v) { y = v } }
 }
 
 function compose(book, design, env) {
@@ -304,18 +428,21 @@ function compose(book, design, env) {
     }
     s.heading(c.title || '', { number: s.numberOf(i + 1) })
     let start = true
+    s.columns(true)
     for (const b of c.blocks) {
       if (b.type === 'text') {
-        s.prose(b.text, { chapterStart: start })
+        if (b.rich) s.rich(b.rich, b.text.split('\n'))
+        else s.prose(b.text, { chapterStart: start })
         start = false
       } else if (b.type === 'break') {
         s.newPage('body')
       } else if (b.type === 'audio') {
-        if (s.y < s.bottom + lh) s.newPage('body')
+        if (s.y < s.bottom + lh) s.more()
         s.block(`[Audio${b.title ? `: ${b.title}` : ''}]`, { font: 'italic', sz: size - 1, color: 'soft' })
         s.y -= lh * 0.3
       } else if (b.type === 'image') s.image(b)
     }
+    s.columns(false)
   })
   back.forEach((p) => piece(p, 'body'))
 
@@ -343,12 +470,13 @@ function compose(book, design, env) {
     const recto = i % 2 === 0
     const lx = !print ? (trim.w - measure) / 2 : recto ? s.inside : s.mg.outside
     if (p.kind === 'body' || p.kind === 'opening' || p.kind === 'index') {
-      const label = folioOf(i)
-      p.folio = label
+      const folio = folioOf(i)
+      p.folio = folio
+      const label = design.footerText ? `${design.footerText} · ${folio}` : folio
       p.items.push({ t: 'text', words: [label], x: lx + (measure - s.width('italic', label, 8.5)) / 2, y: s.mg.bottom / 2, font: 'italic', size: 8.5, color: 'soft', extra: 0, folio: true })
     }
-    if (print && p.kind === 'body') {
-      let head = recto ? p.head || book.title : book.title
+    if (p.kind === 'body' && (print || design.headerText)) {
+      let head = design.headerText || (recto ? p.head || book.title : book.title)
       const words = String(head || '').split(/\s+/).filter(Boolean)
       while (words.length > 1 && s.lineWidth(words, 'italic', 8.5) > measure) words.pop()
       if (words.length) p.items.push({ t: 'text', words, x: lx + (measure - s.lineWidth(words, 'italic', 8.5)) / 2, y: trim.h - s.mg.top / 2, font: 'italic', size: 8.5, color: 'soft', extra: 0, head: true })

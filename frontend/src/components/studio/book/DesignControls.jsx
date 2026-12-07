@@ -93,6 +93,9 @@ export default function DesignControls({ edition, chosen, onChange }) {
           </label>
         ))}
       </div>
+      <Choice label={d.columns} value={now.columns} onChange={set('columns')} options={[[1, d.oneColumn], [2, d.twoColumns]]} />
+      <LaterText label={d.headerText} value={chosen.headerText} max={120} rows={1} onSave={set('headerText')} />
+      <LaterText label={d.footerText} value={chosen.footerText} max={120} rows={1} onSave={set('footerText')} />
       <Choice label={d.separator} value={now.separator} onChange={set('separator')} options={Object.entries(d.separators)} />
       <Choice label={d.cover} value={now.cover} onChange={set('cover')} options={Object.entries(d.covers)} />
       <LaterText label={d.backText} value={chosen.backText} max={1200} rows={4} onSave={set('backText')} />

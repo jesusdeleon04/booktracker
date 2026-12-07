@@ -3,7 +3,7 @@
 //   'manuscript': what a publisher or a contest asks for: A4, Courier 12, double spacing, 2,5 cm margins,
 //                 a header with author, title and page number, and a title page with the word count.
 // Word uses the fonts by name: they print as designed where they are installed.
-import { AlignmentType, Document, Header, HeadingLevel, ImageRun, Packer, PageBreak, PageNumber, Paragraph, TableOfContents, TextRun } from 'docx'
+import { AlignmentType, Document, Header, HeadingLevel, BorderStyle, Footer, ImageRun, LevelFormat, Packer, PageBreak, PageNumber, Paragraph, SectionType, ShadingType, TableOfContents, TextRun, UnderlineType } from 'docx'
 import { chapterNumber, getEdition } from '../reading/editions'
 import { BODY_FONTS, LEADINGS, MARGINS, SEPARATORS, TRIMS, resolveDesign } from './print/design'
 import { blocksOf } from './print/layout'
@@ -11,6 +11,7 @@ import { authHeaders } from './api'
 
 const SCENE = /^\s*(\*\s*\*\s*\*|⁂|\*|-{3,}|~)\s*$/
 const twip = (pt) => Math.round(pt * 20)
+const SHEET_PX = 19 // the sheet's usual letter: a size chosen there is relative to it
 const TITLES = { preface: 'Prólogo', acknowledgements: 'Agradecimientos', about: 'Sobre quien escribe', afterword: 'Epílogo', other: 'Otras obras' }
 const SHORT = ['credits', 'dedication', 'epigraph']
 
@@ -82,6 +83,56 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
     }
   }
 
+  // the formatted sheet: a paragraph per line, as the editor shows it (backend/services/rich_blocks.py)
+  const lists = new Map() // list id → numbering reference (each numbered list starts on its own)
+  const sheet = (paragraphs, lines) => {
+    let gap = false
+    let first = true
+    paragraphs.forEach((par, i) => {
+      const line = lines[i] || ''
+      if (!line.trim()) return void (gap = true)
+      if (par.k === 'p' && SCENE.test(line)) {
+        gap = false
+        first = true
+        return void centered(manuscript ? '#' : SEPARATORS[design.separator] || '* * *')
+      }
+      const head = par.k !== 'p'
+      const runs = par.r.map(([text, st]) =>
+        run(text, {
+          bold: st.b || undefined,
+          italics: st.i || par.q || undefined,
+          strike: st.s || undefined,
+          underline: st.u ? { type: UnderlineType.SINGLE } : undefined,
+          color: st.c && !manuscript ? st.c.slice(1) : undefined,
+          font: st.f && !manuscript ? BODY_FONTS[st.f] : undefined,
+          size: st.z && !manuscript ? Math.round(((size * st.z) / SHEET_PX) * 2) : undefined,
+        }),
+      )
+      const align = { center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED, left: AlignmentType.LEFT }[par.a]
+      const opts = {
+        // levels 3 and 4: titles inside a chapter stay out of the book's index
+        heading: head ? (par.k === 'h2' ? HeadingLevel.HEADING_3 : HeadingLevel.HEADING_4) : undefined,
+        alignment: align || (justify && !head && !par.li ? AlignmentType.JUSTIFIED : AlignmentType.LEFT),
+        // the book's own first-line indent still applies to plain paragraphs
+        indent: par.in || (indent && !first && !gap && !head && !par.li && !par.q && !par.box && !par.a) ? { firstLine: indent || twip(size * 1.4) } : par.q ? { left: twip(size * 2) } : undefined,
+        spacing: { before: gap ? twip(size * 0.8) : 0, after: par.sp ? twip(size * 0.8) : 0 },
+      }
+      if (par.li === 'ul') opts.bullet = { level: 0 }
+      if (par.li === 'ol') {
+        if (!lists.has(par.ln)) lists.set(par.ln, { reference: `lista-${lists.size + 1}`, start: par.n || 1 })
+        opts.numbering = { reference: lists.get(par.ln).reference, level: 0 }
+      }
+      if (par.box) {
+        const edge = { style: BorderStyle.SINGLE, size: 6, space: 6, color: '999999' }
+        opts.border = { top: edge, bottom: edge, left: edge, right: edge }
+        opts.shading = { type: ShadingType.CLEAR, fill: 'F4F1EA' }
+      }
+      p(runs, opts)
+      first = head
+      gap = false
+    })
+  }
+
   const piece = (m, level = HeadingLevel.HEADING_1) => {
     const label = m.title || TITLES[m.kind] || ''
     if (SHORT.includes(m.kind)) {
@@ -131,6 +182,7 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
     out.push(new TableOfContents('Índice', { hyperlink: true, headingStyleRange: '1-2' }))
   }
 
+  const bodyAt = book.chapters.length ? out.length : null
   const hasParts = book.chapters.some((c) => (c.parts || []).some((x) => (x.depth || 1) === 1))
   const chapterLevel = hasParts ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_1
   const images = []
@@ -145,7 +197,7 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
     const n = manuscript ? '' : chapterNumber(ed, i + 1)
     heading(`${n ? `${n}. ` : ''}${c.title || ''}`, chapterLevel, { pageBreakBefore: brk && newPage(), spacing: { after: twip(size * 2) } })
     for (const b of c.blocks) {
-      if (b.type === 'text') prose(b.text)
+      if (b.type === 'text') b.rich ? sheet(b.rich, b.text.split('\n')) : prose(b.text)
       else if (b.type === 'break') p(new PageBreak())
       else if (b.type === 'audio') centered(`[Audio${b.title ? `: ${b.title}` : ''}]`, { italics: true })
       else if (b.type === 'image') {
@@ -166,6 +218,25 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
   for (const m of book.back?.items || []) piece(m)
   if (!manuscript && design.aboutText) piece({ kind: 'about', text: design.aboutText })
 
+  // One section, or two when the body goes in columns: the title page and the index keep the whole width.
+  function sections() {
+    const page = { size: { width: twip(trim.w), height: twip(trim.h) }, margin: { top: twip(mg.top), bottom: twip(mg.bottom), left: twip(mg.inside), right: twip(mg.outside) } }
+    const lineOf = (children) => new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children })] })
+    let headers
+    let footers
+    if (manuscript) headers = { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [`${surname} / ${book.title || ''} / `, PageNumber.CURRENT] })] })] }) }
+    else {
+      if (design.headerText) headers = { default: new Header({ children: [lineOf([design.headerText])] }) }
+      footers = { default: new Footer({ children: [lineOf(design.footerText ? [`${design.footerText} · `, PageNumber.CURRENT] : [PageNumber.CURRENT])] }) }
+    }
+    // the title page carries no header or folio
+    const base = { properties: { titlePage: true, page }, headers, footers }
+    if (design.columns !== 2 || manuscript || bodyAt == null) return [{ ...base, children: out }]
+    return [
+      { ...base, children: out.slice(0, bodyAt) },
+      { properties: { type: SectionType.NEXT_PAGE, column: { count: 2, space: twip(size * 1.6) }, page }, headers, footers, children: out.slice(bodyAt) },
+    ]
+  }
   const headingStyle = (id, name, sz) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: { font: titleFont, size: sz * 2, bold: false, color: '000000' }, paragraph: { spacing: { before: 240, after: 240 } } })
   const surname = String(book.author || '').trim().split(/\s+/).pop() || ''
   const doc = new Document({
@@ -178,15 +249,10 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
       default: { document: { run: { font, size: size * 2 }, paragraph: { spacing: { line } } } },
       paragraphStyles: [headingStyle('Heading1', 'Heading 1', manuscript ? 12 : size + 8), headingStyle('Heading2', 'Heading 2', manuscript ? 12 : size + 5)],
     },
-    sections: [
-      {
-        properties: { titlePage: manuscript, page: { size: { width: twip(trim.w), height: twip(trim.h) }, margin: { top: twip(mg.top), bottom: twip(mg.bottom), left: twip(mg.inside), right: twip(mg.outside) } } },
-        headers: manuscript
-          ? { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [`${surname} / ${book.title || ''} / `, PageNumber.CURRENT] })] })] }) }
-          : undefined,
-        children: out,
-      },
-    ],
+    numbering: {
+      config: [...lists.values()].map(({ reference, start }) => ({ reference, levels: [{ level: 0, start, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 720, hanging: 360 } } } }] })),
+    },
+    sections: sections(),
   })
   return Packer.toBlob(doc)
 }

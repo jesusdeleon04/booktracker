@@ -75,10 +75,10 @@ def design_css(design):
     return "\n".join(out)
 
 
-def edition_families(ed):
+def edition_families(ed, extra=()):
     """The font families an edition uses, in the order they appear (body first)."""
     names = []
-    for stack in (ed["type"]["body"], ed["type"]["display"]):
+    for stack in (ed["type"]["body"], ed["type"]["display"], *[DESIGN_STACKS[f] for f in sorted(extra) if f in DESIGN_STACKS]):
         # the first family of each stack is the one the edition means; the rest are fallbacks
         fam = next(iter(re.findall(r'"([^"]+)"', stack)), None)
         if fam in FONT_FILES and fam not in names:
@@ -86,10 +86,10 @@ def edition_families(ed):
     return names
 
 
-def font_faces(ed, href_for):
+def font_faces(ed, href_for, families=None):
     """@font-face rules for the families of this edition; `href_for(filename)` is the path inside the package."""
     out = []
-    for fam in edition_families(ed):
+    for fam in families or edition_families(ed):
         for fname, weight, style in FONT_FILES[fam]:
             out.append(
                 f'@font-face {{ font-family: "{fam}"; font-weight: {weight}; font-style: {style}; src: url("{href_for(fname)}") format("truetype"); }}'
@@ -167,4 +167,17 @@ nav a {{ text-decoration: none; }}
 .scene-break {{ text-indent: 0; text-align: center; margin: 1.2em 0; color: {paper['soft']}; letter-spacing: .3em; }}
 hr.scene-rule {{ width: 4em; margin: 1.6em auto; border: 0; border-top: 1px solid {paper['soft']}; }}
 .scene-space {{ height: 1.6em; }}
+p.sheet.in {{ text-indent: 1.5em; }}
+.al-left {{ text-align: left; }}
+.al-center {{ text-align: center; text-indent: 0; }}
+.al-right {{ text-align: right; text-indent: 0; }}
+.al-justify {{ text-align: justify; }}
+.sp {{ margin-bottom: .9em; }}
+.gap {{ margin-top: .9em; }}
+h2.sheet-head {{ font-size: 1.35em; margin: 1em 0 .4em; }}
+h3.sheet-head {{ font-size: 1.12em; margin: .8em 0 .3em; }}
+blockquote {{ margin: .8em 0 .8em 1.4em; font-style: italic; }}
+blockquote p, li p, .boxed p {{ text-indent: 0; }}
+li p {{ margin: 0; }}
+.boxed {{ margin: 1em 0; padding: .6em 1em; border: 1px solid {paper['soft']}; border-radius: .3em; }}
 """

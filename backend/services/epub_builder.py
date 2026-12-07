@@ -12,13 +12,14 @@ import shutil
 import tempfile
 import zipfile
 from datetime import datetime, timezone
+from itertools import groupby
 from xml.sax.saxutils import escape, quoteattr
 
 import config
 from services import epub_css
 from services.book_meta import ROLES
 
-GENERATOR_VERSION = "5"
+GENERATOR_VERSION = "6"
 MAX_MEDIA_BYTES = 60 * 1024 * 1024
 CACHE_ROOT = os.path.join(config.DATA_DIR, "cache", "books")
 IMAGE_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -95,6 +96,7 @@ def _xhtml(title, body, css="../style.css", body_class=""):
 
 # A scene break typed on a line of its own (the same rule as SCENE in frontend/src/lib/print/layout.js)
 SCENE_RE = re.compile(r"^\s*(\*\s*\*\s*\*|⁂|\*|-{3,}|~)\s*$")
+SHEET_PX = 19  # the sheet's usual letter: a size chosen there is relative to it
 SCENE_MARKS = {"asterism": "* * *", "ornament": "✦"}
 
 
@@ -121,6 +123,73 @@ def _paragraphs(text, scene=None):
 
 def _text_block(text, scene=None):
     return _paragraphs(text, scene)
+
+
+def _run_html(text, style):
+    out = escape(text)
+    for flag, tag in (("s", "s"), ("u", "u"), ("i", "em"), ("b", "strong")):
+        if style.get(flag):
+            out = f"<{tag}>{out}</{tag}>"
+    css = []
+    if style.get("c"):
+        css.append(f"color: {style['c']}")
+    if style.get("f") in epub_css.DESIGN_STACKS:
+        css.append(f"font-family: {epub_css.DESIGN_STACKS[style['f']]}".replace('"', "'"))
+    if style.get("z"):
+        css.append(f"font-size: {style['z'] / SHEET_PX:.2f}em")
+    return f'<span style="{escape("; ".join(css))}">{out}</span>' if css else out
+
+
+def _rich_paragraphs(paragraphs, lines, scene):
+    """The formatted sheet (services/rich_blocks) as XHTML: boxes around quotes around lists around lines."""
+    rows, gap = [], False
+    for p, line in zip(paragraphs, lines):
+        if not line.strip():
+            gap = True
+            continue
+        rows.append((p, line, gap))
+        gap = False
+
+    def one(p, line, gap):
+        if scene and p["k"] == "p" and SCENE_RE.match(line):
+            return scene
+        inner = "".join(_run_html(t, st) for t, st in p["r"])
+        if p["k"] in ("h2", "h3"):
+            tag = "h2" if p["k"] == "h2" else "h3"
+            cls = ["sheet-head"]
+        else:
+            tag, cls = "p", ["sheet"]
+        if p.get("a"):
+            cls.append(f"al-{p['a']}")
+        if p.get("in"):
+            cls.append("in")
+        if p.get("sp"):
+            cls.append("sp")
+        if gap:
+            cls.append("gap")
+        return f'<{tag} class="{" ".join(cls)}">{inner}</{tag}>'
+
+    def lists(group):
+        out = []
+        for key, items in groupby(group, key=lambda r: (r[0].get("li"), r[0].get("ln"))):
+            items = list(items)
+            if not key[0]:
+                out.extend(one(*r) for r in items)
+                continue
+            start = f' start="{items[0][0].get("n")}"' if key[0] == "ol" and items[0][0].get("n", 1) != 1 else ""
+            out.append(f"<{key[0]}{start}>" + "".join(f"<li>{one(*r)}</li>" for r in items) + f"</{key[0]}>")
+        return "\n".join(out)
+
+    def quotes(group):
+        return "\n".join(f"<blockquote>{lists(list(g))}</blockquote>" if quoted else lists(list(g))
+                         for quoted, g in groupby(group, key=lambda r: bool(r[0].get("q"))))
+
+    return "\n".join(f'<div class="boxed">{quotes(list(g))}</div>' if box else quotes(list(g))
+                     for box, g in groupby(rows, key=lambda r: r[0].get("box")))
+
+
+def _used_fonts(book):
+    return {st["f"] for ch in book["chapters"] for b in ch["blocks"] for p in b.get("rich") or [] for _t, st in p["r"] if st.get("f")}
 
 
 def _cover_svg(book, ed):
@@ -251,7 +320,10 @@ def build_epub(book, load_media, dest_path, identifier=None):
         blocks = []
         for b in ch["blocks"]:
             if b["type"] == "text":
-                blocks.append(_text_block(b["text"], scene))
+                if b.get("rich"):
+                    blocks.append(_rich_paragraphs(b["rich"], b["text"].split("\n"), scene))
+                else:
+                    blocks.append(_text_block(b["text"], scene))
             elif b["type"] == "break":
                 blocks.append('<div class="page-break"></div>')
             elif b["type"] == "image":
@@ -318,12 +390,13 @@ def build_epub(book, load_media, dest_path, identifier=None):
     def font_href(fname):
         return f"fonts/{fname}"
 
-    for fam in epub_css.edition_families(ed):
+    families = epub_css.edition_families(ed, _used_fonts(book))
+    for fam in families:
         for fname, _w, _s in epub_css.FONT_FILES[fam]:
             with open(os.path.join(epub_css.FONT_DIR, fname), "rb") as fh:
                 files[f"fonts/{fname}"] = fh.read()
             manifest.append((f"f-{fname.split('.')[0].lower()}", f"fonts/{fname}", "font/ttf", ""))
-    files["style.css"] = (epub_css.font_faces(ed, font_href) + "\n" + epub_css.edition_css(ed) + "\n" + epub_css.design_css(design)).encode("utf-8")
+    files["style.css"] = (epub_css.font_faces(ed, font_href, families) + "\n" + epub_css.edition_css(ed) + "\n" + epub_css.design_css(design)).encode("utf-8")
     manifest.append(("css", "style.css", "text/css", ""))
 
     # package document
