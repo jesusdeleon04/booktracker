@@ -12,6 +12,7 @@ import BookManager from '../../components/studio/BookManager'
 import BookShelf from '../../components/studio/BookShelf'
 import ChapterList from '../../components/studio/ChapterList'
 import BookLook from '../../components/studio/BookLook'
+import TypewriterBase from '../../components/studio/TypewriterBase'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
@@ -169,15 +170,18 @@ export default function Studio() {
 
       {resumeWriting && !q && !cat && (
         <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-12 grid items-center gap-6 md:grid-cols-[1fr_auto]">
-          <Link to={`/estudio/escrito/${resume.id}`} className="manuscript group relative block overflow-hidden rounded-[4px] px-6 py-6 shadow-[0_24px_50px_-28px_rgba(0,0,0,0.85)] md:px-10">
-            <p className="typed mb-3 text-[11px] font-bold tracking-[0.16em] uppercase opacity-60">Continúa donde lo dejaste · {displayTitle(resumeWriting)}</p>
-            <p className="typed relative max-h-[7.5em] overflow-hidden text-[15px] leading-[1.85] whitespace-pre-line">
-              {resume.before.length >= 260 ? '…' : ''}
-              {resume.before}
-              <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-[var(--ribbon)]" />
-            </p>
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[var(--sheet)] to-transparent" />
-          </Link>
+          <div className="relative">
+            <Link to={`/estudio/escrito/${resume.id}`} className="manuscript tw-sheet group relative mx-6 block overflow-hidden rounded-t-[4px] px-6 pt-6 pb-12 shadow-[0_24px_50px_-28px_rgba(0,0,0,0.85)] sm:mx-10 md:px-10">
+              <p className="typed mb-3 text-[11px] font-bold tracking-[0.16em] uppercase opacity-60">Continúa donde lo dejaste · {displayTitle(resumeWriting)}</p>
+              <p className="typed relative max-h-[7.5em] overflow-hidden text-[15px] leading-[1.85] whitespace-pre-line">
+                {resume.before.length >= 260 ? '…' : ''}
+                {resume.before}
+                <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-[var(--ribbon)]" />
+              </p>
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[var(--sheet)] to-transparent" />
+            </Link>
+            <TypewriterBase />
+          </div>
           <button className="btn btn-ink h-12 px-6" onClick={() => navigate(`/estudio/escrito/${resume.id}`)}>
             Seguir escribiendo <ArrowRight size={16} />
           </button>
