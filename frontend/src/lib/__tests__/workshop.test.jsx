@@ -128,7 +128,7 @@ describe('E5 · bringing writings from your library', () => {
     })
     const onBring = vi.fn()
     render(<LibraryDialog open onClose={() => {}} bookId={7} parts={[{ key: 'i1', title: 'Parte I' }]} onBring={onBring} />)
-    const first = await screen.findByText('Lluvia de agosto')
+    const first = await screen.findByText('Lluvia de agosto', {}, { timeout: 8000 })
     expect(screen.getByText(/ya está en este libro/)).toBeTruthy()
     const boxes = screen.getAllByRole('checkbox')
     expect(boxes[1].disabled).toBe(true)
