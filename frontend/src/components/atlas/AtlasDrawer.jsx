@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { X } from 'lucide-react'
 import { atlasApi } from '../../lib/atlas/api'
 import { OriginTag } from './Origin'
+import QuickNote, { shortNote } from './QuickNote'
 import './drawer.css'
 
 const TABS = [
@@ -23,7 +24,6 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
   const [q, setQ] = useState('')
   const [found, setFound] = useState([])
   const [quotes, setQuotes] = useState({})
-  const [note, setNote] = useState('')
   const [msg, setMsg] = useState('')
   useEffect(() => {
     let live = true
@@ -50,13 +50,6 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
     setQuotes((m) => ({ ...m, [id]: res.evidence || [] }))
   }
   const go = (qt) => (Number(qt.writingId) === Number(writingId) ? onSelectRange?.(qt.start, qt.end) : onJump?.(qt.writingId, qt.start, qt.end))
-  const send = async (e) => {
-    e.preventDefault()
-    if (!book || !note.trim()) return
-    await atlasApi.inbox(book, note.trim())
-    setMsg(`«${note.trim()}» espera en el buzón del Atlas.`)
-    setNote('')
-  }
   return (
     <aside className="studio-chrome atlas-drawer" aria-label="Atlas de este libro">
       <div className="flex items-center gap-2">
@@ -132,10 +125,16 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
           </>
         )}
       </div>
-      <form className="atlas-drawer-inbox" onSubmit={send}>
-        <input className="field min-w-0 flex-1" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Al buzón del Atlas…" aria-label="Buzón rápido del Atlas" disabled={!book} />
-        <button type="submit" className="btn btn-sm" disabled={!book || !note.trim()}>Guardar</button>
-      </form>
+      <QuickNote
+        compact
+        label="Buzón rápido del Atlas"
+        placeholder="Al buzón del Atlas…"
+        disabled={!book}
+        onSave={async (text, media) => {
+          await (media.length ? atlasApi.inbox(book, text, media) : atlasApi.inbox(book, text))
+          setMsg(`«${shortNote(text)}» espera en el buzón del Atlas.`)
+        }}
+      />
       <p className="text-xs text-ink-2" role="status" aria-live="polite">{msg}</p>
     </aside>
   )

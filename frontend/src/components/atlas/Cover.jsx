@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { OriginLegend } from './Origin'
+import QuickNote, { shortNote } from './QuickNote'
 
 const ICONS = {
   personajes: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>',
@@ -106,16 +107,7 @@ export function CelestialChart({ counts, findings = 0, onOpen }) {
  * the seven category plates, the quick inbox and the reminder of how the Atlas works.
  */
 export default function Cover({ title, counts, findings = 0, inboxCount = 0, analyzed = true, poetry = null, onOpen, onInbox, onAnalyze, onFindings }) {
-  const [note, setNote] = useState('')
   const [sent, setSent] = useState('')
-  const send = async (e) => {
-    e.preventDefault()
-    const text = note.trim()
-    if (!text) return
-    await onInbox?.(text)
-    setNote('')
-    setSent(text)
-  }
   const total = CATEGORIES.reduce((n, c) => n + (c.key === 'relaciones' ? 0 : counts[c.key] || 0), 0)
   return (
     <section aria-label="Portada del Atlas">
@@ -160,20 +152,16 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
         })}
       </div>
       {poetry?.isPoetry && <PoemsTable poetry={poetry} />}
-      <form className="atlas-inbox" onSubmit={send}>
-        <label className="atlas-eyebrow" htmlFor="atlas-inbox">
-          Buzón rápido{inboxCount ? ` · ${inboxCount} por ordenar` : ''}
-        </label>
-        <div className="atlas-inbox-row">
-          <input id="atlas-inbox" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="Una idea, un nombre, una duda…" />
-          <button type="submit" className="atlas-btn is-primary" disabled={!note.trim()}>
-            Guardar
-          </button>
-        </div>
-        <p className="atlas-hint" role="status" aria-live="polite">
-          {sent ? `«${sent}» espera en Notas.` : 'Se guarda como nota sin tipo; la ordenas cuando quieras.'}
-        </p>
-      </form>
+      <QuickNote
+        label={`Buzón rápido${inboxCount ? ` · ${inboxCount} por ordenar` : ''}`}
+        onSave={async (text, media) => {
+          await (media.length ? onInbox?.(text, media) : onInbox?.(text))
+          setSent(`«${shortNote(text)}» espera en Notas.`)
+        }}
+      />
+      <p className="atlas-hint" role="status" aria-live="polite">
+        {sent || 'Se guarda como nota sin tipo; la ordenas cuando quieras.'}
+      </p>
       <div className="atlas-note">Texto de tu libro → propuestas del Atlas → tu decisión. Lo que edites queda fijo y el Atlas no lo pisa.</div>
     </section>
   )

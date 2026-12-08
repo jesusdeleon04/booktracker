@@ -12,6 +12,7 @@ from flask import Blueprint, Response, request, send_file
 from models import StudioAudio, Writing, db
 from services import book_files as files
 from services import studio_audio as svc
+from services.atlas_media import atlas_notes_using
 from services.serializers import iso
 from services.users import bearer_token, current_user
 
@@ -36,7 +37,8 @@ def _storage():
 def used_by(user_id, token):
     """How many of the writer's writings place this audio (a marker line holds its token)."""
     # a trashed writing may come back: its audio is still in use
-    return Writing.query.execution_options(include_trashed=True).filter(Writing.user_id == user_id, Writing.content.contains(f"[[audio:{token}")).count()
+    writings = Writing.query.execution_options(include_trashed=True).filter(Writing.user_id == user_id, Writing.content.contains(f"[[audio:{token}")).count()
+    return writings + atlas_notes_using(user_id, token)
 
 
 def _dict(row, used=None):

@@ -3,6 +3,7 @@ import { atlasApi } from '../../lib/atlas/api'
 import { label, values } from '../../lib/atlas/vocab'
 import { Method, OriginTag, SyncTag } from './Origin'
 import { ProposalNote } from './Proposal'
+import { NoteMedia } from './QuickNote'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 export const kindLabel = (k) => KIND[k] || k
@@ -151,7 +152,8 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
           </div>
           <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
           <div className="atlas-sec">Notas del autor</div>
-          <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={4} maxLength={20000} style={{ width: '100%' }} />
+          <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={Math.min(16, Math.max(4, Math.ceil(notes.length / 60)))} maxLength={20000} style={{ width: '100%' }} />
+          <NoteMedia items={e.attrs?.adjuntos} />
           <div className="atlas-sec">Otros nombres</div>
           {(e.aliases || []).map((a) => (
             <div key={a.id} className="atlas-rel">
