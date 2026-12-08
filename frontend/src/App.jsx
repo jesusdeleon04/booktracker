@@ -28,6 +28,7 @@ const StudioBook = lazy(() => import('./pages/studio/BookSheet'))
 const StudioChapter = lazy(() => import('./pages/studio/BookChapter'))
 const Studio = lazy(() => import('./pages/studio/Studio'))
 const StudioEditor = lazy(() => import('./pages/studio/Editor'))
+const StudioAtlas = lazy(() => import('./pages/studio/Atlas'))
 const Poetry = lazy(() => import('./pages/poetry/Poetry'))
 const PoetrySearch = lazy(() => import('./pages/poetry/PoetrySearch'))
 const PoemView = lazy(() => import('./pages/poetry/PoemView'))
@@ -148,6 +149,7 @@ export default function App() {
         <Route path="/estudio/escrito/:id" element={<StudioEditor />} />
         <Route path="/estudio/libro/:categoryId" element={<StudioBook />} />
         <Route path="/estudio/libro/:bookId/escrito/:id" element={<StudioChapter />} />
+        <Route path="/estudio/libro/:bookId/atlas/:vista?" element={<StudioAtlas />} />
         <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         <Route element={<AppShell />}>

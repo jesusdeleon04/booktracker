@@ -19,7 +19,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 6 | Sincronización de citas: reanclaje, papelera, huérfanos, fuera del libro, bandeja de huérfanos, impacto al borrar el libro | `47ed9a6` | la misma ejecución: 428 pasan, 6 omitidos |
 | P1 | Motor métrico (frontend/src/lib/metrics) | `04aef94` | pytest: test_metrics_cases pasa (en las 428); vitest: 29 del motor |
 | P2 | Rimas, estrofas y forma estimada | `2697c7e` | vitest: 9 de estrofas |
-| P3 | Pestaña «Verso», cómputo al margen, worker | ver `git log` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
+| P3 | Pestaña «Verso», cómputo al margen, worker | `4fddc76` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
+| 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | ver `git log` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -94,3 +95,14 @@ P2 (`stanza.js`): rima consonante primero y asonante después con `rhymeOf` (sin
 P3: pestaña «Verso» en la revisión (`VersePanel.jsx`: resumen, forma con confianza y método, esquema por estrofa, detalle por verso con sílabas, sinalefas ‿, rango, lecturas alternativas y mapa de acentos; debajo, rimas y sinónimos de siempre), cómputo al margen como capa aparte (`VerseMargin.jsx`, Ctrl+Mayús+M, apagado por defecto), caché por verso (solo se recalcula lo que cambió) y worker para poemas de 300 versos o más. La pestaña aparece si el libro es poesía o poemario, si el escrito es un poema o si se activa el cómputo al margen. Ningún componente nuevo puede cambiar el texto (test).
 
 Cambios en archivos existentes (P3): `ProofPanel.jsx` (tercera pestaña), `proof.css`, `copy.js` (textos), `Editor.jsx` (atajo, capa del margen, `onFocusLine`).
+
+## Fase 7 · Base de la interfaz del Atlas
+
+- Ruta `/estudio/libro/:bookId/atlas/:vista?` (`frontend/src/App.jsx`, página `pages/studio/Atlas.jsx`, cargada aparte).
+- `frontend/src/lib/atlas/`: `vocab.js` (copia de `vocab.json`; un test los compara valor por valor), `api.js`, `sky.js` (geometría de la carta celeste: siete esferas cuya órbita crece con lo que guarda cada categoría en escala logarítmica, heptagrama {7/2}, anillo graduado, capas de estrellas con semilla).
+- `frontend/src/components/atlas/`: `Sky.jsx` (bóveda con tres capas de estrellas y paralaje leve, nebulosas ámbar y violeta bajo el texto, grano de aguafuerte con un `feTurbulence`), `Cover.jsx` (portada celeste y buzón rápido), `Cards.jsx` (lista y ficha con retrato grabado, notas, alias, citas y relaciones; Aceptar, Descartar, Mover, Activar semilla, Fijar/Soltar), `Trays.jsx` (bandeja de hallazgos con Aceptar/Editar/Posponer/Descartar y filtros Todo / Solo lo mío y confirmado / Sin confirmar; bandeja de huérfanos), `Origin.jsx` (etiquetas exactas de origen y estado, método en Courier Prime), `atlas.css` (todo bajo `.atlas-root`: obsidiana, tiza, ámbar y violeta, filetes y esquinas de tratado, `prefers-reduced-motion`).
+- La vista de lista es la equivalente en el móvil de cada vista gráfica.
+
+Desviaciones:
+- La bandeja de huérfanos ofrece Conservar y Desvincular; «Reasignar» existe en la API y necesita elegir un pasaje en el texto: llega con el cajón de la máquina de escribir (Fase 9).
+- Las capturas a 1280 y 375 px se hacen al cerrar la Fase 8, con las vistas gráficas ya dibujadas.
