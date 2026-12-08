@@ -76,28 +76,19 @@ export const useStudio = create((set, get) => ({
       toast(err.message, { tone: 'error' })
       return false
     }
-    toast(`«${full?.title || 'Sin título'}» se ha eliminado.`, {
+    toast(`«${full?.title || 'Sin título'}» está en la papelera.`, {
       duration: 9000,
-      action: full
-        ? {
-            label: 'Deshacer',
-            run: async () => {
-              const restored = await studioApi.create({
-                title: full.title,
-                content: full.content,
-                description: full.description,
-                categoryId: full.categoryId,
-                kind: full.kind,
-                tags: full.tags,
-                status: full.status,
-                coverImageId: full.cover?.id,
-                caret: full.caret,
-              })
-              get().upsertWriting(restored)
-              toast('Escrito restaurado.', { tone: 'success' })
-            },
+      action: {
+        label: 'Deshacer',
+        run: async () => {
+          try {
+            get().upsertWriting(await studioApi.restore(id))
+            toast('Escrito recuperado.', { tone: 'success' })
+          } catch (err) {
+            toast(err.message, { tone: 'error' })
           }
-        : undefined,
+        },
+      },
     })
     return true
   },

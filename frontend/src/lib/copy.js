@@ -206,7 +206,7 @@ export const studio = {
   deleteMessage: (title, books = []) => {
     const names = books.map((b) => `«${b.name}»${b.guest ? ' (invitado)' : ''}`)
     const where = names.length === 0 ? 'No está en ningún libro.' : `Desaparecerá también de ${names.length === 1 ? 'este libro' : 'estos libros'}: ${names.join(', ')}.`
-    return `«${title}» se borrará de tu estudio. ${where} Las copias ya publicadas o enviadas no cambian. Podrás deshacerlo durante unos segundos.`
+    return `«${title}» irá a la papelera. ${where} Las copias ya publicadas o enviadas no cambian. Podrás recuperarlo durante 30 días.`
   },
 }
 
@@ -867,4 +867,21 @@ export const rhymes = {
   method: 'regla: rima · palabras del diccionario',
   empty: 'Escribe un verso y pon el cursor en él.', none: 'No encontramos rimas para esta palabra.', loading: 'Buscando rimas…', failed: 'No se pudieron buscar las rimas.',
   copy: (w) => `Copiar «${w}»`, copied: (w) => `«${w}» copiada: pégala donde quieras.`, more: 'Ver más',
+}
+
+export const trash = {
+  open: 'Papelera', title: 'Papelera', close: 'Cerrar',
+  intro: (d) => `Los escritos eliminados se guardan ${d} días. Después se borran solos.`,
+  empty: 'La papelera está vacía.', loading: 'Mirando la papelera…', failed: 'No se pudo completar. Prueba de nuevo.',
+  left: (n) => (n <= 1 ? 'Se borra hoy o mañana' : `Quedan ${n} días`),
+  restore: 'Recuperar', restored: (t) => `«${t}» ha vuelto a tu estudio.`,
+  erase: 'Borrar del todo', eraseTitle: '¿Borrar del todo?', eraseMessage: (t) => `«${t}» y sus versiones se borran para siempre. No se puede deshacer.`,
+  emptyAll: 'Vaciar la papelera', emptyTitle: '¿Vaciar la papelera?', emptyMessage: (n) => `${n === 1 ? '1 escrito y sus versiones se borran' : `${n} escritos y sus versiones se borran`} para siempre. No se puede deshacer.`,
+  untitled: 'Sin título',
+}
+
+export const elsewhere = {
+  changed: 'Este escrito cambió en otro dispositivo o pestaña.',
+  load: 'Traer los cambios', later: 'Seguir con lo mío',
+  trashed: 'Este escrito se movió a la papelera desde otro dispositivo.', back: 'Recuperarlo',
 }

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowRight, Feather, Search, TriangleAlert } from 'lucide-react'
+import { Trash2, ArrowRight, Feather, Search, TriangleAlert } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import WritingCard from '../../components/studio/WritingCard'
@@ -15,6 +15,8 @@ import BookLook from '../../components/studio/BookLook'
 import TypewriterBase from '../../components/studio/TypewriterBase'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
+import TrashDialog from '../../components/studio/TrashDialog'
+import { trash as trashCopy } from '../../lib/copy'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
 import { shelf as shelfCopy, studio as copy } from '../../lib/copy'
@@ -62,6 +64,7 @@ export default function Studio() {
   const load = useStudio((s) => s.load)
   const patchWriting = useStudio((s) => s.patchWriting)
   const removeWriting = useStudio((s) => s.removeWriting)
+  const [trashOpen, setTrashOpen] = useState(false)
   const reorder = useStudio((s) => s.reorder)
   const createCategory = useStudio((s) => s.createCategory)
   const toast = useStore((s) => s.toast)
@@ -161,6 +164,9 @@ export default function Studio() {
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary h-12 px-6 text-base" onClick={() => navigate('/estudio/escrito/nuevo')}>
             <Feather size={18} /> Nuevo escrito
+          </button>
+          <button className="btn h-12" onClick={() => setTrashOpen(true)}>
+            <Trash2 size={16} /> {trashCopy.open}
           </button>
         </div>
       </header>
@@ -347,6 +353,7 @@ export default function Studio() {
         danger
         onConfirm={() => removeWriting(toDelete.id)}
       />
+      {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
     </div>
   )
 }

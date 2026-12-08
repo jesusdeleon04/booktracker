@@ -147,12 +147,15 @@ def test_used_by_counts_writings_and_blocks_deleting_what_is_in_use(client):
     r = client.delete(f"/api/studio/audio/{aud['id']}")
     assert r.status_code == 409 and r.get_json()["usedBy"] == 2
     assert client.delete(f"/api/studio/images/{img['id']}").status_code == 409
-    # deleting a writing never deletes a medium (the undo toast recreates it and needs it)
+    # deleting a writing never deletes a medium: in the trash it may come back, so it still counts
     assert client.delete(f"/api/studio/writings/{a['id']}").status_code == 200
+    assert d(client.get("/api/studio/audio"))[0]["usedBy"] == 2
+    assert client.delete(f"/api/studio/trash/{a['id']}").status_code == 200
     assert d(client.get("/api/studio/audio"))[0]["usedBy"] == 1
     assert client.get(aud["url"]).status_code == 200
     assert d(client.get("/api/studio/images"))[0]["usedBy"] == 0
     assert client.delete(f"/api/studio/writings/{b['id']}").status_code == 200
+    assert client.delete("/api/studio/trash").status_code == 200
     assert client.delete(f"/api/studio/audio/{aud['id']}").status_code == 200  # unused now
     assert client.get(aud["url"]).status_code == 404
     assert not os.path.isfile(os.path.join(audio_svc.LOCAL_ROOT, *aud["url"].split("/")[-1:]))

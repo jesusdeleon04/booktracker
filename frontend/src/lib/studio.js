@@ -8,6 +8,11 @@ export const studioApi = {
   create: (data) => api.post('/studio/writings', data),
   patch: (id, data) => api.patch(`/studio/writings/${id}`, data),
   remove: (id) => api.del(`/studio/writings/${id}`),
+  state: (id) => api.get(`/studio/writings/${id}/state`),
+  trash: () => api.get('/studio/trash'),
+  restore: (id) => api.post(`/studio/trash/${id}/restore`),
+  erase: (id) => api.del(`/studio/trash/${id}`),
+  emptyTrash: () => api.del('/studio/trash'),
   order: (ids) => api.post('/studio/order', { ids }),
   // A book is what the server still calls a category (same id): these are the book routes, twins of the older ones.
   createCategory: (data) => api.post('/studio/books', data),

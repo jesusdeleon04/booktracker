@@ -28,7 +28,7 @@ def _add_missing_columns():
 
     upgrades = {
         "studio_writings": {"client_key": "VARCHAR(64)", "inspiration": "TEXT", "kind": "VARCHAR(24)", "tags": "TEXT",
-                            "status": "VARCHAR(12) NOT NULL DEFAULT 'draft'"},
+                            "status": "VARCHAR(12) NOT NULL DEFAULT 'draft'", "content_rich": "TEXT", "deleted_at": "TIMESTAMP"},
         "studio_books": {"kind": "VARCHAR(24)", "state": "VARCHAR(16)", "extra": "TEXT", "work_id": "INTEGER"},
         "book_copies": {"look": "TEXT", "design": "TEXT", "meta": "TEXT"},
         "users": {"supabase_uid": "VARCHAR(40)", "email": "VARCHAR(255)"},

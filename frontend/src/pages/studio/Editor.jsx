@@ -53,7 +53,7 @@ import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
 import FindBar from '../../components/studio/find/FindBar'
 import '../../components/studio/book/book-strip.css'
-import { find as findCopy, rich as richCopy, proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
+import { elsewhere as awayCopy, find as findCopy, rich as richCopy, proof as proofCopy, reference as referenceCopy, studioBook as bookCopy, versions as versionsCopy } from '../../lib/copy'
 
 const RichSheet = lazy(() => import('../../components/studio/rich/RichSheet'))
 const AnthologyPanel = lazy(() => import('../../components/poetry/AnthologyPanel'))
@@ -247,6 +247,8 @@ export default function StudioEditor() {
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
   const [bookKind, setBookKind] = useState('')
+  const [away, setAway] = useState(null) // { trashed, version }: it changed somewhere else
+  const ignoredAway = useRef(0)
   const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
@@ -726,6 +728,72 @@ export default function StudioEditor() {
     }
   }, [writeLocalNow])
 
+  // ── the same writing on another device ─────────────────────────────────
+  // Asked now and then while the sheet is in view, and when the writer comes back to it.
+  useEffect(() => {
+    setAway(null)
+    if (phase !== 'ready') return
+    let live = true
+    const look = async () => {
+      const id = idRef.current
+      if (!id || inflight.current || deletedRef.current || document.visibilityState !== 'visible' || !navigator.onLine) return
+      try {
+        const s = await studioApi.state(id)
+        if (!live || idRef.current !== id || inflight.current) return
+        if (s.trashed) setAway({ trashed: true })
+        else if (s.version > versionRef.current && s.version !== ignoredAway.current) setAway({ version: s.version })
+        else setAway(null)
+      } catch {
+        /* asking again later */
+      }
+    }
+    const timer = setInterval(look, 20000)
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      live = false
+      clearInterval(timer)
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [phase, routeId])
+
+  // bring the other text in; whatever was here and not saved is kept as a version of the server's first
+  const bringChanges = async () => {
+    const id = idRef.current
+    try {
+      const w = await studioApi.get(id)
+      const mine = docRef.current
+      if (mine && sentRef.current && !sameDoc(mine, sentRef.current)) {
+        setNotice({ kind: 'conflict', server: w }) // unsaved words here: the writer chooses
+        setSave((s) => ({ ...s, status: 'conflict' }))
+      } else {
+        clearTimeout(timers.current.debounce)
+        versionRef.current = w.version
+        sentRef.current = pick(w)
+        docRef.current = shaped(pick(w))
+        sentRef.current = { ...sentRef.current, contentRich: docRef.current.contentRich }
+        setDoc(docRef.current)
+        history.current.reset()
+        setSheetKey((k) => k + 1)
+        drafts.clear(id)
+        setSave({ status: 'saved', at: null })
+      }
+      setAway(null)
+    } catch (err) {
+      toast(err.message, { tone: 'error' })
+    }
+  }
+  const bringBack = async () => {
+    try {
+      await studioApi.restore(idRef.current)
+      setAway(null)
+      schedule(300)
+    } catch (err) {
+      toast(err.message, { tone: 'error' })
+    }
+  }
+
   // ── focus mode ──────────────────────────────────────────────────────────
   const toggleFocus = useCallback(async (on) => {
     const next = on ?? !document.documentElement.classList.contains('studio-focusing')
@@ -1171,6 +1239,33 @@ export default function StudioEditor() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {away && !notice && (
+          <div className="studio-chrome mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-accent/40 bg-accent-soft px-4 py-3 text-sm" role="status">
+            <Info size={16} className="text-accent" />
+            <span className="flex-1">{away.trashed ? awayCopy.trashed : awayCopy.changed}</span>
+            {away.trashed ? (
+              <button className="btn btn-primary btn-sm" onClick={bringBack}>
+                {awayCopy.back}
+              </button>
+            ) : (
+              <>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    ignoredAway.current = away.version
+                    setAway(null)
+                  }}
+                >
+                  {awayCopy.later}
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={bringChanges}>
+                  {awayCopy.load}
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {inBook && <BookStrip bookId={inBook} writingId={idRef.current} />}
 

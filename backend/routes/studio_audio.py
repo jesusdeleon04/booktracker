@@ -35,7 +35,8 @@ def _storage():
 
 def used_by(user_id, token):
     """How many of the writer's writings place this audio (a marker line holds its token)."""
-    return Writing.query.filter(Writing.user_id == user_id, Writing.content.contains(f"[[audio:{token}")).count()
+    # a trashed writing may come back: its audio is still in use
+    return Writing.query.execution_options(include_trashed=True).filter(Writing.user_id == user_id, Writing.content.contains(f"[[audio:{token}")).count()
 
 
 def _dict(row, used=None):

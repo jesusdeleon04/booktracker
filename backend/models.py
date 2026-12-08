@@ -254,6 +254,7 @@ class Writing(db.Model):
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now)  # set explicitly (caret moves don't count)
     last_written_at = db.Column(db.DateTime, default=_now)  # last change to the text itself
+    deleted_at = db.Column(db.DateTime)  # in the trash since; services/trash.py hides it everywhere
 
 
 # Social tables live in their own module; importing it here registers them with the

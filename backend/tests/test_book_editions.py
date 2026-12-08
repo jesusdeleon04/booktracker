@@ -105,6 +105,7 @@ def test_a_full_list_drops_automatic_snapshots_never_the_saved_ones(app, c):
     assert c.post(ANA, url, json={}).status_code == 409
     assert count(app, WritingSnapshot) == 30
     data(c.delete(ANA, f"/api/studio/writings/{w['id']}"))
+    assert c.delete(ANA, f"/api/studio/trash/{w['id']}").status_code == 200  # for good
     assert count(app, WritingSnapshot) == 0
 
 

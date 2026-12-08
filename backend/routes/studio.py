@@ -29,6 +29,7 @@ from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
 from services.studio_blocks import clean_rich, count_words, media_tokens, remap_tokens, strip_media
 from services.serializers import iso
+from services import trash
 from services.users import current_user
 
 from .common import fail, ok
@@ -437,17 +438,68 @@ def writing_books(writing_id):
 
 @bp.delete("/api/studio/writings/<int:writing_id>")
 def delete_writing(writing_id):
-    """Deletes the writing: it leaves every book it is in. Published and gifted copies are frozen and do not change."""
+    """To the trash: it leaves every book and list, and can come back for 30 days with its place and versions.
+    Published and gifted copies are frozen and do not change."""
     user = current_user()
     w = _get_writing(writing_id)
     if not w:
         return fail("Escrito no encontrado.", 404)
     books = _books_of(user, w)
-    BookItem.query.filter_by(user_id=user.id, writing_id=w.id).delete(synchronize_session=False)
-    WritingSnapshot.query.filter_by(writing_id=w.id).delete(synchronize_session=False)
-    db.session.delete(w)
+    w.deleted_at = datetime.utcnow()
     db.session.commit()
     return ok({"id": writing_id, "books": books})
+
+
+@bp.get("/api/studio/writings/<int:writing_id>/state")
+def writing_state(writing_id):
+    """What an open sheet asks now and then: did this writing change somewhere else?"""
+    w = trash.everything().filter_by(id=writing_id, user_id=current_user().id).first()
+    if not w:
+        return fail("Escrito no encontrado.", 404)
+    return ok({"version": w.version, "updatedAt": iso(w.updated_at), "trashed": w.deleted_at is not None})
+
+
+@bp.get("/api/studio/trash")
+def list_trash():
+    user = current_user()
+    trash.purge(user.id)
+    names = {c.id: c.name for c in StudioCategory.query.filter_by(user_id=user.id).all()}
+    now = datetime.utcnow()
+    return ok({"days": trash.DAYS, "writings": [
+        {"id": w.id, "title": w.title or "", "words": w.word_count or 0, "excerpt": _excerpt(w.content),
+         "book": names.get(w.category_id, ""), "deletedAt": iso(w.deleted_at),
+         "daysLeft": max(0, trash.DAYS - (now - w.deleted_at).days)}
+        for w in trash.trashed(user.id).order_by(Writing.deleted_at.desc()).all()]})
+
+
+@bp.post("/api/studio/trash/<int:writing_id>/restore")
+def restore_trashed(writing_id):
+    w = trash.trashed(current_user().id).filter(Writing.id == writing_id).first()
+    if not w:
+        return fail("Ese escrito ya no está en la papelera.", 404)
+    w.deleted_at = None
+    w.updated_at = datetime.utcnow()
+    db.session.commit()
+    return ok(_full(w))
+
+
+@bp.delete("/api/studio/trash/<int:writing_id>")
+def erase_trashed(writing_id):
+    w = trash.trashed(current_user().id).filter(Writing.id == writing_id).first()
+    if not w:
+        return fail("Ese escrito ya no está en la papelera.", 404)
+    trash.erase(w)
+    db.session.commit()
+    return ok({"id": writing_id})
+
+
+@bp.delete("/api/studio/trash")
+def empty_trash():
+    rows = trash.trashed(current_user().id).all()
+    for w in rows:
+        trash.erase(w)
+    db.session.commit()
+    return ok({"erased": len(rows)})
 
 
 @bp.post("/api/studio/order")
@@ -613,10 +665,10 @@ def list_images():
     user = current_user()
     imgs = StudioImage.query.filter_by(user_id=user.id).order_by(StudioImage.created_at.desc()).all()
     used = {}
-    for w in Writing.query.filter(Writing.user_id == user.id, Writing.cover_image_id.isnot(None)).all():
+    for w in trash.everything().filter(Writing.user_id == user.id, Writing.cover_image_id.isnot(None)).all():
         used[w.cover_image_id] = used.get(w.cover_image_id, 0) + 1
     placed = {}  # token -> writings that hold it as a picture inside the text
-    for (content,) in db.session.query(Writing.content).filter(Writing.user_id == user.id, Writing.content.contains("[[imagen:")).all():
+    for (content,) in db.session.query(Writing.content).execution_options(include_trashed=True).filter(Writing.user_id == user.id, Writing.content.contains("[[imagen:")).all():
         for token in set(media_tokens(content, "imagen")):
             placed[token] = placed.get(token, 0) + 1
     return ok([{**_image_dict(i), "usedBy": used.get(i.id, 0) + placed.get(i.token, 0)} for i in imgs])
@@ -699,8 +751,8 @@ def delete_image(image_id):
     img = StudioImage.query.filter_by(id=image_id, user_id=user.id).first()
     if not img:
         return fail("Imagen no encontrada.", 404)
-    covers = Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).count()
-    placed = Writing.query.filter(Writing.user_id == user.id, Writing.content.contains(f"[[imagen:{img.token}")).count() if img.token else 0
+    covers = trash.everything().filter_by(user_id=user.id, cover_image_id=img.id).count()
+    placed = trash.everything().filter(Writing.user_id == user.id, Writing.content.contains(f"[[imagen:{img.token}")).count() if img.token else 0
     in_use = covers + placed
     if in_use and not request.args.get("force"):
         return fail(f"Esta imagen se usa en {in_use} escrito(s).", 409, usedBy=in_use)

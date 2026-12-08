@@ -224,6 +224,8 @@ def test_deleting_a_writing_says_where_it_was_and_leaves_every_book(app, c):
     data(put(c, b, {"baseVersion": 0, "items": [leaf(w)]}))
     gone = data(c.delete(ANA, f"/api/studio/writings/{w['id']}"))
     assert {x["id"] for x in gone["books"]} == {a, b}
+    assert data(c.get(ANA, f"/api/studio/books/{b}"))["items"] == []  # gone from view at once
+    data(c.delete(ANA, f"/api/studio/trash/{w['id']}"))  # and for good with the trash
     assert count(app, BookItem, writing_id=w["id"]) == 0
     assert data(c.get(ANA, f"/api/studio/books/{b}"))["chapters"] == []
 

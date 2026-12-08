@@ -1741,6 +1741,44 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261217120000_writing_trash",
+   "items": {
+    "table": {},
+    "column": {
+     "studio_writings.deleted_at": "timestamp without time zone | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
@@ -2246,6 +2284,7 @@
    "studio_writings.content_rich": "text | nulo=sí | defecto=—",
    "studio_writings.cover_image_id": "integer | nulo=sí | defecto=—",
    "studio_writings.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "studio_writings.deleted_at": "timestamp without time zone | nulo=sí | defecto=—",
    "studio_writings.description": "character varying(600) | nulo=sí | defecto=—",
    "studio_writings.id": "integer | nulo=no | defecto=nextval('studio_writings_id_seq'::regclass)",
    "studio_writings.inspiration": "text | nulo=sí | defecto=—",

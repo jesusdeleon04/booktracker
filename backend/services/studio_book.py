@@ -181,10 +181,11 @@ def _tree(user_id, category_id, row, rows=None, heads=None):
         elif r.kind == "matter":
             d.update({"matterKind": r.matter_kind or "custom", "zone": r.zone or "front", "body": r.body or ""})
         if depth < MAX_DEPTH:
-            d["children"] = [node(c, depth + 1) for c in kids.get(r.id, []) if c.id not in seen]
+            d["children"] = [node(c, depth + 1) for c in kids.get(r.id, []) if c.id not in seen and not (c.kind == "writing" and c.writing_id not in writings)]
         return d
 
-    return [node(r, 1) for r in kids.get(None, [])]
+    gone = lambda r: r.kind == "writing" and r.writing_id not in writings  # in the trash
+    return [node(r, 1) for r in kids.get(None, []) if not gone(r)]
 
 
 def sheet(user, category, author_default=""):
