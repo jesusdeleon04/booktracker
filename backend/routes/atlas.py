@@ -78,15 +78,19 @@ def create_entity(user, book):
 @bp.post(BASE + "/inbox")
 @_book_route
 def post_inbox(user, book):
-    return ok(store.inbox(user, book, _body()), 201)  # the quick inbox is being widened in another thread: left as it was
+    return ok(_with_scan(user, book, store.inbox(user, book, _body())), 201)
 
 
 def _with_scan(user, book, entity):
-    """Bloque 3: a card just added is looked for at once in what is already written (services/atlas_scan.py)."""
+    """Bloques 3 y 4: a card just added or renamed is looked for at once in what is already written (services/atlas_scan.py)."""
+    entity["scan"] = _scan(user, book, [entity["id"]]).get(entity["id"])
+    return entity
+
+
+def _scan(user, book, ids):
     from services import atlas_scan
 
-    entity["scan"] = atlas_scan.scan_entity(user.id, book.id, entity["id"])
-    return entity
+    return atlas_scan.after_change(user.id, book.id, ids)
 
 
 @bp.get(BASE + "/entities/<int:entity_id>/quotes")
@@ -129,13 +133,20 @@ def get_entity(user, book, entity_id):
 @bp.patch(BASE + "/entities/<int:entity_id>")
 @_book_route
 def patch_entity(user, book, entity_id):
-    return ok(store.update_entity(user, book, entity_id, _body()))
+    before = store.entity_row(user, book, entity_id).name
+    out = store.update_entity(user, book, entity_id, _body())
+    return ok(_with_scan(user, book, out) if out["name"] != before else out)  # a new name is looked for at once
 
 
 @bp.delete(BASE + "/entities/<int:entity_id>")
 @_book_route
 def delete_entity(user, book, entity_id):
-    return ok(store.remove(user, book, "entity", entity_id))
+    from services import atlas_scan
+
+    out = store.remove(user, book, "entity", entity_id)
+    atlas_scan.withdraw(book.id, entity_id)  # its unacted link proposals go with it
+    db.session.commit()
+    return ok(out)
 
 
 @bp.post(BASE + "/entities/<int:entity_id>/move")
@@ -147,25 +158,45 @@ def move_entity(user, book, entity_id):
 @bp.post(BASE + "/entities/<int:entity_id>/aliases")
 @_book_route
 def add_alias(user, book, entity_id):
-    return ok(store.add_alias(user, book, entity_id, _body()), 201)
+    out = store.add_alias(user, book, entity_id, _body())
+    return ok({**out, "scan": _scan(user, book, [entity_id]).get(entity_id)}, 201)
 
 
 @bp.delete(BASE + "/aliases/<int:alias_id>")
 @_book_route
 def delete_alias(user, book, alias_id):
-    return ok(store.remove_alias(user, book, alias_id))
+    from atlas_models import AtlasAlias
+
+    a = AtlasAlias.query.filter_by(book_id=book.id, id=alias_id).first()
+    out = store.remove_alias(user, book, alias_id)
+    if a is not None:
+        _scan(user, book, [a.entity_id])
+    return ok(out)
 
 
 @bp.post(BASE + "/aliases/<int:alias_id>/split")
 @_book_route
 def split_alias(user, book, alias_id):
-    return ok(store.split(user, book, alias_id), 201)
+    from atlas_models import AtlasAlias
+
+    a = AtlasAlias.query.filter_by(book_id=book.id, id=alias_id).first()
+    owner = a.entity_id if a is not None else None
+    out = store.split(user, book, alias_id)
+    _scan(user, book, [x for x in (owner, (out.get("created") or {}).get("id")) if x])
+    return ok(out, 201)
 
 
 @bp.post(BASE + "/entities/merge")
 @_book_route
 def merge_entities(user, book):
-    return ok(store.merge(user, book, _body()))
+    from services import atlas_scan
+
+    body = _body()
+    out = store.merge(user, book, body)
+    for gone in store.pick(body, "merge_ids", "mergeIds") or []:
+        atlas_scan.withdraw(book.id, gone)
+    _scan(user, book, [out["id"]])
+    return ok(out)
 
 
 # ── relations ───────────────────────────────────────────────────────────────

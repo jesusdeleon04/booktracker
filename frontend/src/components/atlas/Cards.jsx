@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
+import { useAtlasRevision } from '../../lib/atlas/revision'
 import { label, values } from '../../lib/atlas/vocab'
 import { Method, OriginTag, SyncTag } from './Origin'
 import { ProposalNote } from './Proposal'
@@ -46,6 +47,7 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
   const [e, setE] = useState(entity)
   const [quotes, setQuotes] = useState([])
   const [seen, setSeen] = useState(null)
+  const rev = useAtlasRevision(bookId)
   const [relations, setRelations] = useState([])
   const [notes, setNotes] = useState(entity.notes || '')
   const [alias, setAlias] = useState('')
@@ -56,7 +58,7 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
     atlasApi.evidence(bookId, 'entities', entity.id).then((d) => setQuotes(d?.evidence || [])).catch(() => setQuotes([]))
     atlasApi.quotes?.(bookId, entity.id).then((d) => setSeen(d || null)).catch(() => setSeen(null))
     atlasApi.relations(bookId, { entity: entity.id }).then((d) => setRelations(d?.relations || [])).catch(() => setRelations([]))
-  }, [bookId, entity])
+  }, [bookId, entity, rev])
   const done = (next, text) => {
     setE(next)
     setMsg(text)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
+import { useAtlasRevision } from '../../lib/atlas/revision'
 import { EntityList } from './Cards'
 import { Constellation, DualTimeline, ResonancePanel, Resonances } from './Drawings'
 import TimelineEditor from './TimelineEditor'
@@ -30,7 +31,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
   const [color, setColor] = useState('categoria')
   const [kinds, setKinds] = useState([])
   const [origin, setOrigin] = useState('')
-  const [pick, setPick] = useState(null) // { arc } | { chapter }
+  const [pick, setPick] = useState(null)
+  const rev = useAtlasRevision(bookId) // { arc } | { chapter }
   const [detail, setDetail] = useState(null)
   const choose = (p) => {
     setPick(p)
@@ -45,7 +47,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     const req = vista === 'constelacion' ? atlasApi.graph(bookId) : vista === 'cronologia' ? atlasApi.timeline(bookId)
       : atlasApi.resonances(bookId, { color, kinds: kinds.join(','), origin: origin || undefined })
     req.then(setData).catch(() => setData({}))
-  }, [vista, bookId, color, kinds, origin])
+  }, [vista, bookId, color, kinds, origin, rev])
   useEffect(() => {
     load()
   }, [load])

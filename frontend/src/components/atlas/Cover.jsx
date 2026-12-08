@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { OriginLegend } from './Origin'
 import QuickNote, { shortNote } from './QuickNote'
+import { scanSummary } from '../../lib/atlas/scan'
 
 const ICONS = {
   personajes: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>',
@@ -155,8 +156,8 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
       <QuickNote
         label={`Buzón rápido${inboxCount ? ` · ${inboxCount} por ordenar` : ''}`}
         onSave={async (text, media) => {
-          await (media.length ? onInbox?.(text, media) : onInbox?.(text))
-          setSent(`«${shortNote(text)}» espera en Notas.`)
+          const saved = await (media.length ? onInbox?.(text, media) : onInbox?.(text))
+          setSent(`${scanSummary(shortNote(text), saved?.scan)} Espera en Notas.`)
         }}
       />
       <p className="atlas-hint" role="status" aria-live="polite">

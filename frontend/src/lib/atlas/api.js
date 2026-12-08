@@ -1,9 +1,10 @@
 // The Atlas API of one book (Fases 2–6 of the backend). Thin wrappers: the server decides everything.
 import { api } from '../api'
+import { bump, shared } from './revision'
 
 const B = (bookId) => `/atlas/books/${bookId}`
 
-export const atlasApi = {
+const raw = {
   vocab: () => api.get('/atlas/vocab'),
   summary: (b) => api.get(B(b)),
   entities: (b, params) => api.get(`${B(b)}/entities`, params),
@@ -42,4 +43,22 @@ export const atlasApi = {
   timeline: (b) => api.get(`${B(b)}/timeline`),
   poetry: (b) => api.get(`${B(b)}/poetry`),
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
+}
+
+// Bloque 4: every change bumps the book's shared revision (all the Atlas views reload what they show); the reads views
+// make at the same time share one request.
+const CHANGES = ['createEntity', 'updateEntity', 'deleteEntity', 'act', 'addAlias', 'removeAlias', 'merge', 'inbox', 'createRelation',
+  'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo']
+const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes']
+
+export const atlasApi = { ...raw }
+for (const name of CHANGES) {
+  atlasApi[name] = async (b, ...args) => {
+    const out = await raw[name](b, ...args)
+    bump(b)
+    return out
+  }
+}
+for (const name of READS) {
+  atlasApi[name] = (b, ...args) => shared(b, `${name}:${JSON.stringify(args)}`, () => raw[name](b, ...args))
 }

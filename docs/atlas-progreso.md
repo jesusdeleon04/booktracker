@@ -298,3 +298,39 @@ Desviaciones:
   - En un libro mixto no se proponen motivos de la prosa.
   - En el móvil, el grafo necesita el zoom para leerse.
 - Sin push, sin migraciones y sin tocar Supabase. El buzón usa las tablas que ya existían de imágenes y audios del Estudio.
+
+## Bloque 4: refresco y propagación al crear o editar (8 de diciembre de 2026)
+
+- **Propagación incremental** (`services/atlas_scan.py`, llamada desde `routes/atlas.py`). Cuando el autor crea una ficha, semilla, hito o nota, la renombra, le añade o quita otro nombre, separa un alias o fusiona fichas, solo esa ficha se busca en el texto ya escrito. No se relanza «Leer libro».
+  - **Menciones** (regla): por nombre y alias, sin distinguir acentos ni mayúsculas y por palabra completa. Se guardan en un solo INSERT por lotes.
+  - **Huella** (regla): primera y última aparición, y mayor ausencia.
+  - **Vínculos sin confirmar** con otras fichas nombradas en la misma frase 2 o más veces, con cita. Se calculan con las menciones que ya tenían las demás fichas. Solo se segmentan en frases los escritos donde la ficha aparece junto a otra.
+  - **Nota del buzón:** dice qué fichas nombra su texto. Una nota larga no se busca como nombre.
+  - **Aviso de texto cambiado:** cuántos escritos cambiaron desde la última lectura completa. Las demás propuestas del libro se ponen al día con «Leer libro».
+  - **Al renombrar, fusionar o borrar,** se retiran los vínculos propuestos que dependían de esa ficha y nadie había tocado. Lo descartado sigue descartado mientras las frases citadas no cambien.
+  - El texto plegado de cada escrito se guarda en memoria por (escrito, hash), con un máximo de 400 escritos, así que un escrito intacto no se vuelve a plegar.
+- **Medición** (libro sintético de 97.130 palabras en 40 capítulos, SQLite local):
+
+  | Operación | Tiempo | Consultas | Resultado |
+  |---|---|---|---|
+  | Lectura completa | 12,9 s | — | — |
+  | Crear una ficha sin menciones | 0,6 s | 22 | 0 menciones |
+  | Crear «Olga» | 1,0 s | 51 | 265 menciones y 9 vínculos |
+  | Crear «carta» | 1,1 s | 45 | 4.499 menciones |
+  | Renombrar | 1,0 s | 54 | — |
+
+  Antes del INSERT por lotes, crear «carta» costaba 2,5 s y 4.546 consultas. En ningún caso se lanza la lectura completa.
+- **Refresco en pantalla** (`lib/atlas/revision.js`):
+  - Cada libro tiene una sola revisión compartida. Cada cambio enviado por `atlasApi` (crear, editar, fusionar, confirmar, descartar, borrar, colocar, buzón, hallazgos, huérfanos, deshacer) la sube.
+  - Portada, Fichas, Relaciones, Cronología, Resonancias, Huella, Hallazgos, la ficha abierta y el cajón del editor recargan lo que muestran, sin recargar la página.
+  - Otras pestañas del navegador se enteran por un BroadcastChannel.
+  - Las lecturas que coinciden en la misma revisión comparten una sola petición; un fallo no se guarda.
+  - El buzón muestra lo que encontró: menciones, capítulos, vínculos y fichas que nombra.
+- **Pruebas:**
+  - `test_atlas_propagacion.py` (6; 5 fallaban sin el cambio).
+  - `revision.test.jsx` (4; 3 fallaban).
+  - pytest completo: 474 pasan y 6 se omiten. vitest: 326 de 326. Build correcto.
+- **Fuera de este bloque:**
+  - Editar el texto de un capítulo no propaga al momento: eso sigue siendo cosa de «Leer libro» o del análisis en segundo plano.
+  - Los temas y motivos de la prosa no se recalculan al crear una ficha.
+  - El estado optimista (mostrar el cambio antes de que responda el servidor) solo está en las listas que ya lo tenían.

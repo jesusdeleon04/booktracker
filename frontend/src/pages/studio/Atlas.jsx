@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { atlasApi } from '../../lib/atlas/api'
+import { bump, useAtlasRevision } from '../../lib/atlas/revision'
 import { CATEGORIES, categoryCounts } from '../../lib/atlas/sky'
 import { OPEN_MESSAGES, classifyOpenError } from '../../lib/atlas/status'
 import Sky from '../../components/atlas/Sky'
@@ -51,6 +52,7 @@ export default function Atlas() {
   const cat = CATEGORIES.find((c) => c.key === params.get('cat'))
   const open = params.get('ficha')
   const base = `/estudio/libro/${bookId}/atlas`
+  const rev = useAtlasRevision(bookId) // Bloque 4: any change anywhere in this book's Atlas reloads what is shown
 
   const load = useCallback(async () => {
     try {
@@ -65,7 +67,7 @@ export default function Atlas() {
   }, [bookId])
   useEffect(() => {
     load()
-  }, [load])
+  }, [load, rev])
   // «Anotar en el Atlas…» from the command palette: the cover with the quick inbox focused (its form is not changed here)
   const wantsNote = params.get('anotar') === '1'
   useEffect(() => {
@@ -78,7 +80,7 @@ export default function Atlas() {
     if (problem) return
     if (vista === 'hallazgos') atlasApi.findings(bookId).then((d) => setFindings(d?.findings || [])).catch(() => {})
     if (vista === 'huerfanos') atlasApi.orphans(bookId).then((d) => setOrphans(d?.orphans || [])).catch(() => {})
-  }, [vista, bookId, problem])
+  }, [vista, bookId, problem, rev])
 
   const busy = !!run && (run.status === 'running' || run.status === 'queued')
   const analyze = async () => {
@@ -91,6 +93,7 @@ export default function Atlas() {
         r = await atlasApi.run(r.id) // polling also moves the work on
         setRun(r)
       }
+      bump(bookId) // a reading changes everything: every view reloads
       if (r?.status === 'failed') setRunNote('El análisis se detuvo por un error. Puedes volver a intentarlo.')
       else if (r?.status === 'done') setRunNote('Análisis terminado. Lo que el Atlas propone espera tu confirmación.')
     } catch (err) {
@@ -166,10 +169,7 @@ export default function Atlas() {
                 <Cover title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
                   analyzed={!!summary?.analyzed} poetry={poetry} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
                   onOpen={(c) => nav(c.view === 'lista' ? `${base}/fichas?cat=${c.key}` : `${base}/${c.view}`)}
-                  onInbox={async (text, media) => {
-                    await atlasApi.inbox(bookId, text, media)
-                    load()
-                  }} />
+                  onInbox={(text, media) => atlasApi.inbox(bookId, text, media)} />
               </div>
             )}
 

@@ -1,9 +1,11 @@
+import { useAtlasRevision } from '../../lib/atlas/revision'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { X } from 'lucide-react'
 import { atlasApi } from '../../lib/atlas/api'
 import { OriginTag } from './Origin'
 import QuickNote, { shortNote } from './QuickNote'
+import { scanSummary } from '../../lib/atlas/scan'
 import './drawer.css'
 
 const TABS = [
@@ -25,13 +27,14 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
   const [found, setFound] = useState([])
   const [quotes, setQuotes] = useState({})
   const [msg, setMsg] = useState('')
+  const rev = useAtlasRevision(bookId) // a change in the Atlas (another tab too) refreshes the drawer
   useEffect(() => {
     let live = true
     atlasApi.drawer(writingId, bookId).then((d) => live && setData(d)).catch(() => live && setData({ entities: [], seeds: [], mentions: [] }))
     return () => {
       live = false
     }
-  }, [writingId, bookId])
+  }, [writingId, bookId, rev])
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -131,8 +134,8 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
         placeholder="Al buzón del Atlas…"
         disabled={!book}
         onSave={async (text, media) => {
-          await (media.length ? atlasApi.inbox(book, text, media) : atlasApi.inbox(book, text))
-          setMsg(`«${shortNote(text)}» espera en el buzón del Atlas.`)
+          const saved = await (media.length ? atlasApi.inbox(book, text, media) : atlasApi.inbox(book, text))
+          setMsg(`${scanSummary(shortNote(text), saved?.scan)} Espera en el buzón del Atlas.`)
         }}
       />
       <p className="text-xs text-ink-2" role="status" aria-live="polite">{msg}</p>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
+import { useAtlasRevision } from '../../lib/atlas/revision'
 import { footprintSummary } from '../../lib/atlas/geometry'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { kindLabel } from './Cards'
@@ -13,9 +14,10 @@ import { OriginTag } from './Origin'
 export default function Footprint({ bookId, onOpen }) {
   const [data, setData] = useState(null)
   const [cat, setCat] = useState('')
+  const rev = useAtlasRevision(bookId)
   useEffect(() => {
     atlasApi.footprint(bookId).then(setData).catch(() => setData({ chapters: [], entities: [] }))
-  }, [bookId])
+  }, [bookId, rev])
   const rows = useMemo(() => {
     const kinds = CATEGORIES.find((c) => c.key === cat)?.kinds
     return (data?.entities || []).filter((e) => !kinds || kinds.includes(e.kind)).slice(0, 80)

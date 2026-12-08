@@ -53,7 +53,7 @@ describe('la carta celeste', () => {
     expect(onOpen).toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText(/Buzón rápido/), { target: { value: 'la hermana que no aparece' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    await screen.findByText(/espera en Notas/)
+    await screen.findByText(/espera en Notas/i)
     expect(onInbox).toHaveBeenCalledWith('la hermana que no aparece')
   })
 })
