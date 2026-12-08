@@ -14,6 +14,7 @@ import { DesignBand, ProgressBand } from './Bands'
 import PublishMenu from './PublishMenu'
 import LibraryDialog from './LibraryDialog'
 import PrintDialog from './PrintDialog'
+import { useBookAtlas } from '../../atlas/WorkshopAtlas'
 import { BookMeta, Editions, Notebook, Progress } from './BookData'
 import { WORK_TYPES } from '../../../lib/workTypes'
 import { resolveDesign } from '../../../lib/print/design'
@@ -160,6 +161,7 @@ export default function Workshop() {
   const navigate = useNavigate()
   const social = useStore((s) => s.authRequired)
   const b = useBookStructure(bookId)
+  const atlas = useBookAtlas(bookId) // Fase 9: dots per chapter and the tray's count, quietly
   const desktop = useMedia('(min-width: 1024px)')
   const [tab, setTab] = useState(() => remembered('bt-workshop-tab', 'outline', TABS))
   const [view, setView] = useState(() => remembered('bt-workshop-view', 'list', ['list', 'board']))
@@ -325,9 +327,9 @@ export default function Workshop() {
       </button>
       {allOut && <p className="mb-2 text-sm text-accent">{copy.allExcluded}</p>}
       {view === 'list' ? (
-        <OutlineTree tree={b.tree} change={b.change} collapsed={collapsed} setCollapsed={setCollapsed} selectedKey={selectedKey} onSelect={select} unplaced={b.unplaced} announce={setLive} />
+        <OutlineTree tree={b.tree} change={b.change} collapsed={collapsed} setCollapsed={setCollapsed} selectedKey={selectedKey} onSelect={select} unplaced={b.unplaced} announce={setLive} atlas={atlas} />
       ) : (
-        <OutlineBoard tree={b.tree} change={b.change} unplaced={b.unplaced} selectedKey={selectedKey} onSelect={select} announce={setLive} />
+        <OutlineBoard tree={b.tree} change={b.change} unplaced={b.unplaced} selectedKey={selectedKey} onSelect={select} announce={setLive} atlas={atlas} />
       )}
     </div>
   )
@@ -352,7 +354,10 @@ export default function Workshop() {
         <button type="button" className="btn btn-sm wk-touch shrink-0" disabled={!included} onClick={async () => (await b.flush(), navigate(`/leer/estudio/${bookId}`))}>
           <BookOpen size={15} /> <span className="max-xs:hidden">{copy.read}</span>
         </button>
-        <PublishMenu bookId={bookId} title={b.form.title} flush={flushAll} canRead={included} social={social} onShare={setShare} onPrint={() => setPrintOpen(true)} />
+        <Link to={`/estudio/libro/${bookId}/atlas`} className="btn btn-sm wk-touch shrink-0" title="Atlas narrativo de este libro">
+          Atlas
+        </Link>
+        <PublishMenu bookId={bookId} title={b.form.title} flush={flushAll} canRead={included} social={social} onShare={setShare} onPrint={() => setPrintOpen(true)} atlasFindings={atlas.findings} />
       </header>
 
       {!desktop && (

@@ -100,3 +100,48 @@
   text-decoration-color: #3e5985;
   text-decoration-thickness: 2px;
 }
+
+/* P3 · la pestaña «Verso» y el cómputo al margen */
+.proof-tabs.has-three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.verse-scheme {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  overflow-wrap: anywhere;
+}
+.verse-list {
+  display: grid;
+  gap: 0.55rem;
+}
+.verse-item {
+  border-top: 1px solid var(--line);
+  padding-top: 0.45rem;
+}
+.verse-accents {
+  display: inline-flex;
+  gap: 0.18rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3, var(--text-2));
+}
+.verse-accents .is-on {
+  color: var(--accent, var(--text));
+}
+.verse-margin-line {
+  position: relative;
+  white-space: pre-wrap;
+}
+.verse-margin-count {
+  position: absolute;
+  top: 0;
+  right: -2.6rem;
+  width: 2rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  text-align: right;
+}
+.proof-layer.verse-margin {
+  overflow: visible;
+}

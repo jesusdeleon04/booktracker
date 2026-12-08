@@ -402,3 +402,7 @@ class BookHighlight(db.Model):
     page = db.Column(db.Integer)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+
+# The Atlas narrativo lives in its own module too (see atlas_models.py); same metadata.
+import atlas_models  # noqa: E402,F401

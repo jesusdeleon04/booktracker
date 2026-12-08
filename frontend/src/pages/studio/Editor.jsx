@@ -1,35 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  ArrowLeft,
-  Check,
-  CloudOff,
-  Download,
-  Image as ImageIcon,
-  Info,
-  SpellCheck,
-  Type,
-  History,
-  Columns2,
-  Music2,
-  Paperclip,
-  LoaderCircle,
-  Mail,
-  Megaphone,
-  Maximize2,
-  MoonStar,
-  Minimize2,
-  PanelRight,
-  Search,
-  SeparatorHorizontal,
-  SlidersHorizontal,
-  Trash2,
-  TriangleAlert,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react'
+import { ArrowLeft, Check, CloudOff, Download, Image as ImageIcon, Info, SpellCheck, Type, History, Columns2, Music2, Paperclip, LoaderCircle, Mail, Megaphone, Maximize2, MoonStar, Minimize2, PanelRight, Search, SeparatorHorizontal, SlidersHorizontal, Trash2, TriangleAlert, Volume2, VolumeX, X, Compass } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import { CategoryList, CategoryStamp, Popover, WritingCover, useWritingBooks } from '../../components/studio/StudioBits'
@@ -49,6 +21,9 @@ import { createHistory } from '../../lib/history'
 import { fromPlain } from '../../lib/richDoc'
 import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
+import VerseMargin from '../../components/studio/proof/VerseMargin'
+import AtlasDrawer, { MentionMarks } from '../../components/atlas/AtlasDrawer'
+import { arrival, readReturn, saveReturn } from '../../lib/atlas/jump'
 import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
 import FindBar from '../../components/studio/find/FindBar'
@@ -245,6 +220,9 @@ export default function StudioEditor() {
   const [focusMode, setFocusMode] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
+  const [verseMargin, setVerseMargin] = useState(false) // P3: syllable counts at the margin, off until asked for
+  const [atlasOpen, setAtlasOpen] = useState(false) // Fase 9: the Atlas drawer, never opened by itself
+  const [mentionMarks, setMentionMarks] = useState(null) // optional highlight of the Atlas's mentions (off)
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
   const [cursorEnd, setCursorEnd] = useState(0) // end of the selection, for its synonyms
   const [bookKind, setBookKind] = useState('')
@@ -312,7 +290,7 @@ export default function StudioEditor() {
       live = false
     }
   }, [proofOpen, doc?.categoryId])
-  const poetry = /poes|poem/i.test(`${category?.name || ''} ${bookKind}`)
+  const poetry = /poes|poem/i.test(`${category?.name || ''} ${bookKind}`) || /poem|poes/i.test(doc?.kind || '') || verseMargin
 
   const stats = useMemo(() => textStats(doc?.content || ''), [doc?.content])
 
@@ -680,16 +658,18 @@ export default function StudioEditor() {
   useLayoutEffect(() => {
     if (phase !== 'ready' || !restoredCaret.current || !textRef.current) return
     const el = textRef.current
-    const { caret } = restoredCaret.current
+    // Fase 9: arriving at a quote of the Atlas (?cita=) or coming back to where the writer was (?volver=1)
+    const land = arrival(window.location.search, idRef.current, restoredCaret.current.caret)
+    const caret = Math.min(land.caret ?? 0, el.value.length)
     restoredCaret.current = null
     el.focus({ preventScroll: true })
-    el.setSelectionRange(caret, caret)
+    el.setSelectionRange(caret, Math.min(land.end ?? caret, el.value.length))
     caretRef.current.caret = caret
     requestAnimationFrame(() => {
       const top = measureCaret(el, caret)
       setGuideTop(top)
       const y = el.getBoundingClientRect().top + window.scrollY + top
-      window.scrollTo({ top: Math.max(0, y - window.innerHeight * 0.42) })
+      window.scrollTo({ top: land.scroll != null ? land.scroll : Math.max(0, y - window.innerHeight * 0.42) })
     })
   }, [phase, measureCaret, sheetReady])
 
@@ -822,6 +802,12 @@ export default function StudioEditor() {
         e.preventDefault()
         writeLocalNow()
         saveRef.current()
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault()
+        setAtlasOpen((on) => !on) // Fase 9: the Atlas drawer, only when the writer asks
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        setVerseMargin((on) => !on) // P3: the count at the margin, only when the writer asks
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         toggleFocus()
@@ -1154,6 +1140,9 @@ export default function StudioEditor() {
           <button className={`btn btn-ghost btn-icon btn-sm max-sm:hidden ${refOpen ? 'bg-surface-2' : ''}`} onClick={() => setRefOpen(!refOpen)} aria-expanded={refOpen} aria-label={referenceCopy.open} title={referenceCopy.open}>
             <Columns2 size={16} />
           </button>
+          <button className={`btn btn-ghost btn-icon btn-sm ${atlasOpen ? 'bg-surface-2' : ''}`} onClick={() => setAtlasOpen(!atlasOpen)} disabled={!doc} aria-expanded={atlasOpen} aria-label="Atlas de este libro" title="Atlas (Ctrl+Mayús+A)">
+            <Compass size={16} />
+          </button>
           <button
             className={`btn btn-sm ${proofOpen ? 'bg-surface-2' : ''}`}
             onClick={() => {
@@ -1439,6 +1428,8 @@ export default function StudioEditor() {
                   onMarks={doc.contentRich ? setFindMarks : undefined}
                 />
                 {!doc.contentRich && proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
+                {!doc.contentRich && verseMargin && <VerseMargin textRef={textRef} text={doc.content} />}
+                {!doc.contentRich && atlasOpen && mentionMarks && <MentionMarks textRef={textRef} text={doc.content} mentions={mentionMarks} />}
                 {!doc.contentRich && doc.content.includes('[[') && (
                   <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
                 )}
@@ -1508,6 +1499,15 @@ export default function StudioEditor() {
           }
           update({ content: next })
         }}
+        onFocusLine={(line) => {
+          const el = textRef.current
+          if (!el) return
+          const lines = (doc?.content || '').split('\n')
+          const start = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0)
+          el.focus()
+          el.setSelectionRange(start, start + (lines[line] || '').length)
+          refreshCaret()
+        }}
         onFocusRange={(start, end) => {
           const el = textRef.current
           if (!el) return
@@ -1532,6 +1532,39 @@ export default function StudioEditor() {
         />
       )}
       {refOpen && <ReferencePanel bookId={inBook} writingId={idRef.current} onClose={() => setRefOpen(false)} />}
+      {atlasOpen && doc && idRef.current && (
+        <AtlasDrawer
+          bookId={inBook || doc.categoryId}
+          writingId={idRef.current}
+          highlight={!!mentionMarks}
+          onHighlight={(on, list) => setMentionMarks(on ? list : null)}
+          onClose={() => {
+            setAtlasOpen(false)
+            setMentionMarks(null)
+            textRef.current?.focus()
+          }}
+          onSelectRange={(start, end) => {
+            const el = textRef.current
+            if (!el) return
+            el.focus()
+            el.setSelectionRange(start, end)
+            const top = measureCaret(el, start)
+            window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY + top - window.innerHeight / 3), behavior: 'auto' })
+            refreshCaret()
+          }}
+          onJump={(writingId, start, end) => {
+            saveReturn({ writingId: idRef.current, caret: caretRef.current.caret, scroll: window.scrollY, path: window.location.pathname })
+            writeLocalNow()
+            saveRef.current()
+            navigate(`${inBook ? `/estudio/libro/${inBook}/escrito` : '/estudio/escrito'}/${writingId}?cita=${start}-${end}`)
+          }}
+        />
+      )}
+      {doc && readReturn() && Number(readReturn().writingId) !== Number(idRef.current) && !focusMode && (
+        <button type="button" className="btn btn-sm studio-chrome atlas-return" onClick={() => navigate(`${readReturn().path}?volver=1`)}>
+          Volver a donde escribías
+        </button>
+      )}
 
       {/* Details panel */}
       <AnimatePresence>

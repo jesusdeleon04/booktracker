@@ -1,0 +1,14 @@
+{
+ "_nota": "Versos de prueba del motor métrico (P1). Los leen frontend/src/lib/metrics/__tests__/metrics.test.js (vitest) y backend/tests/test_metrics_cases.py (pytest). count = lectura preferida; alt = otra lectura que el rango debe admitir.",
+ "verses": [
+  {"text": "En tanto que de rosa y azucena", "count": 11, "name": "endecasílabo"},
+  {"text": "Volverán las oscuras golondrinas", "count": 11, "name": "endecasílabo"},
+  {"text": "Verde que te quiero verde", "count": 8, "name": "octosílabo"},
+  {"text": "Que por mayo era por mayo", "count": 8, "name": "octosílabo"},
+  {"text": "cuando hace la calor", "count": 8, "alt": 7, "name": "octosílabo"},
+  {"text": "La princesa está triste… ¿qué tendrá la princesa?", "count": 14, "hemistichs": [7, 7], "name": "alejandrino"},
+  {"text": "süave", "count": 3},
+  {"text": "Lloraba el pájaro", "count": 5, "ending": "esdrújula"},
+  {"text": "Mientras por competir con tu cabello", "count": 11, "name": "endecasílabo"}
+ ]
+}

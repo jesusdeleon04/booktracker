@@ -1,0 +1,81 @@
+{
+  "_nota": "Datos ficticios para probar el laboratorio del Atlas narrativo. Contiene errores sembrados a propósito (ver tests/test_atlas.py).",
+  "characters": [
+    {"id": "marta", "name": "Marta Saldaña", "born": "1880-02-10", "died": "1942"},
+    {"id": "julian", "name": "Julián Ferrer", "born": "1876", "died": "1930-11-02"},
+    {"id": "elena", "name": "Elena Ferrer", "aliases": ["Nena"], "born": "1905-04-02"},
+    {"id": "tomas", "name": "Tomás Ferrer", "aliases": ["Tomás"], "born": "1903-09", "died": "1931-03-14"},
+    {"id": "clara", "name": "Clara Ibáñez", "aliases": ["Clara"], "born": "1906"},
+    {"id": "ignacio", "name": "Ignacio Rull", "aliases": ["Ignacio"], "born": "1899"},
+    {"id": "ana", "name": "Ana Saldaña", "born": "1888"},
+    {"id": "lucia", "name": "Lucía Ferrer", "aliases": ["Lucía"], "born": "1910"},
+    {"id": "osorio", "name": "Capitán Osorio", "aliases": ["Osorio", "el capitán"]},
+    {"id": "relojero", "name": "El relojero ciego"}
+  ],
+  "places": [
+    {"id": "valdemora", "name": "Valdemora"},
+    {"id": "casa", "name": "La casa de los relojes", "parent": "valdemora"},
+    {"id": "faro", "name": "Faro de Punta Gris", "parent": "valdemora"},
+    {"id": "muelle", "name": "El muelle viejo", "parent": "valdemora"},
+    {"id": "madrid", "name": "Madrid"},
+    {"id": "puerto_ceniza", "name": "Puerto Ceniza"},
+    {"id": "isla", "name": "Isla Muda", "parent": "cabo"},
+    {"id": "cabo", "name": "Cabo Negro", "parent": "isla"}
+  ],
+  "events": [
+    {"id": "boda", "title": "La boda de Julián y Marta", "date": "1902-06-15", "place": "casa",
+     "participants": ["julian", "marta"]},
+    {"id": "albatros", "title": "Llegada del Albatros", "date": "1919-05-20", "place": "muelle", "chapter": 2,
+     "participants": ["osorio", "tomas", "ignacio"], "ages": {"osorio": 47}},
+    {"id": "fiesta", "title": "La fiesta de la marea", "date": "1925-08-14", "place": "faro", "chapter": 1,
+     "participants": ["elena", "clara", "ignacio", "tomas"], "ages": {"elena": 25}},
+    {"id": "firma", "title": "Ignacio firma el contrato en Madrid", "date": "1925-08-14", "place": "madrid",
+     "participants": ["ignacio"]},
+    {"id": "muerte_julian", "title": "Muerte de Julián", "kind": "muerte", "date": "1930-11-02", "place": "casa",
+     "chapter": 3, "participants": ["julian", "elena", "marta"]},
+    {"id": "funeral", "title": "Funeral de Julián", "kind": "funeral", "date": "1930-11-05", "place": "valdemora",
+     "chapter": 3, "participants": ["julian", "elena", "tomas", "lucia"]},
+    {"id": "incendio", "title": "El incendio de la relojería", "place": "casa", "chapter": 3,
+     "participants": ["tomas", "elena"]},
+    {"id": "huida", "title": "La huida de Clara", "place": "muelle", "participants": ["clara"]},
+    {"id": "regreso", "title": "El regreso de Clara", "place": "valdemora", "participants": ["clara", "elena"]},
+    {"id": "carta", "title": "La carta sin remite", "date": "1933", "place": "casa", "chapter": 4,
+     "participants": ["elena", {"id": "tomas", "role": "recuerdo"}]},
+    {"id": "faro_nuevo", "title": "Inauguración del nuevo faro", "date": "1934-07-01", "place": "faro", "chapter": 4,
+     "participants": ["elena", "tomas", "ignacio"]}
+  ],
+  "relations": [
+    {"source": "julian", "target": "marta", "type": "casado_con", "since": "1902-06-15"},
+    {"source": "marta", "target": "elena", "type": "padre_de"},
+    {"source": "julian", "target": "elena", "type": "padre_de"},
+    {"source": "julian", "target": "tomas", "type": "padre_de"},
+    {"source": "elena", "target": "tomas", "type": "hermano_de"},
+    {"source": "marta", "target": "ana", "type": "padre_de"},
+    {"source": "julian", "target": "lucia", "type": "padre_de"},
+    {"source": "lucia", "target": "julian", "type": "hermano_de"},
+    {"source": "elena", "target": "ignacio", "type": "amigo_de"},
+    {"source": "ignacio", "target": "osorio", "type": "amigo_de"},
+    {"source": "elena", "target": "osorio", "type": "enemigo_de"},
+    {"source": "elena", "target": "clara", "type": "amigo_de", "since": "1920", "until": "1928"},
+    {"source": "elena", "target": "clara", "type": "enemigo_de", "since": "1927"},
+    {"source": "clara", "target": "ignacio", "type": "casado_con", "since": "1929"},
+    {"source": "ana", "target": "ignacio", "type": "casado_con", "since": "1930"},
+    {"source": "osorio", "target": "tomas", "type": "conoce_a"}
+  ],
+  "constraints": [
+    {"before": "muerte_julian", "after": "incendio", "min_days": 30, "note": "El incendio ocurre al menos un mes después"},
+    {"before": "incendio", "after": "huida"},
+    {"before": "huida", "after": "regreso", "max_days": 400},
+    {"before": "regreso", "after": "incendio", "note": "Error sembrado: cierra un ciclo"}
+  ],
+  "writings": [
+    {"id": "w1", "chapter": 1, "title": "La fiesta de la marea",
+     "content": "En Valdemora los relojes nunca daban la misma hora. Elena lo sabía desde niña, cuando su padre le enseñó a escuchar el tictac de la casa como quien escucha la respiración de un animal dormido.\n\nAquella noche de agosto subió con Clara hasta el faro. El olor a sal entraba por las ventanas abiertas y la campana del faro marcaba el compás de la fiesta. Ignacio bailaba torpemente, riéndose de sí mismo, y Clara lo miraba como se mira el mar antes de una tormenta.\n\nNadie habló de Bruno. Era mejor así. Elena pensó que la memoria es una marea: se retira, deja ceniza en la arena y vuelve cuando menos se espera.\n\nAl amanecer, la campana del faro volvió a sonar, y Elena contó los segundos entre cada golpe como si fueran los latidos de alguien que se iba."},
+    {"id": "w2", "chapter": 2, "title": "El Albatros",
+     "content": "Seis años antes, el Albatros había atracado en el muelle viejo con las velas rotas. El capitán Osorio bajó primero, con un reloj de bolsillo parado a las cuatro y diez, la hora exacta del naufragio que nunca quiso contar.\n\nTomás, que entonces tenía quince años, corrió a ayudar con los cabos. Ignacio lo siguió. Desde el muelle se oía la campana del faro, lejana, como un aviso que nadie entendía.\n\nOsorio le regaló el reloj a Tomás. «Los relojes parados son los únicos que no mienten», le dijo. Tomás lo guardó en el bolsillo del pecho, junto al corazón, y durante años creyó que la marea le hablaba a través de él.\n\nAquella noche alguien vio a Bruno merodeando por los almacenes del puerto, con olor a sal y a pólvora."},
+    {"id": "w3", "chapter": 3, "title": "Ceniza",
+     "content": "Julián murió en noviembre, en la casa de los relojes, con la ventana abierta hacia el mar. Elena paró todos los relojes de la casa, como se hacía antes, para que el tiempo no siguiera sin él.\n\nEn el funeral, Lucía no lloró. Tomás sostuvo el reloj de Osorio en la mano cerrada durante toda la misa. Marta miraba la puerta como si esperara a alguien. Quizá esperaba a Bruno.\n\nMeses después ardió la relojería. Del taller quedó solo ceniza y un olor a sal quemada que el viento tardó semanas en llevarse. Entre los restos, Elena encontró las agujas de cien relojes fundidas en un solo nudo de metal, como si el tiempo se hubiera abrazado a sí mismo para no morir.\n\nLa campana del faro sonó toda la noche. Nadie supo quién la tocaba."},
+    {"id": "w4", "chapter": 4, "title": "El nuevo faro",
+     "content": "En 1933 llegó una carta sin remite. Elena reconoció la letra de Tomás y se sentó en el suelo de la cocina, entre la ceniza que aún quedaba en las juntas de las baldosas. La memoria volvió como vuelve la marea.\n\nUn año después inauguraron el nuevo faro. Ignacio cortó la cinta. Tomás estaba a su lado, sonriendo, con el reloj de Osorio colgado del chaleco. La campana del faro, la vieja, la habían fundido para hacer la nueva, y Elena pensó que el sonido era el mismo, solo que más joven.\n\nDesde lo alto se veía todo Valdemora: los tejados, el muelle viejo, la mancha negra donde estuvo la relojería. El olor a sal lo cubría todo, como una promesa de que los relojes, algún día, volverían a ponerse de acuerdo."}
+  ]
+}

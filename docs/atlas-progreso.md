@@ -1,0 +1,158 @@
+# Atlas narrativo y análisis poético · progreso
+
+Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo» y su anexo poético). Se actualiza al cerrar cada fase.
+
+- **Rama:** `claude/project-thread-1mw0fg`, en el worktree `.claude/worktrees/atlas`. Sin push, sin merge a `main`, nada aplicado en Supabase ni en producción.
+- **Orden:** 0, 1, 2, 3, 4, 5, 6, P1, P2, P3, 7, 8, 9, 10.
+- **Pruebas:** durante cada fase, los tests del Atlas (`tests/test_atlas*.py`, `tests/test_check_schema.py`); al cerrarla, la suite completa de `pytest` (y `vitest` cuando se toque el frontend). Siempre con SQLite temporal; `DATABASE_URL` nunca apunta a Postgres.
+
+## Estado
+
+| Fase | Qué | Commit | pytest al cerrar |
+|---|---|---|---|
+| 0 | Laboratorio llevado a git tal cual | `184a01f` | 335 pasan, 6 omitidos |
+| 1 | Esquema (11 tablas `atlas_*`), `vocab.json`, migración `20261218120000_atlas.sql` (sin aplicar), contrato §4–§5 | `c59941a` | 357 pasan, 6 omitidos |
+| 2 | API de fichas, alias, relaciones, orden, historial y soberanía del autor (`services/atlas_store.py`, `routes/atlas.py`) | `8f230ce` | 383 pasan, 6 omitidos |
+| 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | `c0915df` | 400 pasan, 6 omitidos (4 min 40 s) |
+| 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | `4eb2a2c` | 411 pasan, 6 omitidos (4 min 40 s) |
+| 5 | Cronología dual: orden del relato y de la historia, STN, contradicciones explicadas, Hasse, capas y carriles | `b5e2bb1` | 428 pasan, 6 omitidos (5 min 49 s, junto con la Fase 6) |
+| 6 | Sincronización de citas: reanclaje, papelera, huérfanos, fuera del libro, bandeja de huérfanos, impacto al borrar el libro | `47ed9a6` | la misma ejecución: 428 pasan, 6 omitidos |
+| P1 | Motor métrico (frontend/src/lib/metrics) | `04aef94` | pytest: test_metrics_cases pasa (en las 428); vitest: 29 del motor |
+| P2 | Rimas, estrofas y forma estimada | `2697c7e` | vitest: 9 de estrofas |
+| P3 | Pestaña «Verso», cómputo al margen, worker | `4fddc76` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
+| 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | `4920fc8` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
+| 8 | Vistas gráficas: constelación, cronología dual, Resonancias | `0a8207a` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
+| 9 | Máquina de escribir y taller: cajón del Atlas, saltos con vuelta, puntos por capítulo, avisos al exportar | `3c3c87a` | pytest: 428 pasan, 6 omitidos; vitest: 290 de 290; build correcto |
+| 10 | ML opcional en un worker aparte (spaCy y ecos de FastEmbed), apagado por defecto | ver `git log` | pytest: 432 pasan, 6 omitidos (4 min 49 s); sin cambios de frontend desde la Fase 9 (vitest 290 de 290) |
+
+**Estado:** todas las fases del plan (0–10 y P1–P3) están hechas y commiteadas en la rama. No queda ninguna pendiente; lo que sigue es la revisión del autor y la integración en `main` (abajo).
+
+## Fase 3 · Lectura y menciones
+
+Archivos nuevos:
+- `backend/services/atlas/text.py` — puro: plegado carácter a carácter (offsets idénticos al texto guardado; conserva la ñ), líneas de imagen/audio/salto en blanco con la misma longitud, segmentación (escenas por `***` o líneas en blanco dobles, párrafos, frases; en poemas, versos), autómata de menciones (nombres y alias, plural -s/-es, tratamientos como «doña», «la tía», incluidos en el tramo), candidatos de nombres por mayúscula a mitad de frase.
+- `backend/services/atlas/source.py` — lee el libro en su orden (árbol `book_items` o lista antigua, invitados, sin colocar al final; papelera aparte).
+- `backend/services/atlas/reconcile.py` — propuestas de fichas y hallazgos a través de `apply_engine_update`; respeta `atlas_dismissals` por huella y por hash del pasaje.
+- `backend/services/atlas_runner.py` — cola en `atlas_runs` por etapas (plan → candidatos → menciones → hallazgos), `step(run, presupuesto_ms=300)` reanudable por arrendamiento, solo relee los escritos cambiados (o todos si cambian los nombres), huella fichas × capítulos, cajón por escrito, hilo de segundo plano (cada 10 min; `ATLAS_BACKGROUND=0` lo apaga; nunca bajo pytest).
+- `backend/tests/test_atlas_reading.py` (17 tests; el libro sintético de 300.000 palabras se analiza por tramos en unos 11–18 s).
+
+Archivos cambiados:
+- `backend/routes/atlas.py`: `POST /api/atlas/books/<id>/analyze`, `GET /api/atlas/runs/<id>` (sondear también avanza), `GET /api/atlas/books/<id>/footprint`, `GET /api/atlas/writings/<id>/drawer`, bandeja `GET /findings` y `POST /findings/<id>/{accept,postpone,dismiss}`.
+- `backend/services/atlas_store.py`: plegado compartido con `text.py` (la ñ ya no se pliega a n), funciones de la bandeja de hallazgos, deshacer rechaza objetivos que no son ficha, relación u orden.
+- `backend/tests/test_atlas_api.py`: dos expectativas de plegado («niña» conserva la ñ).
+
+Desviaciones:
+- Las propuestas de fichas nuevas son fichas `sin_asignar` en el buzón, `generated_unconfirmed`, método `heuristica` (no un hallazgo aparte): así se aceptan, mueven o descartan con la API de la Fase 2.
+- El hilo de segundo plano solo encola libros que ya tienen algún análisis (la persona lo pidió alguna vez); no analiza libros por su cuenta.
+- Un escrito en la papelera o fuera del libro pierde sus menciones automáticas (vuelven al restaurarlo); las citas (`atlas_evidence`) se tratan en la Fase 6.
+- Descartar un hallazgo guarda el hash de sus citas: vuelve solo si cambia el pasaje.
+
+## Fase 4 · Grafo y equivalencias
+
+Archivos nuevos:
+- `backend/services/atlas/network.py` — puro: puentes (Tarjan, iterativo), k-cores (Batagelj-Zaversnik), G² de Dunning, coaparición por unidades, union-find con prohibiciones (un par descartado no se une ni por transitividad), desapariciones prolongadas, concentración por entropía, Resonancias (arcos entre apariciones sucesivas no contiguas, con distancia en capítulos y en palabras, intensidad, tope por categoría).
+- `backend/services/atlas/equivalence.py` — puro: reglas de nombres (inclusión de tokens, hipocorísticos de lista corta, diminutivos), aposiciones («apodado», «conocido como», «alias»…) y conectores causales dentro de una frase con su dirección. No resuelve pronombres.
+- `backend/services/atlas_graph.py` — etapa `graph` del análisis: relaciones `coaparece` (método estadistica, peso G²), `causa`/`consecuencia`/`motivo` (heuristica, con hallazgo `posible_causa` y su cita), hallazgos `posible_alias`, `posible_relacion`, `desaparece`, `lugar_sin_base`; `graph_payload` y `resonances_payload` para la API.
+- `backend/tests/test_atlas_graph.py` (11 tests: puentes y k-cores contra fuerza bruta en 300 grafos aleatorios, corpus causal con dirección, descartes que no vuelven, soberanía).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `graph`), `backend/routes/atlas.py` (`GET /graph`, `GET /resonances?color=categoria|distancia&kinds=&origin=`).
+
+Desviaciones:
+- Nunca se fusiona nada solo: las equivalencias son hallazgos `posible_alias`; la fusión la hace el autor con la API de la Fase 2.
+- La regla de nombres por pares se salta en libros con más de 1.500 fichas de un mismo tipo (es cuadrática); la aposición sigue funcionando.
+- `origin=mine` en Resonancias deja fuera lo no confirmado (para el filtro «Solo lo mío y confirmado»).
+
+## Fase 5 · Cronología dual
+
+Archivos nuevos:
+- `backend/services/atlas/chronology.py` — puro: traduce antes/simultáneo/durante/solapa (subconjunto convexo de Allen) a la STN del laboratorio (`timeline._negative_cycle`, importada, sin tocar `timeline.py`); hipótesis débil «la historia sigue al relato»; reglas del texto («al día siguiente», «tres meses después», «años antes», «recordó», pluscuamperfecto, «en 1931»); contradicciones por ciclo negativo explicadas con la cita de cada restricción; nunca aparta sola una restricción del autor; `cycle_group` = bucle intencional; reducción transitiva (Hasse), capas por camino más largo y carriles. Las disyunciones no se representan y el resultado lo dice.
+- `backend/services/atlas_timeline.py` — reúne hitos (posición en el relato por su primera mención o `attrs.relato`, fecha del autor en `attrs.fecha`) y restricciones (`atlas_order` + reglas del texto, calculadas al pedirlas, nunca guardadas); etapa `timeline` del análisis con hallazgos `contradiccion_temporal`.
+- `backend/tests/test_atlas_timeline.py` (9 tests: ciclos explicados con citas, el autor nunca apartado solo en 150 casos aleatorios, reducción transitiva = definición en 200 DAG aleatorios, capas y carriles, analepsis y tiempo relativo en texto de prueba, endpoint).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `timeline`), `backend/routes/atlas.py` (`GET /timeline`).
+
+Desviaciones:
+- Las restricciones que salen de reglas del texto se muestran (con cita y método) pero no se guardan en `atlas_order`: el autor las hace suyas creando la restricción (o arrastrando en la vista de la Fase 8).
+- Ante empate entre restricciones igual de débiles, se aparta la de identificador mayor: el resultado es el mismo en cada ejecución (la primera versión dependía del orden de un conjunto y falló una vez en la suite completa; corregido y probado con tres semillas de hash).
+
+## Fase 6 · Sincronización
+
+Archivos nuevos:
+- `backend/services/atlas_sync.py` — reancla cada cita (búsqueda exacta más cercana a la posición anterior, luego `difflib` con ratio ≥ 0,8) y fija `sync_state`: `ok`, `ref_altered`, `ref_trashed` (papelera), `orphan` (escrito borrado: `writing_id` NULL, la cita conserva su texto), `out_of_book`. El estado de cada ficha, relación u orden es el peor de sus citas. Bandeja de huérfanos con `keep` (canon libre: la cita se queda sin pasaje), `reassign` y `unlink`; citas del autor (`POST /{entities|relations|order}/<id>/evidence`); impacto en el Atlas al borrar el libro.
+- `backend/tests/test_atlas_sync.py` (7 tests: editar, papelera, restaurar, borrar, sacar del libro y volver como invitado, acciones de la bandeja, impacto).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `sync`), `backend/routes/atlas.py` (citas y huérfanos), `backend/routes/studio.py` (`/impact` añade la clave `atlas` sin tocar las demás: único cambio en un archivo del Estudio).
+
+Desviaciones:
+- `sync_state` se actualiza también en filas fijadas: es el estado del ancla, no contenido del autor (`apply_engine_update` sigue sin poder tocar nada más de esas filas).
+- Una cita conservada como canon libre se distingue por no tener pasaje (`start_pos` NULL).
+
+## P1–P3 · Análisis poético
+
+P1 (`frontend/src/lib/metrics/syllables.js`, `verse.js`): silabeo por reglas (dígrafos, «y» vocal o consonante, hiatos y diptongos, grupos consonánticos), acento, lista de átonas, sinalefa preferida entre vocales y como alternativa ante h muda («cuando hace la calor» = 8, alternativa 7), la vocal sola une un solo lado («rosa y azucena»), sinéresis y diéresis como rango, diéresis escrita respetada, final agudo +1 y esdrújulo −1, hemistiquios 7+7 o 6+6, nombre del verso, arte, tipos de endecasílabo por acentos, ajuste al metro dominante declarado como heurística. Casos compartidos en `backend/tests/fixtures/metrics_cases.json`; `backend/tests/test_metrics_cases.py` ejecuta el motor con node y comprueba que `forms.py.syllables` cae en su rango.
+
+Desviación registrada (P1): `forms.py` cuenta «süave» como 2 (no respeta la diéresis escrita); el motor da 3. No se tocó `forms.py`; el caso figura en `KNOWN` del test.
+
+P2 (`stanza.js`): rima consonante primero y asonante después con `rhymeOf` (sin cambiar su API); un grupo consonante que comparte asonancia con versos sueltos se une a ella (romance); letras mayúsculas en arte mayor; guion para versos sueltos; `distinguishSZ`; forma estimada con confianza, razones y alternativas; verso libre cuando nada encaja.
+
+P3: pestaña «Verso» en la revisión (`VersePanel.jsx`: resumen, forma con confianza y método, esquema por estrofa, detalle por verso con sílabas, sinalefas ‿, rango, lecturas alternativas y mapa de acentos; debajo, rimas y sinónimos de siempre), cómputo al margen como capa aparte (`VerseMargin.jsx`, Ctrl+Mayús+M, apagado por defecto), caché por verso (solo se recalcula lo que cambió) y worker para poemas de 300 versos o más. La pestaña aparece si el libro es poesía o poemario, si el escrito es un poema o si se activa el cómputo al margen. Ningún componente nuevo puede cambiar el texto (test).
+
+Cambios en archivos existentes (P3): `ProofPanel.jsx` (tercera pestaña), `proof.css`, `copy.js` (textos), `Editor.jsx` (atajo, capa del margen, `onFocusLine`).
+
+## Fase 7 · Base de la interfaz del Atlas
+
+- Ruta `/estudio/libro/:bookId/atlas/:vista?` (`frontend/src/App.jsx`, página `pages/studio/Atlas.jsx`, cargada aparte).
+- `frontend/src/lib/atlas/`: `vocab.js` (copia de `vocab.json`; un test los compara valor por valor), `api.js`, `sky.js` (geometría de la carta celeste: siete esferas cuya órbita crece con lo que guarda cada categoría en escala logarítmica, heptagrama {7/2}, anillo graduado, capas de estrellas con semilla).
+- `frontend/src/components/atlas/`: `Sky.jsx` (bóveda con tres capas de estrellas y paralaje leve, nebulosas ámbar y violeta bajo el texto, grano de aguafuerte con un `feTurbulence`), `Cover.jsx` (portada celeste y buzón rápido), `Cards.jsx` (lista y ficha con retrato grabado, notas, alias, citas y relaciones; Aceptar, Descartar, Mover, Activar semilla, Fijar/Soltar), `Trays.jsx` (bandeja de hallazgos con Aceptar/Editar/Posponer/Descartar y filtros Todo / Solo lo mío y confirmado / Sin confirmar; bandeja de huérfanos), `Origin.jsx` (etiquetas exactas de origen y estado, método en Courier Prime), `atlas.css` (todo bajo `.atlas-root`: obsidiana, tiza, ámbar y violeta, filetes y esquinas de tratado, `prefers-reduced-motion`).
+- La vista de lista es la equivalente en el móvil de cada vista gráfica.
+
+Desviaciones:
+- La bandeja de huérfanos ofrece Conservar y Desvincular; «Reasignar» existe en la API y necesita elegir un pasaje en el texto: llega con el cajón de la máquina de escribir (Fase 9).
+- Las capturas a 1280 y 375 px se hacen al cerrar la Fase 8, con las vistas gráficas ya dibujadas.
+
+## Fase 8 · Vistas gráficas
+
+- `frontend/src/lib/atlas/geometry.js` — puro: disposición de fuerzas propia (Fruchterman–Reingold con gravedad, con semilla: el mismo libro se dibuja igual), radio por centralidad, arcos (altura = distancia estructural), disposición de Resonancias (barra por capítulo, altura = palabras) y de la cronología dual (relato arriba; historia abajo por capas de Hasse en x y carriles en y).
+- `frontend/src/components/atlas/Drawings.jsx` — `Constellation` (halos por k-core, puentes en ámbar discontinuo, confirmadas en tiza, sin confirmar en violeta discontinuo, causales con flecha; arrastrar de una estrella a otra crea una relación eligiendo su tipo), `DualTimeline` (líneas entre las dos posiciones de cada hito, contradicciones en ámbar con su explicación y sus citas, bucles como anillo, arrastrar un hito sobre otro fija antes/a la vez/durante/se solapa/sin orden), `Resonances` (color por categoría o por distancia, filtros por categoría y origen, lienzo canvas desde 2.000 arcos).
+- `Views.jsx` muestra los dibujos y, en el móvil (≤ 640 px), la lista equivalente con un botón para ver el dibujo.
+- Tests: `frontend/src/lib/atlas/__tests__/geometry.test.jsx` (2.000 arcos en menos de 100 ms, capas y carriles, disposición determinista, estilos por origen, crear relación arrastrando, contradicción explicada).
+- Revisión visual en un servidor de prueba con base temporal (nunca la base real): portada, constelación, cronología y Resonancias a 1280 px; portada, ficha y bandeja a 375 px. Corregido tras mirar: estrellas deformadas en pantallas altas, etiqueta de la carta cortada en el móvil, estrellas sueltas empujadas a las esquinas.
+
+Desviación: no se añadió `d3-force`. El `node_modules` del worktree es un enlace al del checkout principal, e instalar ahí habría tocado el checkout principal; una disposición de fuerzas propia, pequeña y probada, cubre lo necesario sin dependencias nuevas.
+
+## Fase 9 · Máquina de escribir y taller
+
+- `frontend/src/components/atlas/AtlasDrawer.jsx` — cajón con el patrón de la consulta (`ReferencePanel`): botón discreto con brújula y Ctrl+Mayús+A, nunca se abre solo; pestañas Este capítulo / Semillas / Buscar; una cita de este escrito selecciona el pasaje; una de otro escrito salta guardando caret y scroll; buzón rápido abajo. Resaltado de menciones opcional y apagado, como capa aparte (`MentionMarks`, el mismo calco que la revisión).
+- `frontend/src/lib/atlas/jump.js` — salto y vuelta: `?cita=inicio-fin` selecciona el pasaje al llegar; «Volver a donde escribías» lleva a `?volver=1`, que deja caret y scroll exactamente donde estaban (una sola vez, en esta pestaña).
+- `frontend/src/components/atlas/WorkshopAtlas.jsx` — en el taller, enlace «Atlas» en la cabecera, tira de puntos por capítulo con las fichas presentes y aviso discreto de desaparición («falta Rosa») en `OutlineTree` y `OutlineBoard`, y aviso no bloqueante de hallazgos sin revisar en `PublishMenu` (un elemento del menú) y `PrintDialog` (una nota con enlace a la bandeja).
+- Backend: el cajón recibe todas las menciones del capítulo (`mentions`) para el resaltado.
+- Cambios en archivos existentes: `Editor.jsx` (botón, atajo, cajón, capa, llegada a una cita y vuelta), `Workshop.jsx`, `OutlineTree.jsx`, `OutlineBoard.jsx`, `PublishMenu.jsx`, `PrintDialog.jsx` (props opcionales; sin Atlas no muestran nada).
+- Revisado en pantalla con el servidor de prueba: tira de puntos del índice y cajón abierto junto a la hoja.
+
+Desviaciones:
+- El buzón rápido está en el cajón y en la portada del Atlas. La paleta de comandos global (`CommandPalette`) no se tocó, porque no conoce el libro abierto en el editor.
+- «En modo enfoque no aparece nada sin pedirlo» está garantizado por el estado (el cajón y el resaltado empiezan apagados y el botón de vuelta se oculta en modo enfoque) y probado en las piezas (`drawer.test.jsx`). No hay una prueba que monte el editor entero en jsdom.
+
+## Fase 10 · ML opcional
+
+- `backend/services/atlas_ml.py` — nunca lo importa el proceso web. Hace dos cosas: candidatos de spaCy `es_core_news_sm` (PER → personaje, LOC → lugar, al menos 2 apariciones, nunca en poemas) y ecos de FastEmbed, tomados de la capa que ya tenía `themes.py`, como hallazgos `eco`. Todo es `generated_unconfirmed` con método `modelo` y pasa por el reconciliador.
+- `backend/scripts/atlas_ml_worker.py` — el proceso aparte (`--once` o en bucle). Con `ATLAS_ML` distinto de `worker` no hace nada.
+- `backend/services/atlas_runner.py` — con `ATLAS_ML=worker`, el análisis queda marcado (`ml = true`) para que lo complete el worker. El proceso web no hace nada más.
+- `backend/services/atlas_graph.py` — Resonancias incluye los arcos `eco` (método `modelo`) cuando existen.
+- `backend/tests/test_atlas_ml.py` (4 tests): el proceso web, analizando con `ATLAS_ML=worker`, no carga spacy, fastembed ni onnxruntime; sin el worker, el resultado es idéntico con `ATLAS_ML` vacío, `off` o `worker`; el worker, con un modelo simulado, propone a través del reconciliador sin tocar las fichas del autor, y lo descartado no vuelve; el script no hace nada si no se le pide.
+- `docs/atlas-ml-worker.md` explica cómo desplegarlo (≥ 1 GB, proceso en segundo plano). No se desplegó.
+
+## Cómo integrar la rama en `main`
+
+1. Revisar la rama `claude/project-thread-1mw0fg`: `git log main..claude/project-thread-1mw0fg`.
+2. En el checkout principal siguen **sin seguimiento** los archivos del laboratorio: `backend/services/atlas/` (los 7 originales), `backend/routes/atlas_lab.py`, `backend/scripts/atlas_lab.py`, `backend/scripts/atlas_demo.json`, `backend/tests/test_atlas.py` y `docs/atlas-ia-propuesta.md`. La rama los trae idénticos (Fase 0), pero git se negará a fusionar mientras estén ahí sin seguimiento. Hay que retirarlos o moverlos fuera antes del merge. `docs/informe-y-plan.md` no forma parte de la rama.
+3. Fusionar en local (`git merge claude/project-thread-1mw0fg`), y en el checkout principal correr `pytest` en `backend` y `npm test` y `npm run build` en `frontend`.
+4. **Migración de producción** (`supabase/migrations/20261218120000_atlas.sql`): está sin aplicar. Es aditiva y re-ejecutable, con RLS y revoke. Aplicarla solo cuando el autor lo pida, antes de desplegar el código que la usa. Después, `check_schema.py` contra la base debería dar «IGUAL» para esta migración.
+5. Desplegar: un push a `main` despliega solo, así que no hay que hacer push hasta decidirlo. El worker de ML es opcional y aparte.
+
+## Garantías de esta ejecución
+
+- Checkout principal sin cambios: sigue en `main` (`cee83fa`) con los mismos archivos sin seguimiento que al principio.
+- Sin `git push`, sin merge y sin migraciones aplicadas en Supabase ni en producción.
+- Las pruebas usan siempre SQLite temporal, y la revisión visual se hizo con un servidor de prueba sobre una base temporal, nunca con la base real.
+- El texto de los escritos nunca se modifica: el Atlas escribe solo en las tablas `atlas_*` y las pruebas lo comprueban.

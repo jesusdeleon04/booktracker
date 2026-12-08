@@ -1,0 +1,296 @@
+"""Atlas narrativo · graph, equivalences and resonances of a book (Fase 4).
+
+`analyze_graph(user_id, book_id, run_id)` is a stage of the analysis run: it reads the book's mentions and
+text and, through the reconciler, leaves proposals that the author confirms or dismisses:
+
+* `coaparece` relations (method estadistica, weight = Dunning's G²) between cards named together in the
+  same sentence, paragraph or scene far more than chance would say;
+* `causa` / `consecuencia` / `motivo` relations (method heuristica) from connectors inside one sentence,
+  each with a `posible_causa` finding that quotes the sentence;
+* findings `posible_alias` (two cards that may be one: names, hypocoristics, diminutives, appositions —
+  never joined on their own, and a dismissed pair is never joined transitively either), `posible_relacion`,
+  `desaparece` (a frequent card absent for long) and `lugar_sin_base` (a place named often with an empty card).
+
+`graph_payload` and `resonances_payload` are what the API serves; they are computed on demand, never stored.
+"""
+from collections import defaultdict
+
+from atlas_models import AtlasAlias, AtlasEntity, AtlasMention, AtlasRelation
+from models import db
+from services import atlas_store
+from services.atlas import equivalence, network, reconcile, source
+from services.atlas import text as T
+
+FINDING_CODES = ["posible_alias", "posible_relacion", "posible_causa", "desaparece", "lugar_sin_base"]
+ENGINE_RELATION_TYPES = ("coaparece", "causa", "consecuencia", "motivo")
+MAX_COOCCURRENCE_RELATIONS = 400
+MAX_RELATION_FINDINGS = 10
+RULE_STRENGTH = {"aposicion": 0, "inclusion": 1, "hipocoristico": 2, "diminutivo": 3}
+RULE_TEXT = {"aposicion": "el texto los presenta como la misma persona", "inclusion": "un nombre contiene al otro",
+             "hipocoristico": "uno es el hipocorístico del otro", "diminutivo": "uno es el diminutivo del otro"}
+
+
+def _mentions_by_writing(book_id):
+    out = defaultdict(list)
+    for m in AtlasMention.query.filter_by(book_id=book_id).all():
+        out[m.writing_id].append((m.start_pos, m.end_pos, m.entity_id, m.alias_id, m.writing_version))
+    for v in out.values():
+        v.sort()
+    return out
+
+
+def _counts(chapters, by_writing):
+    col = {c["writing_id"]: i for i, c in enumerate(chapters)}
+    counts = defaultdict(lambda: [0] * len(chapters))
+    for wid, hits in by_writing.items():
+        if wid in col:
+            for h in hits:
+                counts[h[2]][col[wid]] += 1
+    return counts
+
+
+def _ev(ch, s, e, text=None):
+    text = ch["text"] if text is None else text
+    return {"writingId": ch["writing_id"], "version": ch["version"], "start": s, "end": e,
+            "quote": text[s:e].strip()[:T.QUOTE_MAX]}
+
+
+def _engine_relation(user_id, book_id, src, dst, rtype, method, weight, label, run_id, existing):
+    """Create or refresh one engine relation (never over what the author touched). Returns the row or None."""
+    key = (src, dst, rtype)
+    row = existing.pop(key, None)
+    fp = reconcile.fingerprint("relation", rtype, src, dst)
+    if reconcile.dismissed(book_id, fp):
+        return None
+    if row is None:
+        row = AtlasRelation(user_id=user_id, book_id=book_id, source_id=src, target_id=dst, type=rtype, directed=rtype != "coaparece",
+                            sign=0, label=label[:200], weight=weight, origin="generated_unconfirmed", method=method, locked=False,
+                            author_fields=[], sync_state="ok")
+        db.session.add(row)
+    else:
+        atlas_store.apply_engine_update(row, {"weight": weight, "label": label[:200]})
+    return row
+
+
+def analyze_graph(user_id, book_id, run_id=None):
+    book = source.read_book(user_id, book_id, with_text=True)
+    chapters = book["chapters"]
+    by_writing = _mentions_by_writing(book_id)
+    entities = {e.id: e for e in AtlasEntity.query.filter_by(book_id=book_id).all()}
+    relations = AtlasRelation.query.filter_by(book_id=book_id).all()
+    stats = {}
+
+    # ── co-occurrence in sentences, paragraphs and scenes ──
+    levels = {"frase": [], "parrafo": [], "escena": []}
+    causal, appos = [], []
+    matcher = None
+    for ch in chapters:
+        hits = [(s, e, eid, aid) for s, e, eid, aid, _v in by_writing.get(ch["writing_id"], [])]
+        seg = T.segment(ch["text"], poem=ch["poem"])
+        for name, spans in (("frase", seg["sentences"]), ("parrafo", seg["paragraphs"]), ("escena", seg["scenes"])):
+            units = defaultdict(set)
+            for s, e, eid, _a in hits:
+                u = T.unit_of(spans, s)
+                if u >= 0:
+                    units[u].add(eid)
+            levels[name] += list(units.values()) + [set()] * max(0, len(spans) - len(units))
+        if not ch["poem"]:
+            for src, dst, rtype, conn, s, e in equivalence.causal_links(ch["text"], seg["sentences"], hits):
+                causal.append((src, dst, rtype, conn, _ev(ch, s, e)))
+            if hits:
+                if matcher is None:
+                    forms = [(e.name, e.id, None) for e in entities.values()]
+                    forms += [(a.form, a.entity_id, a.id) for a in AtlasAlias.query.filter_by(book_id=book_id).all()]
+                    matcher = T.Matcher(forms)
+                for a, b, s, e in equivalence.appositions(ch["text"], matcher):
+                    appos.append((a, b, _ev(ch, s, e)))
+    best = {}
+    for level, units in levels.items():
+        for a, b, together, score in network.cooccurrence(units):
+            if (a, b) not in best or score > best[(a, b)][1]:
+                best[(a, b)] = (together, score, level)
+
+    declared = {frozenset((r.source_id, r.target_id)) for r in relations if r.origin != "generated_unconfirmed"}
+    existing = {(r.source_id, r.target_id, r.type): r for r in relations
+                if r.origin == "generated_unconfirmed" and r.type in ENGINE_RELATION_TYPES and r.method in ("estadistica", "heuristica")}
+    kept = set()
+    ranked = sorted(best.items(), key=lambda kv: -kv[1][1])[:MAX_COOCCURRENCE_RELATIONS]
+    rel_findings = []
+    for (a, b), (together, score, level) in ranked:
+        if a not in entities or b not in entities or frozenset((a, b)) in declared:
+            continue
+        src, dst = min(a, b), max(a, b)
+        row = _engine_relation(user_id, book_id, src, dst, "coaparece", "estadistica", round(score, 2),
+                               f"juntos en {together} {level}s", run_id, existing)
+        if row is not None:
+            kept.add((src, dst, "coaparece"))
+        if len(rel_findings) < MAX_RELATION_FINDINGS and score >= 2 * network.G2_CRITICAL:
+            rel_findings.append({"code": "posible_relacion", "severity": "sugerencia", "method": "estadistica", "area": "relaciones",
+                                 "message": f"«{entities[a].name}» y «{entities[b].name}» aparecen juntos en {together} "
+                                            f"{level}s, mucho más de lo que daría el azar (G² = {score:.1f}). ¿Hay una relación entre ellos?",
+                                 "entity_ids": [src, dst], "evidence": [],
+                                 "fingerprint": reconcile.fingerprint("posible_relacion", src, dst)})
+    stats["coaparece"] = len(kept)
+
+    causa_findings = []
+    seen_causal = set()
+    for src, dst, rtype, conn, ev in causal:
+        if (src, dst, rtype) in seen_causal or src not in entities or dst not in entities:
+            continue
+        seen_causal.add((src, dst, rtype))
+        row = _engine_relation(user_id, book_id, src, dst, rtype, "heuristica", 1.0, conn, run_id, existing)
+        if row is not None:
+            kept.add((src, dst, rtype))
+        causa_findings.append({"code": "posible_causa", "severity": "sugerencia", "method": "heuristica", "area": "relaciones",
+                               "message": f"Por «{conn}»: «{entities[src].name}» → «{entities[dst].name}» ({rtype}).",
+                               "entity_ids": [src, dst], "evidence": [ev],
+                               "fingerprint": reconcile.fingerprint("posible_causa", src, dst, rtype)})
+    stats["causales"] = len(seen_causal)
+    for row in existing.values():  # what the engine proposed before and no longer finds
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+    db.session.flush()
+
+    # ── possible aliases (never merged on their own) ──
+    alias_findings = []
+    names = defaultdict(list)
+    for e in entities.values():
+        names[e.id].append(e.name)
+    for a in AtlasAlias.query.filter_by(book_id=book_id).all():
+        names[a.entity_id].append(a.form)
+    pairs = []
+    for a, b, ev in appos:
+        if a in entities and b in entities and entities[a].kind == entities[b].kind:
+            pairs.append((RULE_STRENGTH["aposicion"], min(a, b), max(a, b), "aposicion", ev))
+    by_kind = defaultdict(list)
+    for e in entities.values():
+        if e.kind not in ("sin_asignar", "nota", "idea"):
+            by_kind[e.kind].append(e.id)
+    for kind, ids in by_kind.items():
+        ids.sort()
+        if len(ids) > 1500:  # the pairwise rule is quadratic; very large books keep the textual rule only
+            continue
+        for i, a in enumerate(ids):
+            for b in ids[i + 1:]:
+                rule = next((r for x in names[a] for y in names[b] for r in [equivalence.name_rule(x, y)] if r), None)
+                if rule:
+                    pairs.append((RULE_STRENGTH[rule], a, b, rule, None))
+    cannot = [(a, b) for _s, a, b, _r, _e in pairs if reconcile.dismissed(book_id, reconcile.fingerprint("posible_alias", a, b))]
+    uf = network.ConstrainedUnionFind(cannot)
+    done = set()
+    for strength, a, b, rule, ev in sorted(pairs, key=lambda p: (p[0], p[1], p[2])):
+        if (a, b) in done or not uf.union(a, b):
+            continue
+        done.add((a, b))
+        alias_findings.append({"code": "posible_alias", "severity": "sugerencia", "method": "regla" if rule == "aposicion" else "heuristica",
+                               "area": "fichas", "message": f"«{entities[a].name}» y «{entities[b].name}» podrían ser la misma ficha: "
+                                                            f"{RULE_TEXT[rule]}. Si lo son, fusiónalas.",
+                               "entity_ids": [a, b], "evidence": [ev] if ev else [],
+                               "fingerprint": reconcile.fingerprint("posible_alias", a, b)})
+    stats["posibles_alias"] = len(alias_findings)
+
+    # ── footprint: disappearances and places without a card ──
+    counts = _counts(chapters, by_writing)
+    other = []
+    col_of = {c["writing_id"]: i for i, c in enumerate(chapters)}
+    for eid, row in counts.items():
+        e = entities.get(eid)
+        if e is None or e.stage == "archivada":
+            continue
+        gap = network.disappearances(row)
+        if gap:
+            i, j = gap
+            ch = chapters[i - 1]
+            last = [h for h in by_writing.get(ch["writing_id"], []) if h[2] == eid][-1]
+            other.append({"code": "desaparece", "severity": "sugerencia", "method": "estadistica", "area": "huella",
+                          "message": f"«{e.name}» aparece en {sum(1 for x in row if x)} capítulos y luego falta durante {j - i} "
+                                     f"seguidos{' hasta el final' if j == len(row) else ''}. ¿Es a propósito?",
+                          "entity_ids": [eid], "evidence": [_ev(ch, *T_span(ch["text"], last[0], last[1]))],
+                          "fingerprint": reconcile.fingerprint("desaparece", eid, i)})
+        if e.kind == "lugar" and sum(row) >= 5 and not (e.notes or "").strip() and not (e.attrs or {}):
+            other.append({"code": "lugar_sin_base", "severity": "dato", "method": "regla", "area": "fichas",
+                          "message": f"«{e.name}» se nombra {sum(row)} veces y su ficha está vacía: ¿cómo es ese lugar?",
+                          "entity_ids": [eid], "evidence": [], "fingerprint": reconcile.fingerprint("lugar_sin_base", eid)})
+    reconcile.sync_findings(user_id, book_id, FINDING_CODES, alias_findings + rel_findings + causa_findings + other, run_id)
+    del col_of
+    return stats
+
+
+def T_span(text, s, e):
+    """The sentence around a mention as (start, end), for a quote."""
+    q = T.quote_around(text, s, e)
+    start = text.find(q, max(0, s - T.QUOTE_MAX))
+    return (start, start + len(q)) if start >= 0 else (s, e)
+
+
+# ── what the API serves ─────────────────────────────────────────────────────
+
+
+def _presence(user_id, book_id):
+    book = source.read_book(user_id, book_id, with_text=False)
+    chapters = book["chapters"]
+    counts = _counts(chapters, _mentions_by_writing(book_id))
+    return chapters, counts
+
+
+def graph_payload(user_id, book_id):
+    chapters, counts = _presence(user_id, book_id)
+    entities = {e.id: e for e in AtlasEntity.query.filter_by(book_id=book_id).all()}
+    rels = AtlasRelation.query.filter_by(book_id=book_id).all()
+    adj = network.adjacency(entities, [(r.source_id, r.target_id) for r in rels])
+    bc = network.betweenness({k: {x: 1 for x in v} for k, v in adj.items()}) if len(adj) <= 2000 else {}
+    cores = network.k_cores(adj)
+    arts = network.articulation_points({k: {x: 1 for x in v} for k, v in adj.items()})
+    bridges = network.bridges(adj)
+    n = len(chapters)
+    thirds = [range(0, n // 3), range(n // 3, 2 * n // 3), range(2 * n // 3, n)] if n >= 3 else [range(0, n)]
+    nodes = []
+    for eid, e in entities.items():
+        row = counts.get(eid, [0] * n)
+        gap = network.disappearances(row) if n else None
+        nodes.append({"id": eid, "name": e.name, "kind": e.kind, "stage": e.stage, "origin": e.origin,
+                      "originLabel": atlas_store.vocab.label("origin", e.origin), "mentions": sum(row),
+                      "chapters": sum(1 for x in row if x), "degree": len(adj.get(eid, ())),
+                      "betweenness": round(bc.get(eid, 0.0), 4), "core": cores.get(eid, 0), "articulation": eid in arts,
+                      "concentration": network.concentration(row), "disappears": list(gap) if gap else None,
+                      "spansParts": bool(n >= 3 and all(any(row[i] for i in t) for t in (thirds[0], thirds[-1])))})
+    edges = [{"id": r.id, "source": r.source_id, "target": r.target_id, "type": r.type, "directed": bool(r.directed),
+              "sign": r.sign, "weight": r.weight, "label": r.label or "", "origin": r.origin, "method": r.method,
+              "bridge": frozenset((r.source_id, r.target_id)) in bridges, "locked": bool(r.locked)} for r in rels]
+    return {"nodes": sorted(nodes, key=lambda x: (-x["mentions"], x["name"])), "edges": edges,
+            "chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
+            "bipartite": [{"entity": eid, "chapters": [i for i, x in enumerate(row) if x]} for eid, row in counts.items() if eid in entities]}
+
+
+def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=None):
+    chapters, counts = _presence(user_id, book_id)
+    entities = {e.id: e for e in AtlasEntity.query.filter_by(book_id=book_id).all()}
+    presence = {}
+    for eid, row in counts.items():
+        e = entities.get(eid)
+        if e is None or (kinds and e.kind not in kinds):
+            continue
+        if origin == "mine" and e.origin == "generated_unconfirmed":
+            continue
+        if origin and origin not in ("mine",) and e.origin != origin:
+            continue
+        presence[eid] = {"kind": e.kind, "origin": e.origin, "counts": row}
+    arcs = network.resonances([{"index": c["index"], "words": c["words"]} for c in chapters], presence)
+    for a in arcs:
+        a["name"] = entities[a["entity"]].name
+    # Fase 10: echoes the local model found between two chapters (only when the ML worker ran)
+    col = {c["writing_id"]: i for i, c in enumerate(chapters)}
+    if origin in (None, "generated_unconfirmed") and (not kinds or "eco" in kinds):
+        from atlas_models import AtlasFinding
+
+        for f in AtlasFinding.query.filter_by(book_id=book_id, code="eco").all():
+            ws = [e.get("writingId") for e in (f.evidence or [])[:2]]
+            if len(ws) == 2 and ws[0] in col and ws[1] in col and col[ws[0]] != col[ws[1]]:
+                lo, hi = sorted((col[ws[0]], col[ws[1]]))
+                arcs.append({"entity": None, "kind": "eco", "origin": "generated_unconfirmed", "from": lo, "to": hi, "chapters": hi - lo,
+                             "words": sum(c["words"] for c in chapters[lo + 1:hi]), "intensity": 1, "name": "eco del modelo",
+                             "method": "modelo", "findingId": f.id})
+    for a in arcs:
+        a["color"] = a["kind"] if color != "distancia" else ("cerca" if a["chapters"] <= 3 else "media" if a["chapters"] <= 10 else "lejos")
+    return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
+            "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria"}

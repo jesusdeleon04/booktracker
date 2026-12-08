@@ -6,6 +6,7 @@ import { api } from '../../../lib/api'
 import { TRIMS, resolveDesign } from '../../../lib/print/design'
 import { preflight } from '../../../lib/print/preflight'
 import { studioBook } from '../../../lib/copy'
+import { AtlasNotice } from '../../atlas/WorkshopAtlas'
 
 const copy = studioBook.print
 
@@ -72,6 +73,7 @@ export default function PrintDialog({ open, onClose, bookId, flush }) {
       }
     >
       <p className="text-sm text-ink-2">{copy.intro}</p>
+      <AtlasNotice bookId={bookId} />
       <div className="mt-4" role="status" aria-live="polite">
         {state.phase === 'busy' && (
           <p className="flex items-center gap-2 text-sm">

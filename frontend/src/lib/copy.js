@@ -789,7 +789,7 @@ export const proof = {
   title: 'Revisión',
   close: 'Cerrar la revisión',
   local: 'Se revisa en este dispositivo con reglas y un diccionario. El texto no sale de la app.',
-  tabs: { errors: 'Errores', style: 'Sugerencias' },
+  tabs: { verse: 'Verso', errors: 'Errores', style: 'Sugerencias' },
   alsoStyle: 'Sugerencias de estilo',
   loadingDictionary: 'Preparando el diccionario…',
   dictionaryFailed: 'No se pudo cargar el diccionario: solo se aplican las reglas.',
@@ -895,4 +895,32 @@ export const synonyms = {
   none: 'El diccionario no tiene sinónimos para esto.', loading: 'Buscando sinónimos…', failed: 'No se pudieron buscar los sinónimos.',
   replace: (a, b) => `Reemplazar «${a}» por «${b}»`,
   credit: 'OpenThesaurus en español · licencia LGPL 2.1',
+}
+
+/* ------------------------------------------------------------------ */
+/* P3 · pestaña «Verso»: medida, rima y forma del poema                 */
+/* ------------------------------------------------------------------ */
+export const verse = {
+  summary: (n, name) => (n ? `${n} versos · dominan los ${name}s` : 'Aún no hay versos'),
+  form: (f, pct) => `Forma probable: ${f} (${pct} %)`,
+  freeVerse: (pct) => `Verso libre (${pct} %)`,
+  formNote: 'Una estimación por reglas: la forma la decides tú.',
+  scheme: 'Rima por estrofa',
+  schemeNote: 'Mayúsculas: arte mayor. Minúsculas: arte menor. Guion: verso suelto.',
+  accents: 'Acentos',
+  detail: 'Verso a verso',
+  syllables: (n) => `${n} ${n === 1 ? 'sílaba' : 'sílabas'}`,
+  range: (a, b) => (a === b ? '' : `entre ${a} y ${b}`),
+  fitted: (n) => `${n} con el metro dominante`,
+  method: (m) => (m === 'heuristica' ? 'heurística' : m),
+  ending: { aguda: 'final agudo +1', llana: 'final llano', 'esdrújula': 'final esdrújulo −1', sobresdrújula: 'final sobresdrújulo −2' },
+  hemistichs: (a, b) => `hemistiquios ${a}+${b}`,
+  alt: (r) => `${r.count}: ${r.how}`,
+  margin: 'Cómputo al margen',
+  marginKey: 'Ctrl+Mayús+M',
+  marginOn: 'Mostrar el cómputo al margen',
+  marginOff: 'Ocultar el cómputo al margen',
+  sinalefa: 'El signo ‿ une dos sílabas por sinalefa.',
+  busy: 'Midiendo…',
+  local: 'Medida por reglas en este dispositivo. Nada cambia en tu texto.',
 }

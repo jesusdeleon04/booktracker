@@ -7,6 +7,7 @@ import {
   addPiece, addSection, ancestors, dropPlace, find, flatten, indent, levelName, moveStep, moveTo, outdent, place, remove, update, where,
 } from '../../../lib/outline'
 import { studioBook as copy } from '../../../lib/copy'
+import { AtlasDots } from '../../atlas/WorkshopAtlas'
 
 const titleOf = (n) => n.title || (n.kind === 'section' ? copy.untitledPart : n.kind === 'matter' ? copy.matter[n.matterKind] || copy.levels.matter : copy.untitled)
 /** A steady colour for a tag, from its letters. */
@@ -18,7 +19,7 @@ const STATUS_DOT = { draft: 'bg-ink-3', revised: 'bg-dusk', final: 'bg-sage' }
  * all ending in the same functions of lib/outline.js: the row's buttons, the keyboard on the handle
  * (Space to pick up, arrows, Space to drop, Escape to cancel) and dragging the handle with mouse or finger.
  */
-export default function OutlineTree({ tree, change, collapsed, setCollapsed, selectedKey, onSelect, unplaced, announce }) {
+export default function OutlineTree({ tree, change, collapsed, setCollapsed, selectedKey, onSelect, unplaced, announce, atlas }) {
   const [grab, setGrab] = useState(null) // keyboard: { key, draft, from }
   const [over, setOver] = useState(null) // pointer: { rowKey, zone, ok, key }
   const [renaming, setRenaming] = useState(null)
@@ -237,6 +238,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
                       {kids ? ` · ${kids}` : ''}
                       {n.kind === 'writing' && <span className="wk-words"> · {copy.words(n.words || 0)}</span>}
                     </span>
+                    {n.kind === 'writing' && atlas && <AtlasDots atlas={atlas} writingId={n.writingId} />}
                     {renaming === n.key ? (
                       <input
                         className="field wk-rename"
