@@ -245,6 +245,8 @@ export default function StudioEditor() {
   const [focusMode, setFocusMode] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
+  const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
+  const [bookKind, setBookKind] = useState('')
   const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
@@ -298,6 +300,17 @@ export default function StudioEditor() {
   const sheetFont = (SHEET_FONTS[prefs.font] || SHEET_FONTS.mono).css
   const lineHeightPx = fontSize * lineValue
   const category = useMemo(() => categories.find((c) => c.id === doc?.categoryId) || null, [categories, doc?.categoryId])
+  // poetry has its own help in the review: the book is called so, or is a «poemario»
+  useEffect(() => {
+    if (!proofOpen || !doc?.categoryId) return setBookKind('')
+    let live = true
+    api.get(`/studio/books/${doc.categoryId}`).then((s) => live && setBookKind(s?.kind || '')).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [proofOpen, doc?.categoryId])
+  const poetry = /poes|poem/i.test(`${category?.name || ''} ${bookKind}`)
+
   const stats = useMemo(() => textStats(doc?.content || ''), [doc?.content])
 
   // the format tools are on the typewriter from the start; the writer can put either away
@@ -464,6 +477,7 @@ export default function StudioEditor() {
         if (!el) return
         const pos = el.selectionStart
         caretRef.current.caret = pos
+        setCursor(pos)
         const top = measureCaret(el, pos)
         setGuideTop(top)
         if (follow && prefsRef.current.eyeLevel) {
@@ -1251,7 +1265,7 @@ export default function StudioEditor() {
               )}
               <div className="typed mx-auto mt-6 mb-10 h-px w-24 bg-current opacity-25" />
 
-              <div className="relative">
+              <div className="relative" data-sheet-anchor>
                 {prefs.guide && guideTop !== null && (
                   <div className="line-guide" style={{ top: guideTop, height: lineHeightPx, opacity: typing || !focusMode ? 1 : 0.6 }} aria-hidden="true" />
                 )}
@@ -1386,6 +1400,8 @@ export default function StudioEditor() {
         }}
         text={doc?.content || ''}
         writingId={idRef.current}
+        poetry={poetry}
+        caret={cursor}
         onFindings={(data, at) => setProofFound(data ? { data, at } : null)}
         onApply={(next) => {
           if (!keptBeforeReview.current && idRef.current) {

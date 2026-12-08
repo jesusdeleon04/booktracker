@@ -790,6 +790,7 @@ export const proof = {
   close: 'Cerrar la revisión',
   local: 'Se revisa en este dispositivo con reglas y un diccionario. El texto no sale de la app.',
   tabs: { errors: 'Errores', style: 'Sugerencias' },
+  alsoStyle: 'Sugerencias de estilo',
   loadingDictionary: 'Preparando el diccionario…',
   dictionaryFailed: 'No se pudo cargar el diccionario: solo se aplican las reglas.',
   updating: 'Revisando lo nuevo…',
@@ -856,4 +857,14 @@ export const rich = {
   bold: 'Negrita (Ctrl+B)', italic: 'Cursiva (Ctrl+I)', underline: 'Subrayado (Ctrl+U)', strike: 'Tachado', h2: 'Título', h3: 'Subtítulo', quote: 'Cita', bullets: 'Lista', numbers: 'Lista numerada', box: 'Recuadro', scene: 'Separador de escena',
   align: { left: 'Alinear a la izquierda', center: 'Centrar', right: 'Alinear a la derecha', justify: 'Justificar' }, indent: 'Sangría de primera línea', spaced: 'Espacio después del párrafo',
   font: 'Tipografía', sheetFont: 'La de la hoja', size: 'Tamaño de letra', sizeShort: 'Tam.', color: 'Color', colors: ['Tinta', 'Rojo', 'Azul', 'Verde', 'Ciruela', 'Sepia'], otherColor: 'Otro color', clear: 'Quitar formato',
+}
+
+export const rhymes = {
+  title: (w) => (w ? `Rimas de «${w}»` : 'Rimas'),
+  hint: 'De la última palabra del verso donde está el cursor.',
+  consonant: 'Consonantes', consonantHint: 'Suenan igual desde la vocal acentuada.',
+  assonant: 'Asonantes', assonantHint: 'Solo coinciden las vocales.',
+  method: 'regla: rima · palabras del diccionario',
+  empty: 'Escribe un verso y pon el cursor en él.', none: 'No encontramos rimas para esta palabra.', loading: 'Buscando rimas…', failed: 'No se pudieron buscar las rimas.',
+  copy: (w) => `Copiar «${w}»`, copied: (w) => `«${w}» copiada: pégala donde quieras.`, more: 'Ver más',
 }

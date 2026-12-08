@@ -40,6 +40,11 @@ export async function spellCheck(text, options) {
   return (await call({ type: 'check', text, options })).findings
 }
 
+export async function rhymesFor(word) {
+  await loadSpeller()
+  return (await call({ type: 'rhymes', word })).rhymes
+}
+
 export async function spellSuggest(word) {
   await loadSpeller()
   return (await call({ type: 'suggest', word })).suggestions

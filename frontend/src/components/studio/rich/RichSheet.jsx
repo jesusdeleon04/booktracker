@@ -127,6 +127,8 @@ export default function RichSheet({ handle, content, rich, onChange, onSelect, o
     if (!editor || !ready) return null
     const map = () => (mapRef.current ||= lineMap(editor))
     const clamp = (p) => Math.min(p, editor.state.doc.content.size)
+    // positions are measured from the same box the line guide is placed in (the pinned tools sit inside it)
+    const origin = () => (editor.view.dom.closest('[data-sheet-anchor]') || editor.view.dom).getBoundingClientRect()
     return {
       isRich: true,
       editor,
@@ -144,11 +146,11 @@ export default function RichSheet({ handle, content, rich, onChange, onSelect, o
         const doc = editor.state.doc
         editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(clamp(posOf(map(), a))), doc.resolve(clamp(posOf(map(), b))))))
       },
-      getBoundingClientRect: () => editor.view.dom.getBoundingClientRect(),
+      getBoundingClientRect: origin,
       /** Pixels from the top of the page to the line that holds this character. */
       topOf(offset) {
         try {
-          return editor.view.coordsAtPos(clamp(posOf(map(), offset))).top - editor.view.dom.getBoundingClientRect().top
+          return editor.view.coordsAtPos(clamp(posOf(map(), offset))).top - origin().top
         } catch {
           return 0
         }
