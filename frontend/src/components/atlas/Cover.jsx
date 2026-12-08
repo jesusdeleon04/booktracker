@@ -23,7 +23,7 @@ export default function Cover({ title, counts, onOpen, onInbox, inboxCount = 0 }
   }
   return (
     <section className="atlas-cover" aria-label="Portada del Atlas">
-      <svg className="atlas-chart" viewBox={`0 0 ${SIZE} ${SIZE}`} role="group" aria-label="Carta celeste de las siete categorías">
+      <svg className="atlas-chart" viewBox={`-56 -10 ${SIZE + 112} ${SIZE + 20}`} role="group" aria-label="Carta celeste de las siete categorías">
         <circle cx={c} cy={c} r={SIZE * 0.46} className="atlas-ring" />
         {ticks(SIZE).map((t, i) => (
           <line key={i} {...t} className={t.major ? 'atlas-tick is-major' : 'atlas-tick'} />

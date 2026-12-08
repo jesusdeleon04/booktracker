@@ -29,7 +29,7 @@ export default function Sky() {
     <div ref={root} className="atlas-sky" aria-hidden="true">
       <div className="atlas-nebula" />
       {layers.map((stars, i) => (
-        <svg key={i} className={`atlas-stars atlas-stars-${i}`} viewBox="0 0 100 100" preserveAspectRatio="none">
+        <svg key={i} className={`atlas-stars atlas-stars-${i}`} viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
           {stars.map((s, j) => (
             <circle key={j} cx={s.x} cy={s.y} r={s.r / 6} opacity={s.o} />
           ))}

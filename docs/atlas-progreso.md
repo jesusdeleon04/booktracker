@@ -20,7 +20,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | P1 | Motor métrico (frontend/src/lib/metrics) | `04aef94` | pytest: test_metrics_cases pasa (en las 428); vitest: 29 del motor |
 | P2 | Rimas, estrofas y forma estimada | `2697c7e` | vitest: 9 de estrofas |
 | P3 | Pestaña «Verso», cómputo al margen, worker | `4fddc76` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
-| 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | ver `git log` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
+| 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | `4920fc8` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
+| 8 | Vistas gráficas: constelación, cronología dual, Resonancias | ver `git log` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -106,3 +107,13 @@ Cambios en archivos existentes (P3): `ProofPanel.jsx` (tercera pestaña), `proof
 Desviaciones:
 - La bandeja de huérfanos ofrece Conservar y Desvincular; «Reasignar» existe en la API y necesita elegir un pasaje en el texto: llega con el cajón de la máquina de escribir (Fase 9).
 - Las capturas a 1280 y 375 px se hacen al cerrar la Fase 8, con las vistas gráficas ya dibujadas.
+
+## Fase 8 · Vistas gráficas
+
+- `frontend/src/lib/atlas/geometry.js` — puro: disposición de fuerzas propia (Fruchterman–Reingold con gravedad, con semilla: el mismo libro se dibuja igual), radio por centralidad, arcos (altura = distancia estructural), disposición de Resonancias (barra por capítulo, altura = palabras) y de la cronología dual (relato arriba; historia abajo por capas de Hasse en x y carriles en y).
+- `frontend/src/components/atlas/Drawings.jsx` — `Constellation` (halos por k-core, puentes en ámbar discontinuo, confirmadas en tiza, sin confirmar en violeta discontinuo, causales con flecha; arrastrar de una estrella a otra crea una relación eligiendo su tipo), `DualTimeline` (líneas entre las dos posiciones de cada hito, contradicciones en ámbar con su explicación y sus citas, bucles como anillo, arrastrar un hito sobre otro fija antes/a la vez/durante/se solapa/sin orden), `Resonances` (color por categoría o por distancia, filtros por categoría y origen, lienzo canvas desde 2.000 arcos).
+- `Views.jsx` muestra los dibujos y, en el móvil (≤ 640 px), la lista equivalente con un botón para ver el dibujo.
+- Tests: `frontend/src/lib/atlas/__tests__/geometry.test.jsx` (2.000 arcos en menos de 100 ms, capas y carriles, disposición determinista, estilos por origen, crear relación arrastrando, contradicción explicada).
+- Revisión visual en un servidor de prueba con base temporal (nunca la base real): portada, constelación, cronología y Resonancias a 1280 px; portada, ficha y bandeja a 375 px. Corregido tras mirar: estrellas deformadas en pantallas altas, etiqueta de la carta cortada en el móvil, estrellas sueltas empujadas a las esquinas.
+
+Desviación: no se añadió `d3-force`. El `node_modules` del worktree es un enlace al del checkout principal, e instalar ahí habría tocado el checkout principal; una disposición de fuerzas propia, pequeña y probada, cubre lo necesario sin dependencias nuevas.

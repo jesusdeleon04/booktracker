@@ -290,3 +290,39 @@
   .atlas-root *, .atlas-root *::before { transition: none !important; animation: none !important; }
   .atlas-stars { transform: none !important; }
 }
+
+/* Fase 8 · the drawings */
+.atlas-figure { margin: 0.6rem 0 1.2rem; }
+.atlas-drawing {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: radial-gradient(circle at 50% 42%, rgba(70, 55, 130, 0.22), rgba(11, 13, 18, 0.1) 70%);
+  border: 1px solid var(--a-line-strong);
+  color: var(--a-chalk);
+  touch-action: none;
+}
+.atlas-edge { stroke-width: 1.2; }
+.atlas-edge.is-confirmed { stroke: var(--a-chalk); opacity: 0.75; }
+.atlas-edge.is-pending { stroke: var(--a-violet); stroke-dasharray: 3 5; opacity: 0.7; }
+.atlas-edge.is-bridge { stroke: var(--a-amber); stroke-dasharray: 7 4; opacity: 0.95; }
+.atlas-edge.is-drawing { stroke: var(--a-amber); stroke-dasharray: 2 3; }
+.atlas-edge.is-directed { color: var(--a-chalk); }
+.atlas-node { cursor: grab; }
+.atlas-star { fill: var(--a-ink); stroke-width: 1.4; transition: fill 0.25s ease; }
+.atlas-star.is-c { stroke: var(--a-amber); }
+.atlas-star.is-g { stroke: var(--a-violet); stroke-dasharray: 2 2; }
+.atlas-star.is-hinge { stroke-width: 2.4; }
+.atlas-star.is-conflict { fill: var(--a-amber); stroke: var(--a-amber); }
+.atlas-node:hover .atlas-star, .atlas-node:focus .atlas-star { fill: rgba(212, 163, 89, 0.45); }
+.atlas-core-halo { fill: none; stroke: rgba(212, 163, 89, 0.16); }
+.atlas-star-label { font-family: var(--font-display); font-size: 14px; fill: var(--a-chalk); text-anchor: middle; pointer-events: none; }
+.atlas-axis { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.14em; fill: var(--a-amber-soft); }
+.atlas-baseline { stroke: var(--a-line-strong); }
+.atlas-join { stroke: rgba(237, 232, 223, 0.14); stroke-dasharray: 1 4; }
+.atlas-loop { fill: none; stroke: var(--a-violet); stroke-dasharray: 2 2; }
+.atlas-reso { position: relative; }
+.atlas-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.atlas-bar-ch { fill: rgba(212, 163, 89, 0.35); }
+.atlas-arc { fill: none; stroke-width: 1; opacity: 0.55; }
+.atlas-arc:hover { opacity: 1; stroke-width: 2; }
