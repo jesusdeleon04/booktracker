@@ -296,3 +296,24 @@ def _finding_route(action):
 
 for _action in ("accept", "postpone", "dismiss"):
     _finding_route(_action)
+
+
+# ── graph and resonances (Fase 4) ───────────────────────────────────────────
+
+
+@bp.get(BASE + "/graph")
+@_book_route
+def graph(user, book):
+    from services import atlas_graph
+
+    return ok(atlas_graph.graph_payload(user.id, book.id))
+
+
+@bp.get(BASE + "/resonances")
+@_book_route
+def resonances(user, book):
+    from services import atlas_graph
+
+    kinds = [k for k in (request.args.get("kinds") or "").split(",") if k]
+    return ok(atlas_graph.resonances_payload(user.id, book.id, request.args.get("color") or "categoria", kinds or None,
+                                             request.args.get("origin") or None))

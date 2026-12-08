@@ -13,7 +13,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 0 | Laboratorio llevado a git tal cual | `184a01f` | 335 pasan, 6 omitidos |
 | 1 | Esquema (11 tablas `atlas_*`), `vocab.json`, migración `20261218120000_atlas.sql` (sin aplicar), contrato §4–§5 | `c59941a` | 357 pasan, 6 omitidos |
 | 2 | API de fichas, alias, relaciones, orden, historial y soberanía del autor (`services/atlas_store.py`, `routes/atlas.py`) | `8f230ce` | 383 pasan, 6 omitidos |
-| 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | este commit (ver `git log`) | 400 pasan, 6 omitidos (4 min 40 s) |
+| 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | `c0915df` | 400 pasan, 6 omitidos (4 min 40 s) |
+| 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | este commit (ver `git log`) | 411 pasan, 6 omitidos (4 min 40 s) |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -36,3 +37,18 @@ Desviaciones:
 - El hilo de segundo plano solo encola libros que ya tienen algún análisis (la persona lo pidió alguna vez); no analiza libros por su cuenta.
 - Un escrito en la papelera o fuera del libro pierde sus menciones automáticas (vuelven al restaurarlo); las citas (`atlas_evidence`) se tratan en la Fase 6.
 - Descartar un hallazgo guarda el hash de sus citas: vuelve solo si cambia el pasaje.
+
+## Fase 4 · Grafo y equivalencias
+
+Archivos nuevos:
+- `backend/services/atlas/network.py` — puro: puentes (Tarjan, iterativo), k-cores (Batagelj-Zaversnik), G² de Dunning, coaparición por unidades, union-find con prohibiciones (un par descartado no se une ni por transitividad), desapariciones prolongadas, concentración por entropía, Resonancias (arcos entre apariciones sucesivas no contiguas, con distancia en capítulos y en palabras, intensidad, tope por categoría).
+- `backend/services/atlas/equivalence.py` — puro: reglas de nombres (inclusión de tokens, hipocorísticos de lista corta, diminutivos), aposiciones («apodado», «conocido como», «alias»…) y conectores causales dentro de una frase con su dirección. No resuelve pronombres.
+- `backend/services/atlas_graph.py` — etapa `graph` del análisis: relaciones `coaparece` (método estadistica, peso G²), `causa`/`consecuencia`/`motivo` (heuristica, con hallazgo `posible_causa` y su cita), hallazgos `posible_alias`, `posible_relacion`, `desaparece`, `lugar_sin_base`; `graph_payload` y `resonances_payload` para la API.
+- `backend/tests/test_atlas_graph.py` (11 tests: puentes y k-cores contra fuerza bruta en 300 grafos aleatorios, corpus causal con dirección, descartes que no vuelven, soberanía).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `graph`), `backend/routes/atlas.py` (`GET /graph`, `GET /resonances?color=categoria|distancia&kinds=&origin=`).
+
+Desviaciones:
+- Nunca se fusiona nada solo: las equivalencias son hallazgos `posible_alias`; la fusión la hace el autor con la API de la Fase 2.
+- La regla de nombres por pares se salta en libros con más de 1.500 fichas de un mismo tipo (es cuadrática); la aposición sigue funcionando.
+- `origin=mine` en Resonancias deja fuera lo no confirmado (para el filtro «Solo lo mío y confirmado»).
