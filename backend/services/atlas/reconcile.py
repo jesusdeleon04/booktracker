@@ -108,3 +108,41 @@ def sync_findings(user_id, book_id, codes, proposals, run_id=None):
     for row in existing.values():
         db.session.delete(row)
     db.session.flush()
+
+
+def _is_motif_proposal(e):
+    return e.origin == "generated_unconfirmed" and e.kind == "simbolo" and e.method == "estadistica" and not e.locked
+
+
+def motif_keys(book_id):
+    """Folded names of the engine's own open motif proposals (they may be refreshed or withdrawn)."""
+    return {fold_key(e.name) for e in AtlasEntity.query.filter_by(book_id=book_id).all() if _is_motif_proposal(e)}
+
+
+def propose_motifs(user_id, book_id, motifs, run_id=None):
+    """Recurring images of a book of poems → symbol cards, unconfirmed, method estadistica, with the verse where
+    each first appears. Dismissed ones stay away; what the author touched is never rewritten; a motif no longer
+    found goes away only if the engine may delete it."""
+    stats = {"created": 0, "updated": 0, "removed": 0, "dismissed": 0}
+    open_props = {fold_key(e.name): e for e in AtlasEntity.query.filter_by(book_id=book_id).all() if _is_motif_proposal(e)}
+    for key, m in motifs.items():
+        if dismissed(book_id, fingerprint("entity", "simbolo", key)):
+            stats["dismissed"] += 1
+            continue
+        attrs = {"apariciones": m["count"], "poemas": m["poems"], "regla": "en 2 o más poemas y 3 o más veces",
+                 "primera": {"writingId": m["writing_id"], "start": m["start"], "end": m["end"], "quote": m["quote"]}}
+        row = open_props.pop(key, None)
+        if row is None:
+            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="simbolo", name=m["display"][:200], stage="activa",
+                                       attrs=attrs, origin="generated_unconfirmed", method="estadistica", locked=False,
+                                       author_fields=[], sync_state="ok", version=1, run_id=run_id))
+            stats["created"] += 1
+        else:
+            applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})
+            stats["updated"] += bool(applied)
+    for row in open_props.values():
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+            stats["removed"] += 1
+    db.session.flush()
+    return stats

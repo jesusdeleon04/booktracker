@@ -21,6 +21,7 @@ from services import atlas_store
 from services.atlas import equivalence, network, reconcile, source
 from services.atlas import text as T
 
+G2_SHORT = 3.84  # p < 0.05, one degree of freedom
 FINDING_CODES = ["posible_alias", "posible_relacion", "posible_causa", "desaparece", "lugar_sin_base"]
 ENGINE_RELATION_TYPES = ("coaparece", "causa", "consecuencia", "motivo")
 MAX_COOCCURRENCE_RELATIONS = 400
@@ -104,11 +105,16 @@ def analyze_graph(user_id, book_id, run_id=None):
                     matcher = T.Matcher(forms)
                 for a, b, s, e in equivalence.appositions(ch["text"], matcher):
                     appos.append((a, b, _ev(ch, s, e)))
+    # Adaptive threshold, declared: G² ≥ 10,83 (p < 0,001) in books with 400 units or more of a level;
+    # G² ≥ 3,84 (p < 0,05) in short books and poems, where 0,001 would never be reached.
+    poetry = bool(chapters) and all(ch["poem"] for ch in chapters)
     best = {}
     for level, units in levels.items():
-        for a, b, together, score in network.cooccurrence(units):
+        threshold = network.G2_CRITICAL if len(units) >= 400 else G2_SHORT
+        for a, b, together, score in network.cooccurrence(units, threshold=threshold):
             if (a, b) not in best or score > best[(a, b)][1]:
-                best[(a, b)] = (together, score, level)
+                best[(a, b)] = (together, score, "verso" if poetry and level == "frase" else level, threshold)
+    stats["umbral_g2"] = {lv: (network.G2_CRITICAL if len(u) >= 400 else G2_SHORT) for lv, u in levels.items()}
 
     declared = {frozenset((r.source_id, r.target_id)) for r in relations if r.origin != "generated_unconfirmed"}
     existing = {(r.source_id, r.target_id, r.type): r for r in relations
@@ -116,12 +122,12 @@ def analyze_graph(user_id, book_id, run_id=None):
     kept = set()
     ranked = sorted(best.items(), key=lambda kv: -kv[1][1])[:MAX_COOCCURRENCE_RELATIONS]
     rel_findings = []
-    for (a, b), (together, score, level) in ranked:
+    for (a, b), (together, score, level, threshold) in ranked:
         if a not in entities or b not in entities or frozenset((a, b)) in declared:
             continue
         src, dst = min(a, b), max(a, b)
         row = _engine_relation(user_id, book_id, src, dst, "coaparece", "estadistica", round(score, 2),
-                               f"juntos en {together} {level}s", run_id, existing)
+                               f"juntos en {together} {level}s (G² {score:.1f} ≥ {threshold:.2f})", run_id, existing)
         if row is not None:
             kept.add((src, dst, "coaparece"))
         if len(rel_findings) < MAX_RELATION_FINDINGS and score >= 2 * network.G2_CRITICAL:
@@ -257,7 +263,9 @@ def graph_payload(user_id, book_id):
     edges = [{"id": r.id, "source": r.source_id, "target": r.target_id, "type": r.type, "directed": bool(r.directed),
               "sign": r.sign, "weight": r.weight, "label": r.label or "", "origin": r.origin, "method": r.method,
               "bridge": frozenset((r.source_id, r.target_id)) in bridges, "locked": bool(r.locked)} for r in rels]
-    return {"nodes": sorted(nodes, key=lambda x: (-x["mentions"], x["name"])), "edges": edges,
+    diagnostic = {"entities": len(entities), "mentioned": sum(1 for x in nodes if x["mentions"]), "withRelations": sum(1 for x in nodes if x["degree"]),
+                  "edges": len(edges), "chapters": len(chapters), "analyzed": bool(counts) or bool(edges)}
+    return {"diagnostic": diagnostic, "nodes": sorted(nodes, key=lambda x: (-x["mentions"], x["name"])), "edges": edges,
             "chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
             "bipartite": [{"entity": eid, "chapters": [i for i, x in enumerate(row) if x]} for eid, row in counts.items() if eid in entities]}
 
@@ -275,7 +283,9 @@ def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=N
         if origin and origin not in ("mine",) and e.origin != origin:
             continue
         presence[eid] = {"kind": e.kind, "origin": e.origin, "counts": row}
-    arcs = network.resonances([{"index": c["index"], "words": c["words"]} for c in chapters], presence)
+    # Adaptive, declared: in books of fewer than 8 chapters consecutive chapters count too (min_gap 1).
+    min_gap = 1 if len(chapters) < 8 else 2
+    arcs = network.resonances([{"index": c["index"], "words": c["words"]} for c in chapters], presence, min_gap=min_gap)
     for a in arcs:
         a["name"] = entities[a["entity"]].name
     # Fase 10: echoes the local model found between two chapters (only when the ML worker ran)
@@ -292,5 +302,35 @@ def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=N
                              "method": "modelo", "findingId": f.id})
     for a in arcs:
         a["color"] = a["kind"] if color != "distancia" else ("cerca" if a["chapters"] <= 3 else "media" if a["chapters"] <= 10 else "lejos")
+    pairs = sum(max(0, sum(1 for x in info["counts"] if x) - 1) for info in presence.values())
+    diagnostic = {"chapters": len(chapters), "entities": len(entities), "mentioned": len(presence),
+                  "inSeveralChapters": sum(1 for info in presence.values() if sum(1 for x in info["counts"] if x) >= 2),
+                  "pairs": pairs, "minGap": min_gap, "arcs": len(arcs)}
     return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
-            "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria"}
+            "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria", "diagnostic": diagnostic}
+
+
+def poetry_payload(user_id, book_id):
+    """The poems of the book measured by rule (services/poetry/forms.py, the same count the server already uses):
+    verses, stanzas, dominant measure and the form it seems to have. Observational: nothing is stored or changed.
+    The verse-by-verse detail (synalepha, accents, rhyme scheme) is in the writing machine's «Verso» tab."""
+    from collections import Counter
+
+    from services.poetry import forms
+
+    book = source.read_book(user_id, book_id, with_text=True)
+    out = []
+    for ch in book["chapters"]:
+        if not ch["poem"]:
+            continue
+        lines = ch["text"].split("\n")
+        verses = [l for l in lines if l.strip()]
+        if not verses:
+            continue
+        counts = [forms.syllables(v) for v in verses]
+        dominant, times = Counter(counts).most_common(1)[0]
+        stanzas = len([b for b in "\n".join(lines).split("\n\n") if b.strip()])
+        out.append({"writingId": ch["writing_id"], "title": ch["title"], "index": ch["index"], "verses": len(verses), "stanzas": stanzas,
+                    "dominant": dominant, "dominantShare": round(times / len(verses), 2), "form": forms.detect(lines) or "sin forma fija",
+                    "firstVerse": verses[0].strip()[:160], "method": "regla"})
+    return {"poems": out, "isPoetry": bool(out), "note": "Recuento por reglas (sinalefa incluida). El detalle verso a verso está en la pestaña «Verso» de la revisión."}

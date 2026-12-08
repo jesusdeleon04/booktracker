@@ -375,3 +375,12 @@ def _orphan_route(action):
 
 for _action in ("keep", "reassign", "unlink"):
     _orphan_route(_action)
+
+
+@bp.get(BASE + "/poetry")
+@_book_route
+def poetry(user, book):
+    """The book's poems measured by rule (Bloque 1): verses, stanzas, dominant measure, form."""
+    from services import atlas_graph
+
+    return ok(atlas_graph.poetry_payload(user.id, book.id))
