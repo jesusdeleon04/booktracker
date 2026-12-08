@@ -40,8 +40,10 @@ UNITS = {"dia": 1, "dias": 1, "semana": 7, "semanas": 7, "mes": 30, "meses": 30,
 NUMBERS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
            "nueve": 9, "diez": 10, "once": 11, "doce": 12, "quince": 15, "veinte": 20, "treinta": 30, "cien": 100,
            "unos": 2, "unas": 2, "varios": 3, "varias": 3, "muchos": 10, "muchas": 10, "algunos": 3, "algunas": 3}
-_REL_TIME = re.compile(r"(?<!\w)(?P<n>\d+|" + "|".join(NUMBERS) + r")\s+(?P<u>dias?|semanas?|mes(?:es)?|años?|anos?)\s+"
+_REL_TIME = re.compile(r"(?<!\w)(?:(?P<n>\d+|" + "|".join(NUMBERS) + r")\s+)?(?P<u>dias?|semanas?|mes(?:es)?|años?|anos?)\s+"
                        r"(?P<dir>despues|mas tarde|antes|atras)(?!\w)")
+_SAME = re.compile(r"(?<!\w)(?:mientras tanto|al mismo tiempo|a la misma hora|en ese mismo momento|esa misma (?:noche|mañana|tarde)|"
+                   r"ese mismo dia)(?!\w)")
 _NEXT_DAY = re.compile(r"(?<!\w)(?:al|el) dia siguiente(?!\w)|(?<!\w)a la mañana siguiente(?!\w)")
 _YEAR = re.compile(r"(?<!\w)en (?:el (?:año|ano) )?(?P<y>1[0-9]{3}|2[0-9]{3})(?!\w)")
 _FLASHBACK = re.compile(r"(?<!\w)(?:recordo|recordaba|recuerda|evoco|evocaba|tiempo atras|años atras|anos atras|"
@@ -51,28 +53,46 @@ _FLASHBACK = re.compile(r"(?<!\w)(?:recordo|recordaba|recuerda|evoco|evocaba|tie
 def time_expressions(sentence):
     """What a sentence says about its time relative to the previous milestone of the telling.
 
-    -> {'after': (lo, hi) | None, 'before': (lo, hi) | None, 'flashback': bool, 'match': text}"""
+    -> {'after': (lo, hi) | None, 'before': (lo, hi) | None, 'flashback': bool, 'same': bool (simultaneous),
+        'match': text, 'span': (start, end) of the match in the sentence | None, 'year': 'AAAA' | None}"""
     f = fold(sentence)
-    out = {"after": None, "before": None, "flashback": False, "match": "", "year": None}
+    out = {"after": None, "before": None, "flashback": False, "same": False, "match": "", "span": None, "year": None}
+
+    def mark(m):
+        out["match"], out["span"] = sentence[m.start():m.end()], (m.start(), m.end())
+
     y = _YEAR.search(f)
     if y:
         out["year"] = y.group("y")
     m = _NEXT_DAY.search(f)
     if m:
-        out["after"], out["match"] = (1, 1), sentence[m.start():m.end()]
+        out["after"] = (1, 1)
+        mark(m)
     m = _REL_TIME.search(f)
     if m:
-        n = int(m.group("n")) if m.group("n").isdigit() else NUMBERS[m.group("n")]
-        days = n * UNITS[m.group("u")]
-        window = (max(1, int(days * 0.9)), int(days * 1.1) + 1) if days > 1 else (1, 1)
+        u = UNITS[m.group("u")]
+        if m.group("n") is None:  # «años antes», «meses después»: at least one unit, no upper bound
+            window = (u, None)
+        else:
+            n = int(m.group("n")) if m.group("n").isdigit() else NUMBERS[m.group("n")]
+            days = n * u
+            window = (max(1, int(days * 0.9)), int(days * 1.1) + 1) if days > 1 else (1, 1)
         if m.group("dir") in ("despues", "mas tarde"):
             out["after"] = window
         else:
             out["before"], out["flashback"] = window, True
-        out["match"] = sentence[m.start():m.end()]
-    if _FLASHBACK.search(f):
+        mark(m)
+    m = _SAME.search(f)
+    if m and not (out["after"] or out["before"]):
+        out["same"] = True
+        mark(m)
+    fb = _FLASHBACK.search(f)
+    if fb:
         out["flashback"] = True
-        out["match"] = out["match"] or sentence[_FLASHBACK.search(f).start():_FLASHBACK.search(f).end()]
+        if not out["match"]:
+            mark(fb)
+    if y and not out["span"]:
+        mark(y)
     return out
 
 

@@ -339,7 +339,26 @@ def list_entities(user, book, args):
             aliases.setdefault(a.entity_id, []).append(a)
     if term:
         rows = [e for e in rows if term in fold(e.name) or any(term in a.folded for a in aliases.get(e.id, []))]
-    return [entity_dict(e, aliases.get(e.id, [])) for e in rows]
+    presence = _presence(book, ids)
+    out = []
+    for e in rows:
+        d = entity_dict(e, aliases.get(e.id, []))
+        d["presence"] = presence.get(e.id, {"mentions": 0, "writings": 0, "of": presence.get("_of", 0)})
+        out.append(d)
+    return out
+
+
+def _presence(book, ids):
+    """«Aparece en N de M escritos»: mentions and writings per card, in two grouped queries (no query per card)."""
+    from atlas_models import AtlasMention, AtlasWritingState
+
+    of = AtlasWritingState.query.filter_by(book_id=book.id, in_book=True).count()
+    out = {"_of": of}
+    if ids:
+        for eid, n, w in (db.session.query(AtlasMention.entity_id, db.func.count(), db.func.count(db.distinct(AtlasMention.writing_id)))
+                          .filter(AtlasMention.book_id == book.id, AtlasMention.entity_id.in_(ids)).group_by(AtlasMention.entity_id).all()):
+            out[eid] = {"mentions": n, "writings": w, "of": of}
+    return out
 
 
 def get_entity(user, book, entity_id):
@@ -446,16 +465,22 @@ def move_entity(user, book, entity_id, data):
 def _set_flag(user, book, what, row_id, action):
     row = _get(MODELS[what], user, book, row_id, what)
     before = _meta(row)
+    stage = None
     if action == "accept":
         if row.origin != "generated_unconfirmed":
             raise AtlasError("Solo se acepta lo que el Atlas propuso y nadie ha confirmado.", 409)
         row.origin = "generated_confirmed"
+        if what == "entity" and row.stage == "buzon":  # confirmed with the kind it shows: it leaves the inbox
+            stage, row.stage = row.stage, "activa"
     elif action == "lock":
         row.locked = True
     elif action == "unlock":
         row.locked = False  # author_fields stay: those fields are still the author's
     row.updated_at = _now()
-    _log(user, book, what, row.id, action, {"_meta": before}, {"_meta": _meta(row)})
+    b, a = {"_meta": before}, {"_meta": _meta(row)}
+    if stage is not None:
+        b["stage"], a["stage"] = stage, row.stage
+    _log(user, book, what, row.id, action, b, a)
     db.session.commit()
     return DICT[what](row)
 

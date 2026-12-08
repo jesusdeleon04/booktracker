@@ -45,7 +45,15 @@ def known_keys(book_id, skip_proposals=True):
 
 
 def _is_name_proposal(e):
-    return e.origin == "generated_unconfirmed" and e.kind == "sin_asignar" and e.method == "heuristica" and not e.locked
+    """An open proposal of the name rule: in the inbox, unconfirmed, heuristic. Its kind may be a suggestion (Bloque 2)."""
+    return e.origin == "generated_unconfirmed" and e.stage == "buzon" and e.method == "heuristica" and not e.locked
+
+
+def name_dismissed(book_id, key):
+    """A dismissed name stays away whatever kind it had when the author dismissed it."""
+    from services.atlas import vocab
+
+    return any(dismissed(book_id, fingerprint("entity", k, key)) for k in vocab.values("entity_kind"))
 
 
 def propose_entities(user_id, book_id, candidates, run_id=None):
@@ -61,19 +69,29 @@ def propose_entities(user_id, book_id, candidates, run_id=None):
     for key, c in candidates.items():
         if key in known:
             continue
-        if dismissed(book_id, fingerprint("entity", "sin_asignar", key)):
+        if name_dismissed(book_id, key):
             stats["dismissed"] += 1
             continue
-        attrs = {"apariciones": c["count"], "primera": {"writingId": c["writing_id"], "start": c["start"], "end": c["end"],
-                                                         "quote": c["quote"]}}
+        tipo = c.get("tipo") or {}
+        kind = tipo.get("kind") or "sin_asignar"
+        attrs = {"apariciones": c["count"], "regla": "nombre con mayúscula que no abre frase, 3 o más veces",
+                 "primera": {"writingId": c["writing_id"], "start": c["start"], "end": c["end"], "quote": c["quote"]}}
+        if "writings" in c:
+            attrs["escritos"], attrs["deEscritos"] = c["writings"], c["of"]
+        if tipo:
+            attrs["tipo"] = tipo
         row = open_props.pop(key, None)
         if row is None:
-            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="sin_asignar", name=c["display"][:200],
+            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind=kind, name=c["display"][:200],
                                        stage="buzon", attrs=attrs, origin="generated_unconfirmed", method="heuristica",
                                        locked=False, author_fields=[], sync_state="ok", version=1, run_id=run_id))
             stats["created"] += 1
+            stats["typed"] = stats.get("typed", 0) + (kind != "sin_asignar")
         else:
-            applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})
+            changes = {"attrs": attrs, "run_id": run_id}
+            if not AtlasAlias.query.filter_by(entity_id=row.id).first():  # a kind change moves aliases: only on bare proposals
+                changes["kind"] = kind
+            applied, _ = atlas_store.apply_engine_update(row, changes)
             stats["updated"] += bool(applied)
     for row in open_props.values():
         if atlas_store.engine_may_delete(row) and not (row.author_fields or []):

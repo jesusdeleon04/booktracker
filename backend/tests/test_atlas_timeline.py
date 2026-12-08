@@ -127,8 +127,11 @@ def test_timeline_endpoint_reads_the_book(app, c):
     t = data(c.get(ANA, base(book) + "/timeline"))
     assert [m["id"] for m in t["narrative"]] == [boda["id"], viaje["id"], herencia["id"]]
     assert t["narrative"][0]["evidence"]["writingId"] == w["id"]
-    rules = {c["id"]: c for c in t["constraints"] if c["source"] == "regla"}
-    assert f"r{boda['id']}-{viaje['id']}" in rules and rules[f"r{boda['id']}-{viaje['id']}"]["quote"].startswith("Al día siguiente")
+    # Bloque 2: the order the sentence states is stored (unconfirmed, method regla, the sentence in note), not recomputed
+    stored = data(c.get(ANA, base(book) + "/order"))["order"]
+    rule = next(o for o in stored if (o["aId"], o["bId"]) == (boda["id"], viaje["id"]))
+    assert rule["origin"] == "generated_unconfirmed" and rule["method"] == "regla" and rule["note"].startswith("Al día siguiente")
+    assert t["narrative"] and all(m["origin"] == "author_written" for m in t["narrative"])   # no milestone twice in a sentence
     flash = next(m for m in t["narrative"] if m["id"] == herencia["id"])
     assert flash["flashback"] is True
     assert t["story"]["layer"][str(boda["id"])] < t["story"]["layer"][str(viaje["id"])]

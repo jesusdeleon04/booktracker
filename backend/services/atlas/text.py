@@ -18,6 +18,8 @@ TITLES = ("don", "doña", "señor", "señora", "señorita", "el señor", "la se�
           "tío", "tía", "doctor", "doctora", "el doctor", "la doctora", "padre", "madre", "fray", "sor", "el padre",
           "la madre", "abuelo", "abuela", "el abuelo", "la abuela", "capitán", "el capitán", "coronel", "el coronel")
 _WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
+_OPENERS = set("mañana ayer hoy anoche tarde pronto dos tres cuatro cinco seis siete ocho nueve diez años dias meses semanas "
+               "horas nadie alguien todos todas cada mientras aunque quizas acaso ojala señor señora don doña".split())
 _SENT_END = re.compile(r"[.!?…:;\n—«\"“]")
 
 
@@ -203,6 +205,24 @@ def name_candidates(text, known_keys=(), min_count=3):
     known = set(known_keys) | {w for k in known_keys for w in k.split()}
     found = {}
     words = list(_WORD.finditer(text))
+
+    def opens(k):  # nothing but spaces back to the start of the text or a sentence mark (no slicing: long chapters)
+        p = words[k].start() - 1
+        while p >= 0 and text[p].isspace() and text[p] != "\n":
+            p -= 1
+        return p < 0 or bool(_SENT_END.match(text[p]))
+
+    def run2(k):  # «Sienne Vael»: a capitalised word followed by another, one space apart
+        n = words[k + 1] if k + 1 < len(words) else None
+        if n and n.group(0)[0].isupper() and text[words[k].end():n.start()] == " ":
+            return fold_key(words[k].group(0) + " " + n.group(0))
+        return None
+
+    mid_caps = {fold_key(m.group(0)) for k, m in enumerate(words) if m.group(0)[0].isupper() and not opens(k)}
+    start_runs = {}
+    for k, m in enumerate(words):
+        if m.group(0)[0].isupper() and opens(k) and run2(k):
+            start_runs[run2(k)] = start_runs.get(run2(k), 0) + 1
     i = 0
     while i < len(words):
         m = words[i]
@@ -210,10 +230,15 @@ def name_candidates(text, known_keys=(), min_count=3):
         if not (w[0].isupper() and len(w) >= 3):
             i += 1
             continue
-        before = text[:m.start()].rstrip()
-        if not before or _SENT_END.match(before[-1]):
-            i += 1
-            continue
+        if opens(i):
+            # a sentence opens with a capital anyway. A run of capitalised words there is a name only when its first word
+            # is not a function word or a common opener and it shows elsewhere as a name: capitalised inside a sentence,
+            # or the same run opening two sentences («Sienne Vael llegó… Sienne Vael dijo…»; not «Vino Macondo»)
+            r, k0 = run2(i), fold_key(w)
+            if not (r and k0 not in STOP and k0 not in _OPENERS and not k0.endswith("mente")
+                    and (k0 in mid_caps or start_runs.get(r, 0) >= 2)):
+                i += 1
+                continue
         j, end = i, m.end()
         while j + 1 < len(words):  # «Juan Pérez», «Ana María»: capitalised words separated by one space
             n = words[j + 1]

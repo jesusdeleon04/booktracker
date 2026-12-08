@@ -306,8 +306,56 @@ def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=N
     diagnostic = {"chapters": len(chapters), "entities": len(entities), "mentioned": len(presence),
                   "inSeveralChapters": sum(1 for info in presence.values() if sum(1 for x in info["counts"] if x) >= 2),
                   "pairs": pairs, "minGap": min_gap, "arcs": len(arcs)}
-    return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
-            "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria", "diagnostic": diagnostic}
+    present = [sum(1 for info in presence.values() if info["counts"][i]) for i in range(len(chapters))]
+    ends = [0] * len(chapters)
+    for a in arcs:
+        ends[a["from"]] += 1
+        ends[a["to"]] += 1
+    return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "number": i + 1, "words": c["words"],
+                          "cards": present[i], "arcs": ends[i]} for i, c in enumerate(chapters)],
+            "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria", "diagnostic": diagnostic,
+            "legend": {"bar": "palabras del capítulo", "maxWords": max([c["words"] for c in chapters] or [0]),
+                       "arc": "una ficha que aparece en dos capítulos y en ninguno entre ellos",
+                       "height": "distancia en capítulos entre las dos apariciones", "minGap": min_gap}}
+
+
+ARC_QUOTES = 3
+
+
+def arc_detail(user_id, book_id, entity_id, a, b):
+    """One arc of Resonancias, explained: the two chapters it joins, what it measures, the rule, and the real quotes of
+    the card in each chapter (at most ARC_QUOTES each). Observational: nothing is stored."""
+    from atlas_models import AtlasMention
+
+    chapters, counts = _presence(user_id, book_id)
+    if not (0 <= a < b < len(chapters)):
+        raise atlas_store.AtlasError("Ese arco no une dos capítulos de este libro.", 404)
+    e = AtlasEntity.query.filter_by(book_id=book_id, id=entity_id).first()
+    if e is None:
+        raise atlas_store.AtlasError("Esa ficha no existe en este libro.", 404)
+    row = counts.get(e.id, [0] * len(chapters))
+    min_gap = 1 if len(chapters) < 8 else 2
+
+    def side(i):
+        ch = chapters[i]
+        ms = (AtlasMention.query.filter_by(book_id=book_id, entity_id=e.id, writing_id=ch["writing_id"])
+              .order_by(AtlasMention.start_pos).limit(ARC_QUOTES).all())
+        return {"index": i, "number": i + 1, "title": ch["title"], "writingId": ch["writing_id"], "words": ch["words"], "count": row[i],
+                "quotes": [{"start": m.start_pos, "end": m.end_pos, "quote": m.quote or ""} for m in ms]}
+
+    gap_words = sum(c["words"] for c in chapters[a + 1:b])
+    shared = sorted((x for x, r in counts.items() if x != e.id and r[a] and r[b]), key=lambda x: -(counts[x][a] + counts[x][b]))[:8]
+    names = {x.id: x.name for x in AtlasEntity.query.filter(AtlasEntity.id.in_(shared or [0])).all()}
+    between = [i + 1 for i in range(a + 1, b) if row[i]]
+    return {"entity": {"id": e.id, "name": e.name, "kind": e.kind, "origin": e.origin, "method": e.method},
+            "from": side(a), "to": side(b), "chapters": b - a, "wordsBetween": gap_words, "intensity": min(row[a], row[b]),
+            "minGap": min_gap, "successive": not between, "method": "regla",
+            "criterion": (f"«{e.name}» aparece en el capítulo {a + 1} ({row[a]} {'vez' if row[a] == 1 else 'veces'}) y vuelve en el "
+                          f"capítulo {b + 1} ({row[b]} {'vez' if row[b] == 1 else 'veces'}) sin aparecer entre medias. "
+                          f"El arco se dibuja cuando dos apariciones sucesivas están a {min_gap} capítulo{'s' if min_gap > 1 else ''} o más; "
+                          f"su altura es la distancia ({b - a} capítulo{'s' if b - a != 1 else ''}, {gap_words} palabras entre ambos) "
+                          f"y su intensidad, la menor de las dos cuentas ({min(row[a], row[b])})."),
+            "alsoShared": [{"id": x, "name": names.get(x, "?")} for x in shared if x in names]}
 
 
 def poetry_payload(user_id, book_id):

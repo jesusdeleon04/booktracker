@@ -27,10 +27,10 @@ from sqlalchemy.exc import IntegrityError
 
 from atlas_models import AtlasAlias, AtlasEntity, AtlasMention, AtlasRun, AtlasWritingState
 from models import StudioCategory, User, Writing, db
-from services.atlas import reconcile, source
+from services.atlas import kinds, reconcile, source
 from services.atlas import text as T
 
-ALGO_VERSION = "6.0"
+ALGO_VERSION = "7.0"
 LEASE = timedelta(seconds=30)
 DEFAULT_BUDGET_MS = 300
 MIN_CANDIDATE_COUNT = 3
@@ -83,7 +83,9 @@ def run_dict(run):
 
 
 def _forms(book_id):
-    forms = [(e.name, e.id, None) for e in AtlasEntity.query.filter_by(book_id=book_id).order_by(AtlasEntity.id).all()]
+    # a milestone the reading proposed is named after its mark of time («La Red · Al día siguiente»): a label, not a name to find
+    forms = [(e.name, e.id, None) for e in AtlasEntity.query.filter_by(book_id=book_id).order_by(AtlasEntity.id).all()
+             if not (e.kind == "hito" and "marca" in (e.attrs or {}))]
     forms += [(a.form, a.entity_id, a.id) for a in AtlasAlias.query.filter_by(book_id=book_id).order_by(AtlasAlias.id).all()]
     return forms
 
@@ -143,14 +145,28 @@ def _candidates(run, deadline):
             continue
         text = source.chapter_text(run.user_id, wid) or ""
         for key, (display, count, s, e) in T.name_candidates(text, known, min_count=1).items():
+            sig, firsts = kinds.context_signals(text, display)  # the signals of its kind, counted (services/atlas/kinds.py)
             have = scope["cand"].get(key)
             if have:
+                if len(have) < 9:  # a run begun by an older version
+                    have.extend([{}, {}, []])
                 have[1] += count
+                for k, n in sig.items():
+                    have[6][k] = have[6].get(k, 0) + n
+                for k, q in firsts.items():
+                    have[7].setdefault(k, q[2])
+                if wid not in have[8]:
+                    have[8].append(wid)
             else:
-                scope["cand"][key] = [display, count, wid, s, e, T.quote_around(text, s, e)]
+                scope["cand"][key] = [display, count, wid, s, e, T.quote_around(text, s, e), dict(sig),
+                                      {k: q[2] for k, q in firsts.items()}, [wid]]
     run.progress = 0.05 + 0.3 * (scope["cand_i"] / max(1, len(all_ids)))
     if scope["cand_i"] >= len(all_ids):
-        cands = {k: {"display": v[0], "count": v[1], "writing_id": v[2], "start": v[3], "end": v[4], "quote": v[5]}
+        prose = len([w for w in all_ids if w not in poems])
+        _join_surnames(scope["cand"])
+        cands = {k: {"display": v[0], "count": v[1], "writing_id": v[2], "start": v[3], "end": v[4], "quote": v[5],
+                     "writings": len(v[8:9] and v[8]), "of": prose,
+                     "tipo": kinds.classify(v[0], v[6] if len(v) > 6 else {}, v[7] if len(v) > 7 else {})}
                  for k, v in scope["cand"].items() if v[1] >= MIN_CANDIDATE_COUNT}
         scope["stats"]["names"] = reconcile.propose_entities(run.user_id, run.book_id, cands, run.id)
         if poems:  # verse has few names: recurring images are its signal (services/atlas/motifs.py)
@@ -165,6 +181,27 @@ def _candidates(run, deadline):
             scope["queue"], scope["total"], scope["forms"] = list(scope["all"]), len(scope["all"]), forms_hash
         run.stage = "mentions"
     run.scope = scope
+
+
+def _join_surnames(cand):
+    """A lone word that is the last word of exactly one longer name joins it: «Ceth» is «Orvane Ceth» opening a sentence
+    (the rule skips a sentence's first word), «Vael» is «Sienne Vael». Counts, signals and writings add up."""
+    longer = {}
+    for k in cand:
+        if " " in k:
+            longer.setdefault(k.split()[-1], []).append(k)
+    for k in [k for k in cand if " " not in k]:
+        homes = longer.get(k, [])
+        if len(homes) != 1:
+            continue
+        a, b = cand[homes[0]], cand.pop(k)
+        a[1] += b[1]
+        if len(a) >= 9 and len(b) >= 9:
+            for s, n in b[6].items():
+                a[6][s] = a[6].get(s, 0) + n
+            for s, q in b[7].items():
+                a[7].setdefault(s, q)
+            a[8] = sorted(set(a[8]) | set(b[8]))
 
 
 def analyze_writing(user_id, book_id, writing_id, item_id, matcher, run_id=None):

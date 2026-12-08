@@ -319,6 +319,18 @@ def resonances(user, book):
                                              request.args.get("origin") or None))
 
 
+@bp.get(BASE + "/resonances/arc")
+@_book_route
+def resonance_arc(user, book):
+    from services import atlas_graph
+
+    try:
+        entity, a, b = (int(request.args.get(k, "")) for k in ("entity", "from", "to"))
+    except ValueError:
+        return fail("Faltan la ficha y los dos capítulos del arco.")
+    return ok(atlas_graph.arc_detail(user.id, book.id, entity, a, b))
+
+
 # ── dual chronology (Fase 5) ────────────────────────────────────────────────
 
 

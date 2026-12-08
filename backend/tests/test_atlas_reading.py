@@ -212,8 +212,9 @@ def test_name_proposals_never_come_from_poems_and_a_dismissal_sticks(app, c):
     write(c, "Poema", book, kind="poema", content="Llueve sobre Valparaíso\ny en Valparaíso llueve\nsobre Valparaíso el mar\ncanta Valparaíso")
     analyze(c, book)
     inbox = data(c.get(ANA, base(book) + "/entities?stage=buzon"))["entities"]
-    assert [(e["name"], e["origin"], e["kind"], e["method"]) for e in inbox] == [("Macondo", "generated_unconfirmed", "sin_asignar", "heuristica")]
-    assert inbox[0]["attrs"]["apariciones"] == 4
+    # Bloque 2: the kind is suggested from countable signals («en Macondo», «a Macondo»), still unconfirmed, in the inbox
+    assert [(e["name"], e["origin"], e["kind"], e["method"]) for e in inbox] == [("Macondo", "generated_unconfirmed", "lugar", "heuristica")]
+    assert inbox[0]["attrs"]["apariciones"] == 4 and inbox[0]["attrs"]["tipo"]["señales"]["lugar"] == 2
     data(c.post(ANA, f"{base(book)}/entities/{inbox[0]['id']}/dismiss"))
     analyze(c, book)
     assert data(c.get(ANA, base(book) + "/entities?stage=buzon"))["entities"] == []

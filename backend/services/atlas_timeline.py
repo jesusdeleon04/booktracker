@@ -1,20 +1,39 @@
-"""Atlas narrativo · the dual chronology of a book (Fase 5): what services/atlas/chronology.py needs, read from
-the database, and the findings it leaves.
+"""Atlas narrativo · the dual chronology of a book (Fase 5, Bloque 2): what services/atlas/chronology.py needs, read
+from the database, the milestones and order the reading proposes, and the findings it leaves.
+
+Milestones (`hito`):
+* the author's, or confirmed by the author;
+* proposed by «Leer libro» (Bloque 2, rule): every sentence of prose (that holds none of the author's milestones) with a mark of time —«al día siguiente»,
+  «tres meses después», «años antes», «en 1312», «mientras tanto»— becomes a milestone named
+  «<chapter> · <the mark, as written>», unconfirmed, method `regla`, with the sentence as its quote and its place
+  in the telling (chapter, offset). At most MAX_PER_CHAPTER per chapter and MAX_MILESTONES per book.
 
 Constraints come from:
 * `atlas_order` rows — the author's (`author_written`, `generated_confirmed` or locked) never give way alone;
-  unconfirmed engine rows give way before them;
-* rules on the text (computed on demand, never stored): the sentence where a milestone is first named may
-  say «al día siguiente», «tres meses después», «años antes», «recordó»… relative to the previous milestone of
-  the telling, or «en 1931»; each one carries its quote and method `regla` / `heuristica`;
+* the rules on the text, now STORED in `atlas_order` by the reading (unconfirmed, method `regla` or `heuristica`,
+  the sentence in `note`): the sentence of a milestone says how it stands to the previous milestone of the telling
+  («al día siguiente» → after it; «dos años antes» → before it; «mientras tanto» → at the same time; a pluperfect
+  or «recordó» with no measure → before it, heuristic). What the author already states is not repeated; a rule
+  against the author's order is kept, gives way in the solver and leaves a finding; a dismissed rule does not come
+  back; a rule that no longer holds goes away if the engine may delete it;
+* the same rules computed on demand for pairs nothing stored covers (a milestone the author added since the last
+  reading);
 * the weak hypothesis «the story follows the telling», which gives way first.
 
 A milestone's date written by the author goes in `attrs.fecha` (AAAA, AAAA-MM or AAAA-MM-DD); a pinned
 position in the telling in `attrs.relato` (a number).
 """
 from atlas_models import AtlasEntity, AtlasMention, AtlasOrder
+from models import db
+from services import atlas_store
 from services.atlas import chronology, reconcile, source
 from services.atlas import text as T
+
+MAX_PER_CHAPTER = 3
+MAX_MILESTONES = 80
+RULE_TEXT = "frase con una marca de tiempo («al día siguiente», «tres meses después», «años antes», «en 1312», «mientras tanto»)"
+REL_WORDS = {"antes": "ocurre antes que", "simultaneo": "ocurre a la vez que", "durante": "ocurre durante", "solapa": "se solapa con",
+             "incomparable": "no tiene orden con"}
 
 
 def _number(value):
@@ -24,8 +43,68 @@ def _number(value):
         return None
 
 
-def gather(user_id, book_id):
-    book = source.read_book(user_id, book_id, with_text=True)
+# ── what the text says (pure over the chapters) ─────────────────────────────
+
+
+def detect_milestones(chapters):
+    """[{'name', 'writing_id', 'chapter', 'index', 'start', 'end', 'quote', 'match'}] in reading order."""
+    out, names = [], set()
+    for ch in chapters:
+        if ch.get("poem"):
+            continue
+        text, n = ch["text"], 0
+        for s, e in T.sentences(text):
+            if n >= MAX_PER_CHAPTER or len(out) >= MAX_MILESTONES:
+                break
+            sentence = text[s:e]
+            expr = chronology.time_expressions(sentence)
+            if not (expr["after"] or expr["before"] or expr["year"] or expr["same"]) or not expr["span"]:
+                continue
+            a, b = expr["span"]
+            mark = sentence[a:b].strip()
+            title = (ch["title"] or f"Capítulo {ch['index'] + 1}").strip()
+            name = f"{title} · {mark[:1].upper()}{mark[1:]}"[:200]
+            k = 2
+            while T.fold_key(name) in names:
+                name = f"{title} · {mark} ({k})"[:200]
+                k += 1
+            names.add(T.fold_key(name))
+            out.append({"name": name, "writing_id": ch["writing_id"], "chapter": title, "index": ch["index"], "start": s + a,
+                        "end": s + b, "quote": sentence.strip()[:T.QUOTE_MAX], "match": mark, "sentence": (s, e)})
+            n += 1
+    return out
+
+
+def rule_constraints(milestones):
+    """Constraints the sentence of each milestone states about the previous milestone of the telling."""
+    out = []
+    told = [m for m in chronology.narrative_order(milestones) if m["position"] is not None or m["pinned"] is not None]
+    for prev, nxt in zip(told, told[1:]):
+        expr = nxt["_expr"]
+        quote = (nxt["_evidence"] or {}).get("quote", "")
+        base = {"source": "regla", "quote": quote, "match": expr.get("match", "")}
+        if expr["after"]:
+            lo, hi = expr["after"]
+            out.append({**base, "id": f"r{prev['id']}-{nxt['id']}", "a": prev["id"], "b": nxt["id"], "rel": "antes", "min_gap": lo,
+                        "max_gap": hi, "method": "regla", "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre después de «{prev['name']}»"})
+        elif expr["before"]:
+            lo, hi = expr["before"]
+            out.append({**base, "id": f"r{nxt['id']}-{prev['id']}", "a": nxt["id"], "b": prev["id"], "rel": "antes", "min_gap": lo,
+                        "max_gap": hi, "method": "regla", "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre antes que «{prev['name']}»"})
+        elif expr.get("same"):
+            out.append({**base, "id": f"r{prev['id']}={nxt['id']}", "a": prev["id"], "b": nxt["id"], "rel": "simultaneo", "min_gap": None,
+                        "max_gap": None, "method": "regla", "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre a la vez que «{prev['name']}»"})
+        elif expr["flashback"] and expr.get("match"):
+            out.append({**base, "id": f"r{nxt['id']}-{prev['id']}", "a": nxt["id"], "b": prev["id"], "rel": "antes", "min_gap": None,
+                        "max_gap": None, "method": "heuristica",
+                        "desc": f"«{expr['match']}» (analepsis): «{nxt['name']}» ocurre antes que «{prev['name']}»"})
+    return out
+
+
+# ── from the database ───────────────────────────────────────────────────────
+
+
+def _milestones(user_id, book_id, book):
     chapters = book["chapters"]
     col = {c["writing_id"]: c for c in chapters}
     hitos = AtlasEntity.query.filter_by(book_id=book_id, kind="hito").order_by(AtlasEntity.id).all()
@@ -36,66 +115,199 @@ def gather(user_id, book_id):
             continue
         key = (ch["index"], m.start_pos)
         if m.entity_id not in first or key < first[m.entity_id][0]:
-            first[m.entity_id] = (key, ch, m)
+            first[m.entity_id] = (key, ch, m.start_pos, m.end_pos)
     milestones = []
     for h in hitos:
         attrs = h.attrs or {}
         f = first.get(h.id)
-        pos = None
-        sentence = ""
+        p = attrs.get("primera") if isinstance(attrs.get("primera"), dict) else None
+        if f is None and p and p.get("writingId") in col:  # a milestone proposed by the reading sits where its sentence is
+            ch = col[p["writingId"]]
+            if isinstance(p.get("start"), int) and 0 <= p["start"] <= len(ch["text"]):
+                f = ((ch["index"], p["start"]), ch, p["start"], p.get("end") or p["start"])
+        pos, sentence, span, ev = None, "", None, None
         if f:
-            (idx, start), ch, m = f
+            (idx, start), ch, s0, e0 = f
             pos = idx + start / max(1, len(ch["text"]))
             spans = T.sentences(ch["text"])
             u = T.unit_of(spans, start)
             if u >= 0:
                 s, e = spans[u]
-                sentence = ch["text"][s:e]
-            ev = {"writingId": ch["writing_id"], "version": ch["version"], "start": m.start_pos, "end": m.end_pos, "quote": sentence[:T.QUOTE_MAX]}
-        else:
-            ev = None
-        expr = chronology.time_expressions(sentence) if sentence else {"after": None, "before": None, "flashback": False, "year": None}
+                sentence, span = ch["text"][s:e], (ch["writing_id"], s, e)
+            ev = {"writingId": ch["writing_id"], "version": ch["version"], "start": s0, "end": e0, "quote": sentence[:T.QUOTE_MAX],
+                  "chapter": ch["title"], "chapterIndex": ch["index"]}
+        expr = chronology.time_expressions(sentence) if sentence else {"after": None, "before": None, "flashback": False, "same": False,
+                                                                       "year": None, "match": "", "span": None}
         milestones.append({"id": h.id, "name": h.name, "position": pos, "pinned": _number(attrs.get("relato")),
                            "date": attrs.get("fecha") if isinstance(attrs.get("fecha"), (str, int)) else None,
                            "text_date": expr.get("year"), "text_date_quote": sentence[:T.QUOTE_MAX],
-                           "flashback": expr["flashback"], "_expr": expr, "_evidence": ev, "origin": h.origin})
-    constraints = []
+                           "flashback": expr["flashback"], "_expr": expr, "_evidence": ev, "_span": span, "origin": h.origin,
+                           "method": h.method})
+    return milestones
+
+
+def _is_engine_order(o):
+    return o.origin == "generated_unconfirmed" and not o.locked and o.method in ("regla", "heuristica")
+
+
+def gather(user_id, book_id, book=None):
+    book = book or source.read_book(user_id, book_id, with_text=True)
+    milestones = _milestones(user_id, book_id, book)
+    names = {m["id"]: m["name"] for m in milestones}
+    constraints, covered = [], set()
     for o in AtlasOrder.query.filter_by(book_id=book_id).all():
         mine = o.origin != "generated_unconfirmed" or o.locked
+        covered.update({(o.a_id, o.b_id), (o.b_id, o.a_id)})
+        desc = f"«{names.get(o.a_id, '?')}» {REL_WORDS.get(o.rel, o.rel)} «{names.get(o.b_id, '?')}»"
         constraints.append({"id": f"o{o.id}", "orderId": o.id, "a": o.a_id, "b": o.b_id, "rel": o.rel, "min_gap": o.min_gap,
                             "max_gap": o.max_gap, "cycle_group": o.cycle_group, "source": "autor" if mine else "motor",
-                            "origin": o.origin, "quote": (o.note or "")[:T.QUOTE_MAX]})
-    told = [m for m in chronology.narrative_order(milestones) if m["position"] is not None or m["pinned"] is not None]
-    for prev, nxt in zip(told, told[1:]):
-        expr = nxt["_expr"]
-        quote = (nxt["_evidence"] or {}).get("quote", "")
-        if expr["after"]:
-            lo, hi = expr["after"]
-            constraints.append({"id": f"r{prev['id']}-{nxt['id']}", "a": prev["id"], "b": nxt["id"], "rel": "antes", "min_gap": lo,
-                                "max_gap": hi, "source": "regla", "method": "regla", "quote": quote,
-                                "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre después de «{prev['name']}»"})
-        elif expr["before"]:
-            lo, hi = expr["before"]
-            constraints.append({"id": f"r{nxt['id']}-{prev['id']}", "a": nxt["id"], "b": prev["id"], "rel": "antes", "min_gap": lo,
-                                "max_gap": hi, "source": "regla", "method": "regla", "quote": quote,
-                                "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre antes que «{prev['name']}»"})
+                            "origin": o.origin, "method": o.method, "quote": (o.note or "")[:T.QUOTE_MAX], "desc": desc})
+    for c in rule_constraints(milestones):
+        if (c["a"], c["b"]) in covered or reconcile.dismissed(book_id, reconcile.fingerprint("order", c["rel"], c["a"], c["b"])):
+            continue  # stored (or dismissed): the stored row speaks for it
+        constraints.append(c)
     return milestones, constraints
 
 
+# ── what «Leer libro» stores ────────────────────────────────────────────────
+
+
+def _is_engine_milestone(e):
+    return e.kind == "hito" and e.origin == "generated_unconfirmed" and e.method == "regla" and not e.locked and "marca" in (e.attrs or {})
+
+
+def propose_milestones(user_id, book_id, run_id=None, book=None):
+    """Sentences with a mark of time → milestones, unconfirmed. Returns stats and leaves the book read."""
+    book = book or source.read_book(user_id, book_id, with_text=True)
+    stats = {"created": 0, "updated": 0, "removed": 0, "dismissed": 0}
+    found = detect_milestones(book["chapters"])
+    rows = AtlasEntity.query.filter_by(book_id=book_id).all()
+    open_props = {T.fold_key(e.name): e for e in rows if _is_engine_milestone(e)}
+    others = {T.fold_key(e.name) for e in rows if not _is_engine_milestone(e)}
+    theirs = [e.id for e in rows if e.kind == "hito" and e.origin != "generated_unconfirmed"]
+    held = {}  # sentences that already hold one of the author's milestones: the reading does not propose another there
+    for m in AtlasMention.query.filter(AtlasMention.book_id == book_id, AtlasMention.entity_id.in_(theirs or [0])).all():
+        held.setdefault(m.writing_id, []).append(m.start_pos)
+    for f in found:
+        key = T.fold_key(f["name"])
+        if key in others:
+            continue  # the author already has a card with that name
+        s0, e0 = f["sentence"]
+        if any(s0 <= pos < e0 for pos in held.get(f["writing_id"], ())):
+            stats["held"] = stats.get("held", 0) + 1
+            continue
+        if reconcile.name_dismissed(book_id, key):
+            stats["dismissed"] += 1
+            continue
+        attrs = {"marca": f["match"], "capitulo": f["chapter"], "regla": RULE_TEXT,
+                 "primera": {"writingId": f["writing_id"], "start": f["start"], "end": f["end"], "quote": f["quote"]}}
+        row = open_props.pop(key, None)
+        if row is None:
+            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="hito", name=f["name"], stage="activa", attrs=attrs,
+                                       origin="generated_unconfirmed", method="regla", locked=False, author_fields=[], sync_state="ok",
+                                       version=1, run_id=run_id))
+            stats["created"] += 1
+        else:
+            applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})
+            stats["updated"] += bool(applied)
+    for row in open_props.values():
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+            stats["removed"] += 1
+    db.session.flush()
+    stats["marcas"] = len(found)
+    return stats
+
+
+def store_rule_order(user_id, book_id, book=None):
+    """The order the sentences state → `atlas_order` rows, unconfirmed, with the sentence in `note`."""
+    book = book or source.read_book(user_id, book_id, with_text=True)
+    milestones = _milestones(user_id, book_id, book)
+    stats = {"created": 0, "updated": 0, "removed": 0, "dismissed": 0, "skipped_author": 0}
+    orders = AtlasOrder.query.filter_by(book_id=book_id).all()
+    author_same = {(o.a_id, o.b_id, o.rel) for o in orders if not _is_engine_order(o)}
+    open_rows = {(o.a_id, o.b_id, o.rel): o for o in orders if _is_engine_order(o)}
+    for c in rule_constraints(milestones):
+        if (c["a"], c["b"], c["rel"]) in author_same:  # the author already says the same: nothing to add.
+            stats["skipped_author"] += 1           # A rule against the author's order is kept: the solver sets it aside
+            continue                               # and the contradiction becomes a finding the author can read.
+        if reconcile.dismissed(book_id, reconcile.fingerprint("order", c["rel"], c["a"], c["b"])):
+            stats["dismissed"] += 1
+            continue
+        values = {"min_gap": c["min_gap"], "max_gap": c["max_gap"], "note": c["quote"][:T.QUOTE_MAX], "method": c["method"]}
+        row = open_rows.pop((c["a"], c["b"], c["rel"]), None)
+        if row is None:
+            db.session.add(AtlasOrder(user_id=user_id, book_id=book_id, a_id=c["a"], b_id=c["b"], rel=c["rel"], origin="generated_unconfirmed",
+                                      locked=False, author_fields=[], sync_state="ok", **values))
+            stats["created"] += 1
+        else:
+            applied, _ = atlas_store.apply_engine_update(row, values)
+            stats["updated"] += bool(applied)
+    for row in open_rows.values():
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+            stats["removed"] += 1
+    db.session.flush()
+    return stats
+
+
+# ── what the view reads ─────────────────────────────────────────────────────
+
+
+def _lanes(book_id, milestones):
+    """Characters named in the sentence of each milestone: {milestone id: [entity ids]} (lanes by character)."""
+    spans = {m["id"]: m["_span"] for m in milestones if m.get("_span")}
+    if not spans:
+        return {}, []
+    people = {e.id: e for e in AtlasEntity.query.filter_by(book_id=book_id, kind="personaje").all()}
+    if not people:
+        return {}, []
+    writings = {s[0] for s in spans.values()}
+    by_writing = {}
+    for m in AtlasMention.query.filter(AtlasMention.book_id == book_id, AtlasMention.writing_id.in_(list(writings)),
+                                       AtlasMention.entity_id.in_(list(people))).all():
+        by_writing.setdefault(m.writing_id, []).append((m.start_pos, m.entity_id))
+    who = {}
+    for mid, (wid, s, e) in spans.items():
+        ids = sorted({eid for pos, eid in by_writing.get(wid, []) if s <= pos < e})
+        if ids:
+            who[mid] = ids
+    used = sorted({i for ids in who.values() for i in ids}, key=lambda i: people[i].name)
+    return who, [{"id": i, "name": people[i].name, "origin": people[i].origin} for i in used]
+
+
 def timeline_payload(user_id, book_id):
-    milestones, constraints = gather(user_id, book_id)
+    book = source.read_book(user_id, book_id, with_text=True)
+    milestones, constraints = gather(user_id, book_id, book)
     result = chronology.solve(milestones, constraints)
-    evidence = {m["id"]: m["_evidence"] for m in milestones}
+    info = {m["id"]: m for m in milestones}
     for item in result["narrative"]:
-        item["evidence"] = evidence.get(item["id"])
-        item["origin"] = next(m["origin"] for m in milestones if m["id"] == item["id"])
+        m = info[item["id"]]
+        item["evidence"] = m["_evidence"]
+        item["origin"] = m["origin"]
+        item["method"] = m["method"]
+        item["date"] = m["date"]
+        item["textDate"] = m["text_date"]
     for c in result["constraints"]:
         c.setdefault("method", "regla" if c.get("source") in ("regla", "hipotesis") else None)
+    who, people = _lanes(book_id, milestones)
+    prose = [c for c in book["chapters"] if not c.get("poem")]
+    result["lanes"] = {"who": who, "people": people}
+    result["diagnostic"] = {
+        "chapters": len(prose), "milestones": len(milestones),
+        "proposed": sum(1 for m in milestones if m["origin"] == "generated_unconfirmed"),
+        "placed": sum(1 for m in milestones if m["position"] is not None or m["pinned"] is not None),
+        "marks": len(detect_milestones(prose)), "stored": sum(1 for c in constraints if c.get("orderId")),
+        "rule": RULE_TEXT, "maxPerChapter": MAX_PER_CHAPTER,
+    }
     return result
 
 
 def analyze_timeline(user_id, book_id, run_id=None):
-    """A run stage: contradictions of the story's order become findings, each with its explanation."""
+    """A run stage: proposes milestones and the order the text states, then contradictions become findings."""
+    book = source.read_book(user_id, book_id, with_text=True)
+    hitos = propose_milestones(user_id, book_id, run_id, book)
+    order = store_rule_order(user_id, book_id, book)
     result = timeline_payload(user_id, book_id)
     proposals = []
     for k in result["contradictions"]:
@@ -108,4 +320,4 @@ def analyze_timeline(user_id, book_id, run_id=None):
                           "entity_ids": [], "evidence": [{"quote": c["quote"]} for c in k["constraints"] if c.get("quote")],
                           "fingerprint": reconcile.fingerprint("contradiccion_temporal", *ids)})
     reconcile.sync_findings(user_id, book_id, ["contradiccion_temporal"], proposals, run_id)
-    return {"contradicciones": len(proposals), "bucles": len(result["loops"])}
+    return {"contradicciones": len(proposals), "bucles": len(result["loops"]), "hitos": hitos, "orden": order}
