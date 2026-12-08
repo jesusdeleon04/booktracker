@@ -246,6 +246,7 @@ export default function StudioEditor() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
+  const [cursorEnd, setCursorEnd] = useState(0) // end of the selection, for its synonyms
   const [bookKind, setBookKind] = useState('')
   const [away, setAway] = useState(null) // { trashed, version }: it changed somewhere else
   const ignoredAway = useRef(0)
@@ -480,6 +481,7 @@ export default function StudioEditor() {
         const pos = el.selectionStart
         caretRef.current.caret = pos
         setCursor(pos)
+        setCursorEnd(el.selectionEnd)
         const top = measureCaret(el, pos)
         setGuideTop(top)
         if (follow && prefsRef.current.eyeLevel) {
@@ -1497,6 +1499,7 @@ export default function StudioEditor() {
         writingId={idRef.current}
         poetry={poetry}
         caret={cursor}
+        selectionEnd={cursorEnd}
         onFindings={(data, at) => setProofFound(data ? { data, at } : null)}
         onApply={(next) => {
           if (!keptBeforeReview.current && idRef.current) {

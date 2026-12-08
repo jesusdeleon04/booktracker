@@ -885,3 +885,14 @@ export const elsewhere = {
   load: 'Traer los cambios', later: 'Seguir con lo mío',
   trashed: 'Este escrito se movió a la papelera desde otro dispositivo.', back: 'Recuperarlo',
 }
+
+export const synonyms = {
+  title: (w) => (w ? `Sinónimos de «${w}»` : 'Sinónimos'),
+  method: 'diccionario: sinónimos',
+  select: 'Selecciona una palabra del poema para ver sus sinónimos.',
+  hint: 'Al pulsar uno, reemplaza lo seleccionado. Cada grupo es un sentido distinto.',
+  singular: (e) => `Son sinónimos de «${e}», en singular: ajusta el plural al elegir.`,
+  none: 'El diccionario no tiene sinónimos para esto.', loading: 'Buscando sinónimos…', failed: 'No se pudieron buscar los sinónimos.',
+  replace: (a, b) => `Reemplazar «${a}» por «${b}»`,
+  credit: 'OpenThesaurus en español · licencia LGPL 2.1',
+}

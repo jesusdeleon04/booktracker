@@ -15,7 +15,7 @@ const AGAIN_AFTER = 700 // ms after the last keystroke, the review runs again (r
  * style suggestions. Every finding says how it was found. Nothing changes until the person picks an
  * option; `onApply(text, caret)` is an ordinary edit of the editor (autosave, version, local copy).
  */
-export default function ProofPanel({ open, onClose, text, writingId, onApply, onFocusRange, onFindings, poetry, caret }) {
+export default function ProofPanel({ open, onClose, text, writingId, onApply, onFocusRange, onFindings, poetry, caret, selectionEnd }) {
   const [phase, setPhase] = useState('idle') // idle | rules | dictionary | ready | failed
   const [found, setFound] = useState({ errors: [], style: [] })
   const [tab, setTab] = useState('errors')
@@ -154,7 +154,7 @@ export default function ProofPanel({ open, onClose, text, writingId, onApply, on
       </p>
 
       <div className="proof-list" role="tabpanel">
-        {poetry && tab === 'style' && <PoetryHelp text={text} caret={caret} />}
+        {poetry && tab === 'style' && <PoetryHelp text={text} caret={caret} end={selectionEnd} onReplace={onApply} />}
         {poetry && tab === 'style' && list.length > 0 && <p className="kicker mt-4 mb-1">{copy.alsoStyle}</p>}
         {list.length === 0 && !busy && !(poetry && tab === 'style') && <p className="py-6 text-center text-sm text-ink-2">{tab === 'errors' ? copy.noErrors : copy.noStyle}</p>}
         {list.map((f) => (

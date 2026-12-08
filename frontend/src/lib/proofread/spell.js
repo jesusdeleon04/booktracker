@@ -2,6 +2,7 @@
 // The package only exports its Node loader: its two files are taken straight from it as assets.
 import affUrl from '../../../node_modules/dictionary-es/index.aff?url'
 import dicUrl from '../../../node_modules/dictionary-es/index.dic?url'
+import thesaurusUrl from './thesaurus/th_es_v2.dat?url'
 
 let worker = null
 let loading = null
@@ -43,6 +44,11 @@ export async function spellCheck(text, options) {
 export async function rhymesFor(word) {
   await loadSpeller()
   return (await call({ type: 'rhymes', word })).rhymes
+}
+
+export async function synonymsFor(word) {
+  await loadSpeller()
+  return (await call({ type: 'synonyms', word, url: thesaurusUrl })).synonyms
 }
 
 export async function spellSuggest(word) {
