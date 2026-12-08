@@ -16,7 +16,10 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | `c0915df` | 400 pasan, 6 omitidos (4 min 40 s) |
 | 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | `4eb2a2c` | 411 pasan, 6 omitidos (4 min 40 s) |
 | 5 | Cronología dual: orden del relato y de la historia, STN, contradicciones explicadas, Hasse, capas y carriles | `b5e2bb1` | 428 pasan, 6 omitidos (5 min 49 s, junto con la Fase 6) |
-| 6 | Sincronización de citas: reanclaje, papelera, huérfanos, fuera del libro, bandeja de huérfanos, impacto al borrar el libro | ver `git log` | la misma ejecución: 428 pasan, 6 omitidos |
+| 6 | Sincronización de citas: reanclaje, papelera, huérfanos, fuera del libro, bandeja de huérfanos, impacto al borrar el libro | `47ed9a6` | la misma ejecución: 428 pasan, 6 omitidos |
+| P1 | Motor métrico (frontend/src/lib/metrics) | `04aef94` | pytest: test_metrics_cases pasa (en las 428); vitest: 29 del motor |
+| P2 | Rimas, estrofas y forma estimada | `2697c7e` | vitest: 9 de estrofas |
+| P3 | Pestaña «Verso», cómputo al margen, worker | ver `git log` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -79,3 +82,15 @@ Archivos cambiados: `backend/services/atlas_runner.py` (etapa `sync`), `backend/
 Desviaciones:
 - `sync_state` se actualiza también en filas fijadas: es el estado del ancla, no contenido del autor (`apply_engine_update` sigue sin poder tocar nada más de esas filas).
 - Una cita conservada como canon libre se distingue por no tener pasaje (`start_pos` NULL).
+
+## P1–P3 · Análisis poético
+
+P1 (`frontend/src/lib/metrics/syllables.js`, `verse.js`): silabeo por reglas (dígrafos, «y» vocal o consonante, hiatos y diptongos, grupos consonánticos), acento, lista de átonas, sinalefa preferida entre vocales y como alternativa ante h muda («cuando hace la calor» = 8, alternativa 7), la vocal sola une un solo lado («rosa y azucena»), sinéresis y diéresis como rango, diéresis escrita respetada, final agudo +1 y esdrújulo −1, hemistiquios 7+7 o 6+6, nombre del verso, arte, tipos de endecasílabo por acentos, ajuste al metro dominante declarado como heurística. Casos compartidos en `backend/tests/fixtures/metrics_cases.json`; `backend/tests/test_metrics_cases.py` ejecuta el motor con node y comprueba que `forms.py.syllables` cae en su rango.
+
+Desviación registrada (P1): `forms.py` cuenta «süave» como 2 (no respeta la diéresis escrita); el motor da 3. No se tocó `forms.py`; el caso figura en `KNOWN` del test.
+
+P2 (`stanza.js`): rima consonante primero y asonante después con `rhymeOf` (sin cambiar su API); un grupo consonante que comparte asonancia con versos sueltos se une a ella (romance); letras mayúsculas en arte mayor; guion para versos sueltos; `distinguishSZ`; forma estimada con confianza, razones y alternativas; verso libre cuando nada encaja.
+
+P3: pestaña «Verso» en la revisión (`VersePanel.jsx`: resumen, forma con confianza y método, esquema por estrofa, detalle por verso con sílabas, sinalefas ‿, rango, lecturas alternativas y mapa de acentos; debajo, rimas y sinónimos de siempre), cómputo al margen como capa aparte (`VerseMargin.jsx`, Ctrl+Mayús+M, apagado por defecto), caché por verso (solo se recalcula lo que cambió) y worker para poemas de 300 versos o más. La pestaña aparece si el libro es poesía o poemario, si el escrito es un poema o si se activa el cómputo al margen. Ningún componente nuevo puede cambiar el texto (test).
+
+Cambios en archivos existentes (P3): `ProofPanel.jsx` (tercera pestaña), `proof.css`, `copy.js` (textos), `Editor.jsx` (atajo, capa del margen, `onFocusLine`).

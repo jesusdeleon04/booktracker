@@ -49,6 +49,7 @@ import { createHistory } from '../../lib/history'
 import { fromPlain } from '../../lib/richDoc'
 import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
+import VerseMargin from '../../components/studio/proof/VerseMargin'
 import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
 import FindBar from '../../components/studio/find/FindBar'
@@ -245,6 +246,7 @@ export default function StudioEditor() {
   const [focusMode, setFocusMode] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
+  const [verseMargin, setVerseMargin] = useState(false) // P3: syllable counts at the margin, off until asked for
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
   const [cursorEnd, setCursorEnd] = useState(0) // end of the selection, for its synonyms
   const [bookKind, setBookKind] = useState('')
@@ -312,7 +314,7 @@ export default function StudioEditor() {
       live = false
     }
   }, [proofOpen, doc?.categoryId])
-  const poetry = /poes|poem/i.test(`${category?.name || ''} ${bookKind}`)
+  const poetry = /poes|poem/i.test(`${category?.name || ''} ${bookKind}`) || /poem|poes/i.test(doc?.kind || '') || verseMargin
 
   const stats = useMemo(() => textStats(doc?.content || ''), [doc?.content])
 
@@ -822,6 +824,9 @@ export default function StudioEditor() {
         e.preventDefault()
         writeLocalNow()
         saveRef.current()
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        setVerseMargin((on) => !on) // P3: the count at the margin, only when the writer asks
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault()
         toggleFocus()
@@ -1439,6 +1444,7 @@ export default function StudioEditor() {
                   onMarks={doc.contentRich ? setFindMarks : undefined}
                 />
                 {!doc.contentRich && proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
+                {!doc.contentRich && verseMargin && <VerseMargin textRef={textRef} text={doc.content} />}
                 {!doc.contentRich && doc.content.includes('[[') && (
                   <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
                 )}
@@ -1507,6 +1513,15 @@ export default function StudioEditor() {
             api.post(`/studio/writings/${idRef.current}/snapshots`, { auto: true }).catch(() => {}) // the server still has the text from before
           }
           update({ content: next })
+        }}
+        onFocusLine={(line) => {
+          const el = textRef.current
+          if (!el) return
+          const lines = (doc?.content || '').split('\n')
+          const start = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0)
+          el.focus()
+          el.setSelectionRange(start, start + (lines[line] || '').length)
+          refreshCaret()
         }}
         onFocusRange={(start, end) => {
           const el = textRef.current
