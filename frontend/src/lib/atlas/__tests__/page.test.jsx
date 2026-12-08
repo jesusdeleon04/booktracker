@@ -16,6 +16,7 @@ vi.mock('../api', () => ({
     vocab: vi.fn(async () => (state.mode === 'stale' ? Promise.reject(notFound) : {})),
     findings: vi.fn(async () => ({ findings: [] })),
     orphans: vi.fn(async () => ({ orphans: [] })),
+    poetry: vi.fn(async () => ({ isPoetry: true, note: 'Recuento por reglas.', poems: [{ writingId: 1, title: 'Marea', index: 0, verses: 5, stanzas: 2, dominant: 7, dominantShare: 0.6, form: 'sin forma fija', firstVerse: 'La noche baja al mar', method: 'regla' }] })),
   },
 }))
 
@@ -38,7 +39,10 @@ describe('la cabecera del Atlas', () => {
     await screen.findByRole('heading', { name: 'La casa de las lluvias' })
     expect(screen.queryByText(/Leer el libro/)).toBeNull()
     expect(container.querySelector('a[href^="/leer"]')).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Analizar el libro' }).length).toBeGreaterThan(0)
+    const read = screen.getAllByRole('button', { name: 'Leer libro' })
+    expect(read.length).toBeGreaterThan(0)
+    for (const b of read) expect(b.tagName).toBe('BUTTON') // an action, never a link to the reading room
+    expect(screen.queryByText(/Analizar el libro/)).toBeNull()
   })
 })
 
@@ -62,5 +66,15 @@ describe('abrir el Atlas de un libro', () => {
     open()
     expect(await screen.findByText('Este libro no existe o no es tuyo.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull()
+  })
+})
+
+describe('la parte poética se ve en el Atlas', () => {
+  it('la portada muestra la métrica de los poemas', async () => {
+    state.mode = 'empty'
+    open()
+    expect(await screen.findByText('Métrica de los poemas')).toBeTruthy()
+    expect(screen.getByText('Marea')).toBeTruthy()
+    expect(screen.getByText(/7 sílabas/)).toBeTruthy()
   })
 })

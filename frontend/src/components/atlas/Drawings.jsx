@@ -49,6 +49,27 @@ function frameTicks() {
  * curve and opens the side panel with every tie, its method and origin, and Accept / Dismiss for proposals.
  * Dragging from one card to another proposes a new tie (the author picks its type).
  */
+/** What the graph measured, when it has nothing to draw: honest numbers and what the author can do. */
+export function GraphDiagnostic({ d }) {
+  if (!d) return null
+  return (
+    <div className="atlas-diagnostic" role="status">
+      <p style={{ margin: 0 }}>
+        {d.entities === 0
+          ? 'El Atlas todavía no tiene fichas de este libro, así que no hay estrellas que dibujar.'
+          : d.mentioned === 0 && d.withRelations === 0
+            ? 'Hay fichas, pero ninguna aparece todavía en el texto ni tiene relaciones.'
+            : 'Hay muy poca señal para dibujar.'}
+      </p>
+      <ul>
+        <li>{d.entities} fichas · {d.mentioned} con menciones en el texto · {d.withRelations} con relaciones · {d.edges} relaciones · {d.chapters} capítulos</li>
+        <li>Se dibuja cada ficha que el texto nombra o que tiene una relación.</li>
+      </ul>
+      <p className="atlas-hint">Pulsa «Leer libro» para que el Atlas lea los capítulos, o añade una ficha y una relación tuyas.</p>
+    </div>
+  )
+}
+
 export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }) {
   const keep = (row) => layer === 'todo' || (layer === 'gen' ? row.origin === 'generated_unconfirmed' : row.origin !== 'generated_unconfirmed')
   const edgesAll = (graph?.edges || []).filter(keep)
@@ -70,6 +91,7 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }
   const g0 = c0 ? size(byId[sel]) * 1.6 : 0
   const quotes = selEdges.map((e) => e.label || e.type).join('   ·   ')
   const npend = edgesAll.filter((e) => e.origin === 'generated_unconfirmed').length
+  if (!nodes.length) return <GraphDiagnostic d={graph?.diagnostic} />
   return (
     <figure className="atlas-figure">
       {npend > 0 && (
@@ -384,6 +406,16 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
           </button>
         ))}
       </div>
+      {layout.arcs.length === 0 && data?.diagnostic && (
+        <div className="atlas-diagnostic" role="status">
+          <p style={{ margin: 0 }}>No hay arcos que dibujar: ninguna ficha vuelve en dos capítulos {data.diagnostic.minGap > 1 ? 'separados' : 'distintos'}.</p>
+          <ul>
+            <li>{data.diagnostic.chapters} capítulos · {data.diagnostic.entities} fichas · {data.diagnostic.mentioned} con menciones · {data.diagnostic.inSeveralChapters} en más de un capítulo</li>
+            <li>Regla: un arco une dos apariciones sucesivas de una ficha separadas por {data.diagnostic.minGap} capítulo{data.diagnostic.minGap > 1 ? 's' : ''} o más{data.diagnostic.minGap === 1 ? ' (libro breve)' : ''}.</li>
+          </ul>
+          <p className="atlas-hint">Pulsa «Leer libro», o crea fichas de lo que vuelve en tu libro (un símbolo, un lugar, un personaje).</p>
+        </div>
+      )}
       <div className="atlas-reso" style={{ marginTop: 12 }}>
         {layout.arcs.length > CANVAS_FROM && <ArcsCanvas layout={layout} height={height} />}
         <svg viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Resonancias: ${layout.arcs.length} arcos`}>

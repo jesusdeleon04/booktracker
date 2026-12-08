@@ -33,5 +33,6 @@ export const atlasApi = {
   graph: (b) => api.get(`${B(b)}/graph`),
   resonances: (b, params) => api.get(`${B(b)}/resonances`, params),
   timeline: (b) => api.get(`${B(b)}/timeline`),
+  poetry: (b) => api.get(`${B(b)}/poetry`),
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
 }

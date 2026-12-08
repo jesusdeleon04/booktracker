@@ -213,3 +213,14 @@
   .atlas-root *, .atlas-root *::before, .atlas-root *::after { transition: none !important; animation: none !important; }
   .atlas-sky canvas { transform: none !important; }
 }
+
+/* Bloque 1 · the poems' measure on the cover, and honest empty states */
+.atlas-poems { width: 100%; border-collapse: collapse; margin-top: 10px; font-family: var(--mono); font-size: 13px; }
+.atlas-poems th { text-align: left; font-weight: 400; color: var(--amber-soft); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--line-strong); }
+.atlas-poems td { padding: 8px; border-bottom: 1px dotted var(--line); vertical-align: top; }
+.atlas-poems td b { font-family: var(--display); font-size: 1.15rem; font-weight: 500; display: block; }
+.atlas-poems small { display: block; color: var(--muted); font-size: 11.5px; }
+.atlas-poems td:nth-child(2), .atlas-poems td:nth-child(3) { text-align: right; }
+@media (max-width: 600px) { .atlas-poems thead { display: none; } .atlas-poems tr { display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0; border-bottom: 1px dotted var(--line); } .atlas-poems td { border: 0; padding: 2px 0; text-align: left !important; } .atlas-poems td:first-child { grid-column: 1 / -1; } .atlas-poems td[data-label]::before { content: attr(data-label) ' · '; color: var(--amber-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; } }
+.atlas-diagnostic { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--line-strong); color: var(--text); }
+.atlas-diagnostic ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-family: var(--mono); font-size: 13px; }

@@ -44,6 +44,7 @@ export default function Atlas() {
   const [problem, setProblem] = useState(null) // null | 'missing' | 'stale' | 'error'
   const [runNote, setRunNote] = useState('')
   const [layer, setLayer] = useState('todo')
+  const [poetry, setPoetry] = useState(null)
   const cat = CATEGORIES.find((c) => c.key === params.get('cat'))
   const open = params.get('ficha')
   const base = `/estudio/libro/${bookId}/atlas`
@@ -54,6 +55,7 @@ export default function Atlas() {
       setSummary(s)
       setEntities(e?.entities || [])
       setProblem(null)
+      atlasApi.poetry?.(bookId).then(setPoetry).catch(() => setPoetry(null))
     } catch (err) {
       setProblem(await classifyOpenError(err))
     }
@@ -106,7 +108,7 @@ export default function Atlas() {
             <span className="atlas-sp" />
             <span className="atlas-local">IA local · tus textos no salen de la app</span>
             <button type="button" className="atlas-btn is-primary" onClick={analyze} disabled={busy || blocked}>
-              {busy ? `Analizando… ${Math.round((run.progress || 0) * 100)} %` : 'Analizar el libro'}
+              {busy ? `Leyendo… ${Math.round((run.progress || 0) * 100)} %` : 'Leer libro'}
             </button>
           </header>
           <div className="atlas-body">
@@ -131,7 +133,7 @@ export default function Atlas() {
             )}
             {runNote && <p className="atlas-hint" role="status">{runNote}</p>}
             {summary && !summary.analyzed && !busy && summary.entities === 0 && (
-              <p className="atlas-empty">Este libro aún no ha sido leído por el Atlas. Pulsa «Analizar el libro»: verás lo que propone, sin confirmar, y nada cambiará en tu texto.</p>
+              <p className="atlas-empty">Este libro aún no ha sido leído por el Atlas. Pulsa «Leer libro»: verás lo que propone, sin confirmar, y nada cambiará en tu texto.</p>
             )}
 
             {current && (
@@ -141,7 +143,7 @@ export default function Atlas() {
             {!current && !blocked && vista === '' && (
               <div style={{ marginTop: 18 }}>
                 <Cover title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
-                  analyzed={!!summary?.analyzed} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
+                  analyzed={!!summary?.analyzed} poetry={poetry} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
                   onOpen={(c) => nav(c.view === 'lista' ? `${base}/fichas?cat=${c.key}` : `${base}/${c.view}`)}
                   onInbox={async (text) => {
                     await atlasApi.inbox(bookId, text)

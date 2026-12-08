@@ -107,3 +107,23 @@ describe('vistas', () => {
     expect(container.querySelectorAll('.atlas-arc').length).toBe(1)
   })
 })
+
+import { GraphDiagnostic } from '../../../components/atlas/Drawings'
+
+describe('sin datos, un diagnóstico honesto', () => {
+  it('relaciones vacías dicen qué se midió', () => {
+    const { container } = render(<Constellation graph={{ nodes: [], edges: [], diagnostic: { entities: 0, mentioned: 0, withRelations: 0, edges: 0, chapters: 5 } }} />)
+    expect(container.querySelector('svg')).toBeNull()
+    expect(screen.getByText(/todavía no tiene fichas/)).toBeTruthy()
+    expect(screen.getByText(/0 fichas · 0 con menciones/)).toBeTruthy()
+  })
+  it('resonancias sin arcos explican la regla', () => {
+    render(<Resonances data={{ chapters: [{ title: 'Uno', words: 10 }], arcs: [], diagnostic: { chapters: 1, entities: 2, mentioned: 1, inSeveralChapters: 0, pairs: 0, minGap: 1, arcs: 0 } }} color="categoria" kinds={[]} origin="" />)
+    expect(screen.getByText(/No hay arcos que dibujar/)).toBeTruthy()
+    expect(screen.getByText(/separadas por 1 capítulo o más \(libro breve\)/)).toBeTruthy()
+  })
+  it('GraphDiagnostic sin datos no pinta nada', () => {
+    const { container } = render(<GraphDiagnostic d={null} />)
+    expect(container.innerHTML).toBe('')
+  })
+})
