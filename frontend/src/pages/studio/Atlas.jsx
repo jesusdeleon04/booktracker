@@ -70,7 +70,7 @@ export default function Atlas() {
   const wantsNote = params.get('anotar') === '1'
   useEffect(() => {
     if (!wantsNote || !summary) return
-    const field = document.getElementById('atlas-inbox')
+    const field = document.getElementById('atlas-inbox') || document.querySelector('.atlas-inbox textarea, .atlas-inbox input')
     field?.scrollIntoView?.({ block: 'center' })
     field?.focus()
   }, [wantsNote, summary])

@@ -260,3 +260,41 @@ Desviaciones:
   - Con más de 2.000 arcos el dibujo es una imagen y los arcos no se pueden tocar, pero la lista sí.
   - La versión del algoritmo pasa a 7.0, así que el próximo «Leer libro» relee todo el libro una vez.
 - **Commits**: `022a0be` (backend) y `fca91b7` (frontend). Sin push y sin tocar Supabase; no hace falta ninguna migración, porque `atlas_order` ya existía.
+
+## Bloque 3: acciones reales, captura al vuelo y cronología posicional (8 de diciembre de 2026)
+
+- **Aceptar con consecuencia** (`atlas_store.ACCEPT` y `_accept_consequence`). Cada acción pasa por las mismas funciones que usa el autor, así que queda en `atlas_changes` y se puede deshacer:
+  - `posible_alias` fusiona y deja la ficha del autor. Si las dos son suyas o están fijadas, no se toca nada: devuelve 409 y el hallazgo se queda.
+  - `posible_relacion` y `vinculo_nuevo` crean la relación del tipo elegido, como `generated_confirmed`.
+  - `posible_causa` confirma la relación causal.
+  - `semilla_mencionada` activa la semilla.
+  - El resto tiene el botón «Dar por visto»: no tiene consecuencia automática y lo dice.
+- **Nombres:**
+  - La «a» personal tras un verbo que no es de movimiento («buscó a Tomás») cuenta como señal de personaje, no de lugar.
+  - Los nombres de una palabra que abren frase se proponen si nunca se escriben en minúscula y van seguidos de un verbo o aparecen dentro de una frase.
+- **Ficha nueva del autor** (`services/atlas_scan.py`): se busca en el texto al crearla:
+  - menciones por regla;
+  - vínculos con otras fichas que comparten 2 o más frases, como hallazgo `vinculo_nuevo` sin confirmar y con citas;
+  - si la ficha está sin asignar, un tipo sugerido que solo se muestra, sin aplicarse.
+  - `GET /entities/<id>/quotes` sirve las frases donde el texto nombra una ficha, para la ficha y para el grafo.
+- **Cronología:**
+  - `POST /entities/<id>/place` coloca un hito al inicio, al final, antes, después o a la vez que otro, o en la posición N. En el relato fija la posición (`attrs.relato`); en la historia crea órdenes `author_written` fijados.
+  - Anclas: «al día siguiente» y «mientras tanto» solo se anclan al mismo capítulo o al anterior. Las analepsis se anclan al presente narrativo (el último hito que no es analepsis). Sin ancla sensata no se guarda nada y la vista lo dice («sin ancla»).
+- **Prosa** (`services/atlas/prose.py`):
+  - Motivos: sustantivos (al menos una vez detrás de un artículo) que aparecen en 2 o más escritos (40 % si hay 4 o más) y 3 o más veces en total, y que no son nombres.
+  - Temas por léxico: palabras de la lista en 2 o más escritos, con 5 o más en total y al menos 2 palabras distintas.
+  - Se guardan como `simbolo` y `tema`, con método estadística y cita. En un libro mixto se conservan los motivos de los poemas.
+- **Vista «Huella»** (`/footprint`): ficha × capítulo, con dónde nace, la última aparición, las veces que vuelve y la mayor ausencia.
+- **Métrica:** la «y» final tras vocal, ante vocal, es consonante, así que no hay sinalefa: «Yo soy un hombre sincero» cuenta 8. Corregido en `forms.py` y en `verse.js`, con casos compartidos en `metrics_cases.json`.
+- **Grafo:** las etiquetas no se pisan: tienen prioridad el foco, sus vecinos y la centralidad. Hay zoom de 1×, 1,6× y 2,5×, y alrededor del nodo elegido aparecen citas reales del texto.
+- **Paleta:** «Anotar en el Atlas…» (Alt+Intro) abre la portada del Atlas con el buzón enfocado. La paleta ya está también en las pantallas del libro. El buzón no se cambió en este bloque: lo amplió el hilo «Cambios rápidos» (rama `claude/buzon`, `545c1bb`), que se integró con un merge.
+- **Pruebas:**
+  - `test_atlas_bloque3.py` (8) y `bloque3.test.jsx` (10); todas fallaban sin el cambio.
+  - Antes del merge: pytest completo, 466 pasan y 6 se omiten; vitest, 322 de 322.
+  - Después del merge: pytest del Atlas y de métrica, 141 de 141; vitest, 322 de 322; build correcto.
+- **Fuera de este bloque:**
+  - El historial con deshacer no tiene pantalla todavía; solo existe la API.
+  - Los ciclos intencionales siguen siendo manuales.
+  - En un libro mixto no se proponen motivos de la prosa.
+  - En el móvil, el grafo necesita el zoom para leerse.
+- Sin push, sin migraciones y sin tocar Supabase. El buzón usa las tablas que ya existían de imágenes y audios del Estudio.
