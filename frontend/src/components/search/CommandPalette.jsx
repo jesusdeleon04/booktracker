@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookMarked, BookOpen, Check, CornerDownLeft, PenLine, ScanBarcode, Search, X } from 'lucide-react'
+import { BookMarked, BookOpen, Check, CornerDownLeft, NotebookPen, PenLine, ScanBarcode, Search, X } from 'lucide-react'
 import Cover from '../book/Cover'
 import { Spinner } from '../ui/Bits'
 import { api } from '../../lib/api'
@@ -80,6 +80,13 @@ function PaletteBody({ mode, onClose }) {
   const [active, setActive] = useState(0)
   const [adding, setAdding] = useState(null)
   const inputRef = useRef(null)
+  // «Anotar en el Atlas…» (Bloque 3): inside a book of the Estudio, opens the Atlas cover with its quick inbox focused
+  const atlasBook = (useLocation().pathname.match(/^\/estudio\/libro\/(\d+)/) || [])[1]
+  const note = () => {
+    if (!atlasBook) return
+    onClose()
+    navigate(`/estudio/libro/${atlasBook}/atlas?anotar=1`)
+  }
   const debounced = useDebounced(q.trim(), 380)
 
   useEffect(() => {
@@ -132,6 +139,9 @@ function PaletteBody({ mode, onClose }) {
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
       setActive((a) => Math.max(0, a - 1))
+    } else if (e.key === 'Enter' && e.altKey && atlasBook) {
+      e.preventDefault()
+      note()
     } else if (e.key === 'Enter') {
       e.preventDefault()
       choose(rows[active])
@@ -168,6 +178,16 @@ function PaletteBody({ mode, onClose }) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        {atlasBook && (
+          <div className="px-1 pb-1">
+            <button type="button" onClick={note}
+              className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition hover:bg-surface-2">
+              <NotebookPen size={16} className="text-accent" />
+              <span className="min-w-0 flex-1 truncate">Anotar en el Atlas… (abre el buzón rápido de este libro)</span>
+              <span className="text-xs text-ink-3">Alt+Intro</span>
+            </button>
+          </div>
+        )}
         {q.trim().length < 2 && (
           <div className="px-4 py-8 text-center">
             <p className="font-display text-2xl">{mode === 'add' ? '¿Qué libro añadimos?' : 'Encuentra cualquier libro'}</p>

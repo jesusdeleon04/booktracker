@@ -260,3 +260,13 @@
 .atlas-reso-panel { margin-top: 14px; border-color: var(--amber); }
 @media (max-width: 640px) { .atlas-tl-form { display: grid; } .atlas-tl-form label, .atlas-tl-form select { width: 100%; } }
 g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
+.atlas-foot-wrap { overflow-x: auto; }
+.atlas-foot { border-collapse: collapse; font-family: var(--mono); font-size: 12px; min-width: 100%; }
+.atlas-foot th, .atlas-foot td { border-bottom: 1px dotted var(--line); padding: 4px 6px; text-align: center; }
+.atlas-foot thead th { color: var(--amber-soft); font-weight: 400; }
+.atlas-foot tbody th { text-align: left; white-space: nowrap; position: sticky; left: 0; background: rgba(8, 8, 14, 0.92); }
+.atlas-foot tbody th small { display: block; color: var(--muted); font-size: 10.5px; }
+.atlas-foot-name { background: none; border: 0; color: var(--text); font-family: var(--display); font-size: 1.05rem; padding: 0; text-align: left; }
+.atlas-foot-name:hover { color: var(--amber-soft); }
+.atlas-foot td.is-on { background: rgba(224, 178, 90, var(--a, 0.4)); color: #16110a; font-weight: 700; }
+.atlas-foot-sum { text-align: left !important; color: var(--muted); white-space: nowrap; }

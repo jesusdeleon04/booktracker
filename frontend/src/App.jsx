@@ -14,6 +14,17 @@ import Home from './pages/Home'
 import Library from './pages/Library'
 import BookDetail from './pages/BookDetail'
 import NotFound from './pages/NotFound'
+import CommandPalette from './components/search/CommandPalette'
+
+/** The book's own screens live outside AppShell; they still get the palette (Bloque 3: «Anotar en el Atlas…», Alt+Intro). */
+function WithPalette({ children }) {
+  return (
+    <>
+      {children}
+      <CommandPalette />
+    </>
+  )
+}
 
 const Discover = lazy(() => import('./pages/Discover'))
 const Feed = lazy(() => import('./pages/Feed'))
@@ -147,9 +158,9 @@ export default function App() {
         <Route path="/bienvenida" element={<Onboarding />} />
         <Route path="/descubrir/inmersivo" element={<Feed />} />
         <Route path="/estudio/escrito/:id" element={<StudioEditor />} />
-        <Route path="/estudio/libro/:categoryId" element={<StudioBook />} />
-        <Route path="/estudio/libro/:bookId/escrito/:id" element={<StudioChapter />} />
-        <Route path="/estudio/libro/:bookId/atlas/:vista?" element={<StudioAtlas />} />
+        <Route path="/estudio/libro/:categoryId" element={<WithPalette><StudioBook /></WithPalette>} />
+        <Route path="/estudio/libro/:bookId/escrito/:id" element={<WithPalette><StudioChapter /></WithPalette>} />
+        <Route path="/estudio/libro/:bookId/atlas/:vista?" element={<WithPalette><StudioAtlas /></WithPalette>} />
         <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         <Route element={<AppShell />}>

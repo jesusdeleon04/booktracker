@@ -11,6 +11,7 @@ import { LayerFilter, OriginLegend, inLayer } from '../../components/atlas/Origi
 import '../../components/atlas/atlas.css'
 
 const Views = lazy(() => import('../../components/atlas/Views'))
+const Footprint = lazy(() => import('../../components/atlas/Footprint'))
 
 export const TABS = [
   ['', 'Portada'],
@@ -18,6 +19,7 @@ export const TABS = [
   ['constelacion', 'Relaciones'],
   ['cronologia', 'Cronología'],
   ['resonancias', 'Resonancias'],
+  ['huella', 'Huella'],
   ['hallazgos', 'Hallazgos'],
   ['huerfanos', 'Huérfanos'],
 ]
@@ -26,6 +28,7 @@ const HEADINGS = {
   constelacion: ['Relaciones', 'Personajes, acontecimientos, conceptos e ideas'],
   cronologia: ['Cronología', 'El orden del relato y el de la historia'],
   resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
+  huella: ['Huella', 'Dónde nace, vuelve y falta cada ficha'],
   hallazgos: ['Hallazgos', 'Posibles contradicciones y pistas'],
   huerfanos: ['Huérfanos', 'Citas que perdieron su pasaje'],
 }
@@ -63,6 +66,14 @@ export default function Atlas() {
   useEffect(() => {
     load()
   }, [load])
+  // «Anotar en el Atlas…» from the command palette: the cover with the quick inbox focused (its form is not changed here)
+  const wantsNote = params.get('anotar') === '1'
+  useEffect(() => {
+    if (!wantsNote || !summary) return
+    const field = document.getElementById('atlas-inbox')
+    field?.scrollIntoView?.({ block: 'center' })
+    field?.focus()
+  }, [wantsNote, summary])
   useEffect(() => {
     if (problem) return
     if (vista === 'hallazgos') atlasApi.findings(bookId).then((d) => setFindings(d?.findings || [])).catch(() => {})
@@ -196,9 +207,15 @@ export default function Atlas() {
             )}
             {!current && !blocked && vista === 'hallazgos' && (
               <FindingsTray findings={findings} entities={byId} onEdit={(id) => setParams({ ficha: String(id) })}
-                onAct={async (f, action) => {
-                  await atlasApi.finding(bookId, f.id, action)
-                  setFindings((l) => (action === 'postpone' ? l.map((x) => (x.id === f.id ? { ...x, status: 'pospuesto' } : x)) : l.filter((x) => x.id !== f.id)))
+                onAct={async (f, action, body) => {
+                  try {
+                    const out = await atlasApi.finding(bookId, f.id, action, body)
+                    setFindings((l) => (action === 'postpone' ? l.map((x) => (x.id === f.id ? { ...x, status: 'pospuesto' } : x)) : l.filter((x) => x.id !== f.id)))
+                    setRunNote(out?.result?.done ? out.result.done : action === 'dismiss' ? 'Descartado: no volverá mientras el pasaje siga igual.' : '')
+                    if (action === 'accept') load()
+                  } catch (err) {
+                    setRunNote(err?.message || 'No se pudo.') // nothing changed: the author's data wins
+                  }
                 }} />
             )}
             {!current && !blocked && vista === 'huerfanos' && (
@@ -206,6 +223,11 @@ export default function Atlas() {
                 await atlasApi.orphan(bookId, o.id, action)
                 setOrphans((l) => l.filter((x) => x.id !== o.id))
               }} />
+            )}
+            {!current && !blocked && vista === 'huella' && (
+              <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
+                <Footprint bookId={bookId} onOpen={(e) => byId[e.id] && openCard(byId[e.id])} />
+              </Suspense>
             )}
             {!current && !blocked && ['constelacion', 'cronologia', 'resonancias'].includes(vista) && (
               <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>

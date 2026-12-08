@@ -42,6 +42,9 @@ function wordsOf(line) {
 /** Junction between words i and i+1: 'pure' (vowel + vowel), 'h' (vowel + silent h + vowel) or null. */
 function junction(a, b) {
   if (!VOWEL_END.test(a.lower) || a.syl.nuclei === 0) return null
+  // a final «y» after a vowel («soy», «rey», «hay») is a consonant before the next vowel (so-yun): no synalepha.
+  // Only the conjunction «y» on its own joins like a vowel.
+  if (a.lower.endsWith('y') && a.lower !== 'y') return null
   if (VOWEL_START.test(b.lower) || b.lower === 'y') return 'pure'
   if (/^h[aeiouáéíóú]/.test(b.lower) && !/^hie|^hue|^hui/.test(b.lower)) return 'h'
   return null

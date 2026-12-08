@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ARC_COLORS, dualTimelineLayout, forceLayout, personLanesLayout, resonanceLayout } from '../../lib/atlas/geometry'
+import { ARC_COLORS, dualTimelineLayout, forceLayout, personLanesLayout, resonanceLayout, visibleLabels } from '../../lib/atlas/geometry'
 import { label, values } from '../../lib/atlas/vocab'
 import { REL_COLOR, kindLabel } from './Cards'
 import { Method, OriginTag } from './Origin'
@@ -70,7 +70,7 @@ export function GraphDiagnostic({ d }) {
   )
 }
 
-export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }) {
+export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, loadQuotes }) {
   const keep = (row) => layer === 'todo' || (layer === 'gen' ? row.origin === 'generated_unconfirmed' : row.origin !== 'generated_unconfirmed')
   const edgesAll = (graph?.edges || []).filter(keep)
   const nodes = useMemo(() => (graph?.nodes || []).filter((n) => n.degree > 0 || n.mentions > 0).slice(0, 160), [graph])
@@ -85,12 +85,26 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }
     const r = svg.current.getBoundingClientRect()
     return { x: ((e.clientX - r.left) / r.width) * GW, y: ((e.clientY - r.top) / r.height) * GH }
   }
+  const [zoom, setZoom] = useState(1)
+  const [selQuotes, setSelQuotes] = useState([])
+  useEffect(() => {
+    setSelQuotes([])
+    if (sel && loadQuotes) loadQuotes(sel).then((q) => setSelQuotes(q || [])).catch(() => setSelQuotes([]))
+  }, [sel, loadQuotes])
   const byId = Object.fromEntries(nodes.map((n) => [n.id, n]))
   const selEdges = sel ? edgesAll.filter((e) => e.source === sel || e.target === sel) : []
+  const neighbours = new Set(selEdges.map((e) => (e.source === sel ? e.target : e.source)))
+  const fontOf = (n) => Math.max(11, Math.min(17, size(n) * 0.5))
+  const labelled = visibleLabels(nodes, pos, { sel, neighbours, fontOf, zoom })
   const c0 = sel && pos[sel]
   const g0 = c0 ? size(byId[sel]) * 1.6 : 0
-  const quotes = selEdges.map((e) => e.label || e.type).join('   ·   ')
+  const quotes = (selQuotes.length ? selQuotes.map((q) => `«${q}»`) : selEdges.map((e) => e.label || e.type)).join('   ·   ')
   const npend = edgesAll.filter((e) => e.origin === 'generated_unconfirmed').length
+  const focus = c0 || { x: CX, y: CY }
+  const vw = GW / zoom
+  const vh = GH / zoom
+  const vx = Math.max(0, Math.min(GW - vw, focus.x - vw / 2))
+  const vy = Math.max(0, Math.min(GH - vh, focus.y - vh / 2))
   if (!nodes.length) return <GraphDiagnostic d={graph?.diagnostic} />
   return (
     <figure className="atlas-figure">
@@ -101,7 +115,16 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }
       )}
       <div className="atlas-cols is-side">
         <div>
-          <svg ref={svg} viewBox={`0 0 ${GW} ${GH}`} className="atlas-drawing" role="img" aria-label="Grafo de relaciones entre personajes, acontecimientos, conceptos e ideas"
+          <div className="atlas-actions" style={{ marginTop: 0, marginBottom: 6 }}>
+            <span className="atlas-eyebrow">Zoom</span>
+            <div className="atlas-seg is-solid" role="group" aria-label="Zoom" style={{ margin: 0 }}>
+              {[[1, '1×'], [1.6, '1,6×'], [2.5, '2,5×']].map(([z, t]) => (
+                <button key={t} type="button" aria-pressed={zoom === z} onClick={() => setZoom(z)}>{t}</button>
+              ))}
+            </div>
+            <span className="atlas-hint" style={{ margin: 0 }}>{labelled.size} de {nodes.length} nombres visibles{labelled.size < nodes.length ? ' · los demás, al tocar o acercar' : ''}</span>
+          </div>
+          <svg ref={svg} viewBox={`${vx} ${vy} ${vw} ${vh}`} className="atlas-drawing" role="img" aria-label="Grafo de relaciones entre personajes, acontecimientos, conceptos e ideas"
             onPointerMove={(e) => drag && setDrag({ ...drag, to: toLocal(e) })} onPointerUp={() => setDrag(null)}>
             <defs>
               {['cau', 'tem'].map((k) => (
@@ -180,7 +203,10 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }
                     <circle key={k} cx={p.x} cy={p.y} r={s + 7 + k * 5} className="atlas-core-halo" fill="none" stroke="rgba(224,178,90,.16)" />
                   ))}
                   <Shape n={n} p={p} s={s} on={on} />
-                  <text x={p.x} y={p.y + 5} style={{ fontSize: Math.max(11, Math.min(17, s * 0.5)) }}>{n.name.length > 18 ? `${n.name.slice(0, 17)}…` : n.name}</text>
+                  <title>{n.name}</title>
+                  {labelled.has(n.id) && (
+                    <text x={p.x} y={p.y + 5} style={{ fontSize: fontOf(n) / zoom }}>{n.name.length > 18 ? `${n.name.slice(0, 17)}…` : n.name}</text>
+                  )}
                 </g>
               )
             })}
@@ -206,6 +232,12 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct }
                 {selEdges.length} {selEdges.length === 1 ? 'relación' : 'relaciones'} · {byId[sel].mentions} menciones
               </p>
               <button type="button" className="atlas-btn is-sm" onClick={() => onOpen?.(byId[sel])}>Abrir la ficha</button>
+              {selQuotes.length > 0 && (
+                <>
+                  <div className="atlas-sec">Citas de tu texto</div>
+                  {selQuotes.slice(0, 3).map((q, i) => <blockquote key={i} className="atlas-quote is-small">«{q}»</blockquote>)}
+                </>
+              )}
               {selEdges.map((e) => {
                 const other = byId[e.source === sel ? e.target : e.source]
                 const causal = CAUSAL.includes(e.type)

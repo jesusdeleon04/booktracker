@@ -166,3 +166,53 @@ export function personLanesLayout(timeline, story, { top = 150, rowHeight = 44 }
   const all = anyLoose ? [...rows, loose] : rows
   return { rows: all, nodes, height: (all.length ? all[all.length - 1].y : top) + rowHeight }
 }
+
+/**
+ * Which node labels to draw in a dense graph (Bloque 3): the selected node and its neighbours first, then by centrality
+ * (betweenness, then degree, then mentions); a label that would overlap one already placed is left out (its name stays
+ * in the tooltip and in the accessible label). Sizes are in the drawing's units; `zoom` shrinks the text so more fit.
+ * -> Set of node ids that get a visible label.
+ */
+export function visibleLabels(nodes, pos, { sel = null, neighbours = new Set(), fontOf = () => 13, zoom = 1, max = 40 } = {}) {
+  const rank = (n) => (n.id === sel ? 3 : neighbours.has(n.id) ? 2 : 0) * 1e6 + (n.betweenness || 0) * 1e3 + (n.degree || 0) * 10 + (n.mentions || 0) / 1e3
+  const order = [...nodes].sort((a, b) => rank(b) - rank(a) || String(a.id).localeCompare(String(b.id)))
+  const boxes = []
+  const out = new Set()
+  for (const n of order) {
+    const p = pos[n.id]
+    if (!p) continue
+    const fs = fontOf(n) / zoom
+    const text = n.name.length > 18 ? 18 : n.name.length
+    const w = text * fs * 0.56 + 4
+    const h = fs * 1.15
+    const box = { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y + 5 - h, y1: p.y + 5 + h * 0.25 }
+    const hit = boxes.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)
+    const must = n.id === sel
+    if ((!hit || must) && (out.size < max || must)) {
+      out.add(n.id)
+      boxes.push(box)
+    }
+  }
+  return out
+}
+
+/**
+ * The pulse of one card through the book (Bloque 3, «Huella»): counts per chapter in reading order ->
+ * { born, last, chapters, returns, longestGap: [from, to] | null } with 1-based chapter numbers. A return is an appearance
+ * after at least one chapter of absence; the longest gap is the longest run of chapters without it between two appearances.
+ */
+export function footprintSummary(counts) {
+  const present = []
+  counts.forEach((c, i) => c > 0 && present.push(i))
+  if (!present.length) return { born: null, last: null, chapters: 0, returns: 0, longestGap: null }
+  let returns = 0
+  let gap = null
+  for (let k = 1; k < present.length; k++) {
+    const d = present[k] - present[k - 1] - 1
+    if (d > 0) {
+      returns++
+      if (!gap || d > gap[1] - gap[0] + 1) gap = [present[k - 1] + 2, present[k]]
+    }
+  }
+  return { born: present[0] + 1, last: present[present.length - 1] + 1, chapters: present.length, returns, longestGap: gap }
+}

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { label } from '../../lib/atlas/vocab'
+import { label, values } from '../../lib/atlas/vocab'
 import { Method } from './Origin'
 
+const LINKS = ['posible_relacion', 'vinculo_nuevo']
 const FILTERS = [
   ['todo', 'Todo'],
   ['mio', 'Solo lo mío y confirmado'],
@@ -16,12 +17,14 @@ export function filterFindings(findings, filter, entities = {}) {
 }
 
 /**
- * The findings tray: each finding says its method and quotes the text. Nothing changes until the author acts:
- * Aceptar (seen, it leaves), Editar (opens the card), Posponer, Descartar (does not come back while the
- * passage stays the same).
+ * The findings tray: each finding says its method and quotes the text. Nothing changes until the author acts.
+ * The accept button says what it does (Bloque 3: Fusionar, Crear la relación, Confirmar la causa, Activar la semilla…
+ * or «Dar por visto» when there is no automatic consequence); Editar opens the card; Posponer; Descartar (does not come
+ * back while the passage stays the same).
  */
 export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
   const [filter, setFilter] = useState('todo')
+  const [types, setTypes] = useState({})
   const shown = useMemo(() => filterFindings(findings, filter, entities), [findings, filter, entities])
   const pending = findings.filter((f) => f.status !== 'pospuesto').length
   const later = findings.length - pending
@@ -51,8 +54,16 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
           {(f.evidence || []).filter((q) => q.quote).map((q, i) => (
             <div key={i} className="ev2">«{q.quote}»</div>
           ))}
+          {f.acceptEffect && <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Al pulsar «{f.acceptLabel}»: {f.acceptEffect}</p>}
           <div className="atlas-actions" style={{ marginTop: 0 }}>
-            <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(f, 'accept')}>Aceptar</button>
+            {LINKS.includes(f.code) && (
+              <select aria-label={`Tipo de relación para ${f.code.replace(/_/g, ' ')}`} value={types[f.id] || 'coaparece'} onChange={(ev) => setTypes((t) => ({ ...t, [f.id]: ev.target.value }))}>
+                {values('relation_type').map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
+              </select>
+            )}
+            <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(f, 'accept', LINKS.includes(f.code) ? { type: types[f.id] || 'coaparece' } : undefined)}>
+              {f.acceptLabel || 'Aceptar'}
+            </button>
             {(f.entityIds || []).length > 0 && (
               <button type="button" className="atlas-btn is-sm" onClick={() => onEdit?.(f.entityIds[0])}>Editar</button>
             )}

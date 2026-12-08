@@ -39,6 +39,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
       atlasApi.resonanceArc(bookId, p.arc.entity, p.arc.from, p.arc.to).then(setDetail).catch((err) => setDetail({ error: err?.message || 'No se pudo leer el arco.' }))
     }
   }
+  const quotesOf = useCallback((id) => atlasApi.quotes(bookId, id).then((d) => (d?.quotes || []).map((q) => q.quote)), [bookId])
   const load = useCallback(() => {
     setData(null)
     const req = vista === 'constelacion' ? atlasApi.graph(bookId) : vista === 'cronologia' ? atlasApi.timeline(bookId)
@@ -73,7 +74,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     return (
       <section>
         {toggle}
-        <Constellation graph={data} layer={layer} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])}
+        <Constellation graph={data} layer={layer} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
           onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
           onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
       </section>

@@ -44,6 +44,7 @@ export function EntityList({ entities, onOpen, onAct, empty = 'Todavía no hay f
 export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
   const [e, setE] = useState(entity)
   const [quotes, setQuotes] = useState([])
+  const [seen, setSeen] = useState(null)
   const [relations, setRelations] = useState([])
   const [notes, setNotes] = useState(entity.notes || '')
   const [alias, setAlias] = useState('')
@@ -52,6 +53,7 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
     setE(entity)
     setNotes(entity.notes || '')
     atlasApi.evidence(bookId, 'entities', entity.id).then((d) => setQuotes(d?.evidence || [])).catch(() => setQuotes([]))
+    atlasApi.quotes?.(bookId, entity.id).then((d) => setSeen(d || null)).catch(() => setSeen(null))
     atlasApi.relations(bookId, { entity: entity.id }).then((d) => setRelations(d?.relations || [])).catch(() => setRelations([]))
   }, [bookId, entity])
   const done = (next, text) => {
@@ -174,8 +176,14 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
               <OriginTag row={r} />
             </div>
           ))}
-          <div className="atlas-sec">Citas de tus escritos</div>
-          {quotes.length === 0 && <p className="atlas-hint">Sin citas todavía.</p>}
+          <div className="atlas-sec">Dónde la nombra el texto</div>
+          {!seen?.quotes?.length && <p className="atlas-hint">El texto aún no la nombra (o falta «Leer libro»).</p>}
+          {(seen?.quotes || []).slice(0, 5).map((q, i) => (
+            <blockquote key={i} className="atlas-quote is-small">«{q.quote}»<small>cap. {q.chapter} · {q.title} · {q.method}</small></blockquote>
+          ))}
+          {seen?.total > 5 && <p className="atlas-hint">Y {seen.total - 5} menciones más.</p>}
+          <div className="atlas-sec">Citas ancladas</div>
+          {quotes.length === 0 && <p className="atlas-hint">Sin citas ancladas todavía.</p>}
           {quotes.map((q) => (
             <blockquote key={q.id} className="atlas-quote">
               «{q.quote}»

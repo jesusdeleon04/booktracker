@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
+import { scanSummary } from '../../lib/atlas/scan'
 import { values } from '../../lib/atlas/vocab'
 import { Method, OriginTag } from './Origin'
 
@@ -22,6 +23,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
   const [msg, setMsg] = useState('')
   const [editing, setEditing] = useState(null)
   const [sure, setSure] = useState(null)
+  const [placing, setPlacing] = useState(null)
   const byId = Object.fromEntries(entities.map((e) => [e.id, e]))
   const told = timeline?.narrative || []
   const name = (id) => byId[id]?.name || told.find((m) => m.id === id)?.name || `#${id}`
@@ -61,6 +63,10 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                 {m.flashback && <span className="atlas-method">analepsis</span>}
               </div>
               {m.evidence?.quote && <blockquote className="atlas-quote is-small">«{m.evidence.quote}»</blockquote>}
+              {placing === m.id && (
+                <PlaceForm milestone={m} told={told} name={name} onPlace={(body) => run(() => atlasApi.place(bookId, m.id, body),
+                  body.axis === 'relato' ? 'Colocado en el relato: posición fijada por ti.' : 'Orden de la historia fijado por ti.')} />
+              )}
               {open ? (
                 <form className="atlas-tl-form" onSubmit={(ev) => {
                   ev.preventDefault()
@@ -89,6 +95,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                     </>
                   )}
                   <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(m.id)}>Editar</button>
+                  <button type="button" className="atlas-btn is-sm" aria-expanded={placing === m.id} onClick={() => setPlacing(placing === m.id ? null : m.id)}>Colocar</button>
                   {sure === `h${m.id}` ? (
                     <button type="button" className="atlas-btn is-sm is-danger" onClick={() => run(() => atlasApi.deleteEntity(bookId, m.id), 'Hito borrado. Puedes deshacerlo desde el historial.')}>Sí, borrar</button>
                   ) : (
@@ -100,13 +107,25 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           )
         })}
       </ol>
+      {(timeline?.unanchored || []).length > 0 && (
+        <div className="atlas-diagnostic" role="status">
+          <p style={{ margin: 0 }}>Marcas de tiempo sin ancla: el Atlas no inventa a qué escena se refieren.</p>
+          <ul>
+            {timeline.unanchored.map((u) => (
+              <li key={u.id}>«{u.match}» en «{u.name}»: {u.reason}. Colócalo tú con «Colocar».</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <form className="atlas-tl-form" aria-label="Nuevo hito" onSubmit={(ev) => {
         ev.preventDefault()
         const f = ev.currentTarget
         const n = field(f, 'name')
         if (!n) return
         const fecha = field(f, 'fecha')
-        run(() => atlasApi.createEntity(bookId, { name: n, kind: 'hito', attrs: fecha ? { fecha } : {} }), `Hito «${n}» creado.`).then(() => f.reset())
+        atlasApi.createEntity(bookId, { name: n, kind: 'hito', attrs: fecha ? { fecha } : {} })
+          .then((saved) => { setMsg(scanSummary(n, saved?.scan)); f.reset(); onChanged?.() })
+          .catch((err) => setMsg(err?.message || 'No se pudo.'))
       }}>
         <label>Nuevo hito <input name="name" placeholder="Lo que ocurre" maxLength={200} /></label>
         <label>Fecha <input name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
@@ -163,5 +182,43 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       )}
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
     </section>
+  )
+}
+
+const WHERE = {
+  relato: [['inicio', 'al inicio'], ['final', 'al final'], ['antes', 'antes de…'], ['despues', 'después de…'], ['posicion', 'en la posición…']],
+  historia: [['inicio', 'al inicio'], ['final', 'al final'], ['antes', 'antes de…'], ['despues', 'después de…'], ['a_la_vez', 'a la vez que…']],
+}
+
+/** Put a milestone in its place: in the telling (a position the author fixes) or in the story (the author's own order). */
+export function PlaceForm({ milestone, told, name, onPlace }) {
+  const [axis, setAxis] = useState('relato')
+  const [where, setWhere] = useState('inicio')
+  const others = told.filter((x) => x.id !== milestone.id)
+  const needsRef = ['antes', 'despues', 'a_la_vez'].includes(where)
+  return (
+    <form className="atlas-tl-form" aria-label={`Colocar ${milestone.name}`} onSubmit={(ev) => {
+      ev.preventDefault()
+      const f = ev.currentTarget
+      const body = { axis, where }
+      if (needsRef) body.ref = Number(f.elements.namedItem('ref').value)
+      if (where === 'posicion') body.n = Number(f.elements.namedItem('n').value)
+      onPlace(body)
+    }}>
+      <select aria-label="En qué orden" value={axis} onChange={(e) => { setAxis(e.target.value); setWhere('inicio') }}>
+        <option value="relato">En el relato (orden del libro)</option>
+        <option value="historia">En la historia (orden del tiempo)</option>
+      </select>
+      <select aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
+        {WHERE[axis].map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+      </select>
+      {needsRef && (
+        <select name="ref" aria-label="Respecto a qué hito" defaultValue={others[0]?.id}>
+          {others.map((x) => <option key={x.id} value={x.id}>{name(x.id)}</option>)}
+        </select>
+      )}
+      {where === 'posicion' && <label>Posición <input name="n" type="number" min="1" max={told.length} defaultValue="1" /></label>}
+      <button type="submit" className="atlas-btn is-primary is-sm">Colocar</button>
+    </form>
   )
 }
