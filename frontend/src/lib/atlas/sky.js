@@ -69,3 +69,4 @@ export function starLayers(seed = 7, perLayer = [140, 70, 24]) {
     Array.from({ length: n }, () => ({ x: rnd() * 100, y: rnd() * 100, r: 0.4 + layer * 0.35 + rnd() * 0.4, o: 0.25 + rnd() * 0.5 })),
   )
 }
+

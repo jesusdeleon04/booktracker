@@ -94,7 +94,7 @@ describe('vistas', () => {
     const { container } = render(<DualTimeline timeline={tl} names={{ 1: 'Boda', 2: 'Viaje' }} />)
     expect(screen.getByText('Tus datos no pueden ser ciertos a la vez:')).toBeTruthy()
     expect(container.querySelectorAll('.atlas-star.is-conflict').length).toBe(2)
-    expect(screen.getByText('Las disyunciones no se calculan.')).toBeTruthy()
+    expect(screen.getByText(/Las disyunciones no se calculan\./)).toBeTruthy()
   })
 
   it('resonancias: barras por capítulo y un arco por par sucesivo', () => {

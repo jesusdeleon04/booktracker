@@ -17,7 +17,7 @@ export function SyncTag({ row }) {
 export function OriginLegend() {
   return (
     <div className="atlas-legend" aria-label="Origen de cada dato">
-      <span className="atlas-eyebrow">Origen</span>
+      <b>ORIGEN</b>
       {['generated_unconfirmed', 'generated_confirmed', 'author_written'].map((o) => (
         <OriginTag key={o} row={{ origin: o }} />
       ))}
@@ -28,5 +28,30 @@ export function OriginLegend() {
 /** The method of a finding or a datum, in Courier Prime. */
 export function Method({ value }) {
   if (!value) return null
-  return <span className="atlas-method">{label('method', value) || value}</span>
+  return <span className={`atlas-pill is-${value}`}>{label('method', value) || value}</span>
+}
+
+/** Which layers a view shows: everything, only what is the author's or confirmed, or only what is generated. */
+export const LAYERS = [
+  ['todo', 'Todo'],
+  ['mio', 'Lo mío'],
+  ['gen', 'Solo generado'],
+]
+
+export function inLayer(row, layer) {
+  if (!row || layer === 'todo' || !layer) return true
+  const generated = row.origin === 'generated_unconfirmed'
+  return layer === 'gen' ? generated : !generated
+}
+
+export function LayerFilter({ value, onChange }) {
+  return (
+    <div className="atlas-seg is-solid" role="group" aria-label="Capas">
+      {LAYERS.map(([k, t]) => (
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange?.(k)}>
+          {t}
+        </button>
+      ))}
+    </div>
+  )
 }

@@ -49,7 +49,7 @@ describe('la carta celeste', () => {
     const onInbox = vi.fn(async () => {})
     const onOpen = vi.fn()
     render(<Cover title="La obra" counts={{ personajes: 2 }} onInbox={onInbox} onOpen={onOpen} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Personajes: 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Personajes: 2 fichas' }))
     expect(onOpen).toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText(/Buzón rápido/), { target: { value: 'la hermana que no aparece' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -81,10 +81,32 @@ describe('origen visible y bandeja', () => {
     const onAct = vi.fn()
     render(<FindingsTray findings={findings} entities={entities} onAct={onAct} />)
     expect(screen.getByText('estadística')).toBeTruthy()
-    expect(screen.getByText('Rosa se fue.')).toBeTruthy()
+    expect(screen.getByText(/Rosa se fue\./)).toBeTruthy()
     fireEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[0])
     expect(onAct).toHaveBeenCalledWith(findings[0], 'dismiss')
     fireEvent.click(screen.getByRole('button', { name: 'Sin confirmar' }))
     expect(screen.queryByText('Rosa falta')).toBeNull()
+  })
+})
+
+import { classifyOpenError } from '../status'
+import { countLabel } from '../../../components/atlas/Cover'
+
+describe('por qué no se abre un Atlas (fallo del 8 de diciembre)', () => {
+  const e404 = Object.assign(new Error('x'), { status: 404 })
+  const e500 = Object.assign(new Error('x'), { status: 500 })
+  it('libro ajeno: el servidor tiene el Atlas y dice 404', async () => {
+    expect(await classifyOpenError(e404, async () => ({}))).toBe('missing')
+  })
+  it('servidor sin reiniciar: tampoco conoce /api/atlas/vocab', async () => {
+    expect(await classifyOpenError(e404, async () => { throw e404 })).toBe('stale')
+  })
+  it('error de red o del servidor', async () => {
+    expect(await classifyOpenError(e500)).toBe('error')
+    expect(await classifyOpenError(Object.assign(new Error('x'), { status: 0 }))).toBe('error')
+  })
+  it('una categoría vacía invita en vez de mostrar un cero', () => {
+    expect(countLabel('personajes', 0)).toBe('aún sin fichas · añadir')
+    expect(countLabel('relaciones', 3)).toBe('3 vínculos')
   })
 })

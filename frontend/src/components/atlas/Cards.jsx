@@ -5,6 +5,7 @@ import { Method, OriginTag, SyncTag } from './Origin'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 export const kindLabel = (k) => KIND[k] || k
+export const REL_COLOR = { parentesco: '#e0b25a', afecto: '#c9706a', conflicto: '#b36b59', coaparece: '#7fa3a0', causa: '#efe4cf', consecuencia: '#efe4cf', motivo: '#efe4cf', ocurre_en: '#7fa3a0', participa_en: '#7fa3a0', simboliza: '#b79bd1' }
 
 /** A list of cards (also the phone's equivalent of every graphic view). */
 export function EntityList({ entities, onOpen, empty = 'Todavía no hay fichas aquí.' }) {
@@ -32,7 +33,7 @@ export function EntityList({ entities, onOpen, empty = 'Todavía no hay fichas a
  * The card of one entity: portrait or schematic, notes, aliases, quotes from the writings and relations,
  * with the origin of every datum visible. Editing a field makes it the author's (the server locks it).
  */
-export function EntityCard({ bookId, entity, onChanged, onClose }) {
+export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
   const [e, setE] = useState(entity)
   const [quotes, setQuotes] = useState([])
   const [relations, setRelations] = useState([])
@@ -62,95 +63,120 @@ export function EntityCard({ bookId, entity, onChanged, onClose }) {
     }
   }
   const initial = (e.name || '?').trim().charAt(0).toUpperCase()
+  const ring = quotes.map((q) => `«${q.quote.slice(0, 60)}»`).join(' · ') || `«${e.name}» · ${kindLabel(e.kind)} · `
+  const pathId = `atlas-pq-${e.id}`
   return (
-    <article className="atlas-card" aria-label={`Ficha: ${e.name}`}>
-      <header className="atlas-card-head">
-        <div className="atlas-portrait" aria-hidden="true">
-          <svg viewBox="0 0 100 120">
-            <ellipse cx="50" cy="60" rx="38" ry="50" className="atlas-portrait-ring" />
-            {Array.from({ length: 9 }, (_, i) => (
-              <line key={i} x1={14 + i * 9} y1="14" x2={14 + i * 9} y2="106" className="atlas-hatch" />
-            ))}
-            <text x="50" y="74" textAnchor="middle">{initial}</text>
-          </svg>
+    <article className="atlas-sheet" aria-label={`Ficha: ${e.name}`}>
+      <div className="atlas-cols is-two">
+        <div>
+          <div className="atlas-portrait" aria-hidden="true">
+            <svg viewBox="-8 0 216 250" fill="none" stroke="currentColor" strokeWidth="1">
+              <circle cx="100" cy="125" r="90" strokeOpacity=".35" />
+              <path id={pathId} d="M100 125 m-99 0 a99 99 0 1 1 198 0 a99 99 0 1 1 -198 0" stroke="none" />
+              <text style={{ fontFamily: 'var(--mono)', fontSize: 7, fill: 'currentColor', stroke: 'none', letterSpacing: '.5px', opacity: 0.75 }}>
+                <textPath href={`#${pathId}`}>{ring}</textPath>
+              </text>
+              <circle cx="100" cy="125" r="62" strokeOpacity=".5" strokeDasharray="2 4" />
+              {e.kind === 'personaje' ? (
+                <>
+                  <path d="M70 190c0-34 14-46 30-46s30 12 30 46" strokeWidth="1.4" />
+                  <circle cx="100" cy="104" r="22" strokeWidth="1.4" />
+                </>
+              ) : (
+                <text x="100" y="140" textAnchor="middle" style={{ fontFamily: 'var(--display)', fontSize: 48, fill: 'currentColor', stroke: 'none' }}>{initial}</text>
+              )}
+              <path d="M100 20v30M100 200v30M10 125h30M160 125h30" strokeOpacity=".5" />
+              <text x="100" y="244" textAnchor="middle" style={{ fontFamily: 'var(--display)', fontSize: 18, fill: 'currentColor', stroke: 'none' }}>{kindLabel(e.kind)}</text>
+            </svg>
+          </div>
+          <p className="atlas-hint">Esquema · {e.stage}</p>
         </div>
-        <div className="atlas-card-title">
-          <p className="atlas-eyebrow">
-            {kindLabel(e.kind)} · {e.stage}
-          </p>
-          <h2>{e.name}</h2>
-          <div className="atlas-tags">
+        <div>
+          <div className="atlas-actions" style={{ marginTop: 0 }}>
+            <span className="atlas-stamp">{kindLabel(e.kind)}</span>
             <OriginTag row={e} />
             <SyncTag row={e} />
             {e.method && <Method value={e.method} />}
             {e.locked && <span className="atlas-method">fijada</span>}
+            {onClose && (
+              <button type="button" className="atlas-btn is-sm" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Cerrar la ficha">
+                ×
+              </button>
+            )}
           </div>
+          <h3 className="atlas-name">{e.name}</h3>
+          <dl className="atlas-dl">
+            <dt>Etapa</dt>
+            <dd>{e.stage}</dd>
+            {e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
+            <dt>Versión</dt>
+            <dd>{e.version}</dd>
+          </dl>
+          {e.origin === 'generated_unconfirmed' && (
+            <div className="atlas-sugg">
+              <span>
+                <OriginTag row={e} /> El Atlas propuso esta ficha. No es definitiva hasta que la aceptes.
+              </span>
+              <button type="button" className="atlas-btn is-primary is-sm" onClick={() => act('accept', 'Confirmada.')}>Aceptar</button>
+              <button type="button" className="atlas-btn is-sm" onClick={() => act('dismiss', 'Descartada: no volverá.').then(() => onClose?.())}>Descartar</button>
+            </div>
+          )}
+          <div className="atlas-actions">
+            {e.stage === 'semilla' && (
+              <button type="button" className="atlas-btn is-sm" onClick={async () => done(await atlasApi.updateEntity(bookId, e.id, { stage: 'activa' }), 'La semilla ya es una ficha activa.')}>
+                Activar semilla
+              </button>
+            )}
+            {e.kind === 'sin_asignar' && (
+              <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
+                <option value="" disabled>Mover a…</option>
+                {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (
+                  <option key={k} value={k}>{kindLabel(k)}</option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="atlas-btn is-sm" onClick={() => act(e.locked ? 'unlock' : 'lock', e.locked ? 'Soltada: el Atlas puede proponer cambios en lo que no es tuyo.' : 'Fijada: el Atlas no la tocará.')}>
+              {e.locked ? 'Soltar' : 'Fijar'}
+            </button>
+          </div>
+          <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
+          <div className="atlas-sec">Notas del autor</div>
+          <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={4} maxLength={20000} style={{ width: '100%' }} />
+          <div className="atlas-sec">Otros nombres</div>
+          {(e.aliases || []).map((a) => (
+            <div key={a.id} className="atlas-rel">
+              {a.form} <OriginTag row={a} />
+            </div>
+          ))}
+          <form className="atlas-inbox-row" style={{ marginTop: 8 }} onSubmit={addAlias}>
+            <input value={alias} onChange={(ev) => setAlias(ev.target.value)} placeholder="Otro nombre o apodo" aria-label="Añadir otro nombre" maxLength={200} />
+            <button type="submit" className="atlas-btn" disabled={!alias.trim()}>Añadir</button>
+          </form>
+          <div className="atlas-sec">Relaciones</div>
+          {relations.length === 0 && <p className="atlas-hint">Sin relaciones todavía.</p>}
+          {relations.map((r) => (
+            <div key={r.id} className="atlas-rel">
+              <span className="atlas-dot" style={{ background: REL_COLOR[r.type] || '#a5a2b6' }} />
+              {r.sourceId === e.id ? '→ ' : '← '}
+              {names[r.sourceId === e.id ? r.targetId : r.sourceId] || 'otra ficha'}
+              {r.label ? <span className="atlas-hint" style={{ margin: 0 }}>· {['causa', 'consecuencia', 'motivo'].includes(r.type) ? `porque: ${r.label}` : r.label}</span> : null}
+              <em style={{ marginLeft: 'auto', fontStyle: 'normal', color: 'var(--amber-soft)' }}>{r.type.replace('_', ' ')}</em>
+              <OriginTag row={r} />
+            </div>
+          ))}
+          <div className="atlas-sec">Citas de tus escritos</div>
+          {quotes.length === 0 && <p className="atlas-hint">Sin citas todavía.</p>}
+          {quotes.map((q) => (
+            <blockquote key={q.id} className="atlas-quote">
+              «{q.quote}»
+              <small>
+                <OriginTag row={q} /> <SyncTag row={q} />
+              </small>
+            </blockquote>
+          ))}
+          <p className="atlas-hint">{label('origin', 'author_written')}: lo escribiste tú. Lo que el Atlas propone espera tu confirmación.</p>
         </div>
-        {onClose && (
-          <button type="button" className="atlas-btn" onClick={onClose} aria-label="Cerrar la ficha">
-            ×
-          </button>
-        )}
-      </header>
-      <div className="atlas-actions">
-        {e.origin === 'generated_unconfirmed' && (
-          <>
-            <button type="button" className="atlas-btn is-primary" onClick={() => act('accept', 'Confirmada.')}>Aceptar</button>
-            <button type="button" className="atlas-btn" onClick={() => act('dismiss', 'Descartada: no volverá.').then(() => onClose?.())}>Descartar</button>
-          </>
-        )}
-        {e.stage === 'semilla' && (
-          <button type="button" className="atlas-btn" onClick={async () => done(await atlasApi.updateEntity(bookId, e.id, { stage: 'activa' }), 'La semilla ya es una ficha activa.')}>
-            Activar semilla
-          </button>
-        )}
-        {e.kind === 'sin_asignar' && (
-          <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
-            <option value="" disabled>Mover a…</option>
-            {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (
-              <option key={k} value={k}>{kindLabel(k)}</option>
-            ))}
-          </select>
-        )}
-        <button type="button" className="atlas-btn" onClick={() => act(e.locked ? 'unlock' : 'lock', e.locked ? 'Soltada: el motor puede proponer cambios en lo que no es tuyo.' : 'Fijada: el motor no la tocará.')}>
-          {e.locked ? 'Soltar' : 'Fijar'}
-        </button>
       </div>
-      <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
-      <h3 className="atlas-sec">Notas</h3>
-      <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={4} maxLength={20000} />
-      <h3 className="atlas-sec">Otros nombres</h3>
-      <ul className="atlas-aliases">
-        {(e.aliases || []).map((a) => (
-          <li key={a.id}>
-            {a.form} <OriginTag row={a} />
-          </li>
-        ))}
-      </ul>
-      <form className="atlas-inbox-row" onSubmit={addAlias}>
-        <input value={alias} onChange={(ev) => setAlias(ev.target.value)} placeholder="Otro nombre" aria-label="Añadir otro nombre" maxLength={200} />
-        <button type="submit" className="atlas-btn" disabled={!alias.trim()}>Añadir</button>
-      </form>
-      <h3 className="atlas-sec">Citas de tus escritos</h3>
-      {quotes.length === 0 && <p className="atlas-hint">Sin citas todavía.</p>}
-      {quotes.map((q) => (
-        <blockquote key={q.id} className="atlas-quote">
-          {q.quote}
-          <small>
-            <OriginTag row={q} /> <SyncTag row={q} />
-          </small>
-        </blockquote>
-      ))}
-      <h3 className="atlas-sec">Relaciones</h3>
-      {relations.length === 0 && <p className="atlas-hint">Sin relaciones.</p>}
-      <ul className="atlas-list">
-        {relations.map((r) => (
-          <li key={r.id} className="atlas-rel">
-            <span className="atlas-method">{r.type}</span> {r.label} <OriginTag row={r} />
-          </li>
-        ))}
-      </ul>
-      <p className="atlas-hint">{label('origin', 'author_written')}: lo escribiste tú. Lo que el Atlas propone espera tu confirmación.</p>
     </article>
   )
 }

@@ -23,8 +23,15 @@ export function filterFindings(findings, filter, entities = {}) {
 export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
   const [filter, setFilter] = useState('todo')
   const shown = useMemo(() => filterFindings(findings, filter, entities), [findings, filter, entities])
+  const pending = findings.filter((f) => f.status !== 'pospuesto').length
+  const later = findings.length - pending
   return (
-    <section className="atlas-tray" aria-label="Bandeja de hallazgos">
+    <section aria-label="Bandeja de hallazgos">
+      <p className="atlas-lead">Son pistas calculadas con reglas, conteos y heurísticas en tu equipo. El Atlas no entiende tu texto: nada cambia hasta que decides.</p>
+      <div className="atlas-fcount">
+        <span><b>{pending}</b>pendientes</span>
+        <span><b>{later}</b>pospuestos</span>
+      </div>
       <div className="atlas-seg" role="group" aria-label="Filtro">
         {FILTERS.map(([k, t]) => (
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>
@@ -34,25 +41,23 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
       </div>
       {shown.length === 0 && <p className="atlas-hint">No hay hallazgos aquí.</p>}
       {shown.map((f) => (
-        <article key={f.id} className={`atlas-finding is-${f.severity}`}>
-          <header>
-            <span className="atlas-eyebrow">{f.code.replace(/_/g, ' ')}</span>
+        <article key={f.id} className={`atlas-find is-${f.severity}`}>
+          <div className="meta">
             <Method value={f.method} />
+            <span className="atlas-eyebrow">{f.code.replace(/_/g, ' ')}</span>
             {f.status === 'pospuesto' && <span className="atlas-method">pospuesto</span>}
-          </header>
-          <p>{f.message}</p>
+          </div>
+          <h4>{f.message}</h4>
           {(f.evidence || []).filter((q) => q.quote).map((q, i) => (
-            <blockquote key={i} className="atlas-quote">
-              {q.quote}
-            </blockquote>
+            <div key={i} className="ev2">«{q.quote}»</div>
           ))}
-          <div className="atlas-actions">
-            <button type="button" className="atlas-btn is-primary" onClick={() => onAct?.(f, 'accept')}>Aceptar</button>
+          <div className="atlas-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(f, 'accept')}>Aceptar</button>
             {(f.entityIds || []).length > 0 && (
-              <button type="button" className="atlas-btn" onClick={() => onEdit?.(f.entityIds[0])}>Editar</button>
+              <button type="button" className="atlas-btn is-sm" onClick={() => onEdit?.(f.entityIds[0])}>Editar</button>
             )}
-            <button type="button" className="atlas-btn" onClick={() => onAct?.(f, 'postpone')}>Posponer</button>
-            <button type="button" className="atlas-btn" onClick={() => onAct?.(f, 'dismiss')}>Descartar</button>
+            <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(f, 'postpone')}>Posponer</button>
+            <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(f, 'dismiss')}>Descartar</button>
           </div>
         </article>
       ))}
@@ -62,18 +67,18 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
 
 /** The orphans tray: quotes whose passage changed, went to the trash, left the book or was deleted. */
 export function OrphansTray({ orphans, onAct }) {
-  if (!orphans.length) return <p className="atlas-hint">Todas las citas están en su sitio.</p>
+  if (!orphans.length) return <p className="atlas-empty">Todas las citas están en su sitio.</p>
   return (
-    <section className="atlas-tray" aria-label="Bandeja de huérfanos">
+    <section aria-label="Bandeja de huérfanos">
       {orphans.map((o) => (
-        <article key={o.id} className="atlas-finding">
-          <header>
+        <article key={o.id} className="atlas-find is-aviso">
+          <div className="meta">
             <span className="atlas-sync">{label('sync_state', o.syncState)}</span>
-          </header>
-          <blockquote className="atlas-quote">{o.quote}</blockquote>
-          <div className="atlas-actions">
-            <button type="button" className="atlas-btn" onClick={() => onAct?.(o, 'keep')}>Conservar como canon libre</button>
-            <button type="button" className="atlas-btn" onClick={() => onAct?.(o, 'unlink')}>Desvincular</button>
+          </div>
+          <div className="ev2">«{o.quote}»</div>
+          <div className="atlas-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(o, 'keep')}>Conservar como canon libre</button>
+            <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(o, 'unlink')}>Desvincular</button>
           </div>
         </article>
       ))}

@@ -2,16 +2,17 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { atlasApi } from '../../lib/atlas/api'
 import { CATEGORIES, categoryCounts } from '../../lib/atlas/sky'
+import { OPEN_MESSAGES, classifyOpenError } from '../../lib/atlas/status'
 import Sky from '../../components/atlas/Sky'
 import Cover from '../../components/atlas/Cover'
 import { EntityCard, EntityList } from '../../components/atlas/Cards'
 import { FindingsTray, OrphansTray } from '../../components/atlas/Trays'
-import { OriginLegend } from '../../components/atlas/Origin'
+import { LayerFilter, OriginLegend, inLayer } from '../../components/atlas/Origin'
 import '../../components/atlas/atlas.css'
 
 const Views = lazy(() => import('../../components/atlas/Views'))
 
-const TABS = [
+export const TABS = [
   ['', 'Portada'],
   ['fichas', 'Fichas'],
   ['constelacion', 'Relaciones'],
@@ -20,8 +21,17 @@ const TABS = [
   ['hallazgos', 'Hallazgos'],
   ['huerfanos', 'Huérfanos'],
 ]
+const HEADINGS = {
+  fichas: ['Fichas', 'Personajes, lugares, temas, notas y símbolos'],
+  constelacion: ['Relaciones', 'Personajes, acontecimientos, conceptos e ideas'],
+  cronologia: ['Cronología', 'El orden del relato y el de la historia'],
+  resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
+  hallazgos: ['Hallazgos', 'Posibles contradicciones y pistas'],
+  huerfanos: ['Huérfanos', 'Citas que perdieron su pasaje'],
+}
 
-/** The Atlas of one book, in its own observatory (`.atlas-root`): nothing of the rest of the app changes. */
+/** The Atlas of one book, in its own observatory (`.atlas-root`): nothing of the rest of the app changes.
+ *  The reading room does not belong here: the only action on the book is to analyse it. */
 export default function Atlas() {
   const { bookId, vista = '' } = useParams()
   const [params, setParams] = useSearchParams()
@@ -31,112 +41,164 @@ export default function Atlas() {
   const [findings, setFindings] = useState([])
   const [orphans, setOrphans] = useState([])
   const [run, setRun] = useState(null)
-  const [error, setError] = useState('')
+  const [problem, setProblem] = useState(null) // null | 'missing' | 'stale' | 'error'
+  const [runNote, setRunNote] = useState('')
+  const [layer, setLayer] = useState('todo')
   const cat = CATEGORIES.find((c) => c.key === params.get('cat'))
   const open = params.get('ficha')
+  const base = `/estudio/libro/${bookId}/atlas`
 
   const load = useCallback(async () => {
     try {
       const [s, e] = await Promise.all([atlasApi.summary(bookId), atlasApi.entities(bookId)])
       setSummary(s)
       setEntities(e?.entities || [])
-      setError('')
+      setProblem(null)
     } catch (err) {
-      setError(err?.status === 404 ? 'Este libro no existe o no es tuyo.' : 'No se pudo abrir el Atlas.')
+      setProblem(await classifyOpenError(err))
     }
   }, [bookId])
   useEffect(() => {
     load()
   }, [load])
   useEffect(() => {
+    if (problem) return
     if (vista === 'hallazgos') atlasApi.findings(bookId).then((d) => setFindings(d?.findings || [])).catch(() => {})
     if (vista === 'huerfanos') atlasApi.orphans(bookId).then((d) => setOrphans(d?.orphans || [])).catch(() => {})
-  }, [vista, bookId])
+  }, [vista, bookId, problem])
 
+  const busy = !!run && (run.status === 'running' || run.status === 'queued')
   const analyze = async () => {
-    let r = await atlasApi.analyze(bookId)
-    setRun(r)
-    while (r && (r.status === 'queued' || r.status === 'running')) {
-      await new Promise((ok) => setTimeout(ok, 400))
-      r = await atlasApi.run(r.id) // polling also moves the work on
+    setRunNote('')
+    try {
+      let r = await atlasApi.analyze(bookId)
       setRun(r)
+      while (r && (r.status === 'queued' || r.status === 'running')) {
+        await new Promise((ok) => setTimeout(ok, 400))
+        r = await atlasApi.run(r.id) // polling also moves the work on
+        setRun(r)
+      }
+      if (r?.status === 'failed') setRunNote('El análisis se detuvo por un error. Puedes volver a intentarlo.')
+      else if (r?.status === 'done') setRunNote('Análisis terminado. Lo que el Atlas propone espera tu confirmación.')
+    } catch (err) {
+      setProblem(await classifyOpenError(err))
     }
     load()
   }
 
   const byId = useMemo(() => Object.fromEntries(entities.map((e) => [e.id, e])), [entities])
-  const shown = cat ? entities.filter((e) => cat.kinds.includes(e.kind)) : entities
+  const shown = entities.filter((e) => (!cat || cat.kinds.includes(e.kind)) && inLayer(e, layer))
   const openCard = (e) => setParams((p) => (p.set('ficha', String(e.id)), p))
   const counts = categoryCounts(summary)
   const current = open && byId[open]
+  const heading = HEADINGS[vista]
+  const blocked = problem === 'missing' || problem === 'stale'
 
   return (
     <div className="atlas-root">
       <Sky />
       <div className="atlas-wrap">
-        <header className="atlas-bar">
-          <Link to={`/estudio/libro/${bookId}`} className="atlas-btn">← Volver al libro</Link>
-          <span className="atlas-local">IA local · tus textos no salen de la app</span>
-          <button type="button" className="atlas-btn is-primary" onClick={analyze} disabled={run && (run.status === 'running' || run.status === 'queued')}>
-            {run && (run.status === 'running' || run.status === 'queued') ? `Leyendo… ${Math.round((run.progress || 0) * 100)} %` : 'Leer el libro'}
-          </button>
-        </header>
-        <p className="atlas-eyebrow">Atlas narrativo</p>
-        <h1 className="atlas-title">{summary ? `${summary.entities} fichas · ${summary.relations} relaciones` : 'Atlas'}</h1>
-        {error && <p className="atlas-hint" role="alert">{error}</p>}
-        <nav className="atlas-tabs" aria-label="Vistas del Atlas">
-          {TABS.map(([k, t]) => (
-            <Link key={k} to={`/estudio/libro/${bookId}/atlas${k ? `/${k}` : ''}`} aria-current={vista === k ? 'page' : undefined}>
-              {t}
-              {k === 'hallazgos' && summary?.findings ? ` · ${summary.findings}` : ''}
+        <div className="atlas-frame">
+          <header className="atlas-appbar">
+            <Link to={`/estudio/libro/${bookId}`} className="atlas-btn is-back">
+              ← {summary?.title || 'Libro'}
             </Link>
-          ))}
-        </nav>
-        <OriginLegend />
-
-        {current && (
-          <EntityCard bookId={bookId} entity={current} onChanged={load} onClose={() => setParams((p) => (p.delete('ficha'), p))} />
-        )}
-
-        {!current && vista === '' && (
-          <Cover title="La obra" counts={counts} inboxCount={summary?.inbox || 0}
-            onOpen={(c) => nav(c.view === 'lista' ? `/estudio/libro/${bookId}/atlas/fichas?cat=${c.key}` : `/estudio/libro/${bookId}/atlas/${c.view}`)}
-            onInbox={async (text) => {
-              await atlasApi.inbox(bookId, text)
-              load()
-            }} />
-        )}
-        {!current && vista === 'fichas' && (
-          <section>
-            <div className="atlas-seg" role="group" aria-label="Categorías">
-              <button type="button" aria-pressed={!cat} onClick={() => setParams({})}>Todas</button>
-              {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
-                <button key={c.key} type="button" aria-pressed={cat?.key === c.key} onClick={() => setParams({ cat: c.key })}>
-                  {c.title}
-                </button>
+            <span className="atlas-sp" />
+            <span className="atlas-local">IA local · tus textos no salen de la app</span>
+            <button type="button" className="atlas-btn is-primary" onClick={analyze} disabled={busy || blocked}>
+              {busy ? `Analizando… ${Math.round((run.progress || 0) * 100)} %` : 'Analizar el libro'}
+            </button>
+          </header>
+          <div className="atlas-body">
+            <nav className="atlas-tabs" aria-label="Vistas del Atlas" style={{ marginTop: 0 }}>
+              {TABS.map(([k, t]) => (
+                <Link key={k} to={`${base}${k ? `/${k}` : ''}`} aria-current={vista === k ? 'page' : undefined}>
+                  {t}
+                  {k === 'hallazgos' && summary?.findings ? ` · ${summary.findings}` : ''}
+                </Link>
               ))}
-            </div>
-            <EntityList entities={shown} onOpen={openCard} />
-          </section>
-        )}
-        {!current && vista === 'hallazgos' && (
-          <FindingsTray findings={findings} entities={byId} onEdit={(id) => setParams({ ficha: String(id) })}
-            onAct={async (f, action) => {
-              await atlasApi.finding(bookId, f.id, action)
-              setFindings((l) => (action === 'postpone' ? l.map((x) => (x.id === f.id ? { ...x, status: 'pospuesto' } : x)) : l.filter((x) => x.id !== f.id)))
-            }} />
-        )}
-        {!current && vista === 'huerfanos' && (
-          <OrphansTray orphans={orphans} onAct={async (o, action) => {
-            await atlasApi.orphan(bookId, o.id, action)
-            setOrphans((l) => l.filter((x) => x.id !== o.id))
-          }} />
-        )}
-        {!current && ['constelacion', 'cronologia', 'resonancias'].includes(vista) && (
-          <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
-            <Views vista={vista} bookId={bookId} entities={entities} onOpen={openCard} />
-          </Suspense>
-        )}
+            </nav>
+
+            {problem && (
+              <div className="atlas-alert" role="alert">
+                <p>{OPEN_MESSAGES[problem]}</p>
+                {problem !== 'missing' && (
+                  <button type="button" className="atlas-btn" onClick={load}>
+                    Reintentar
+                  </button>
+                )}
+              </div>
+            )}
+            {runNote && <p className="atlas-hint" role="status">{runNote}</p>}
+            {summary && !summary.analyzed && !busy && summary.entities === 0 && (
+              <p className="atlas-empty">Este libro aún no ha sido leído por el Atlas. Pulsa «Analizar el libro»: verás lo que propone, sin confirmar, y nada cambiará en tu texto.</p>
+            )}
+
+            {current && (
+              <EntityCard bookId={bookId} entity={current} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onChanged={load} onClose={() => setParams((p) => (p.delete('ficha'), p))} />
+            )}
+
+            {!current && !blocked && vista === '' && (
+              <div style={{ marginTop: 18 }}>
+                <Cover title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
+                  analyzed={!!summary?.analyzed} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
+                  onOpen={(c) => nav(c.view === 'lista' ? `${base}/fichas?cat=${c.key}` : `${base}/${c.view}`)}
+                  onInbox={async (text) => {
+                    await atlasApi.inbox(bookId, text)
+                    load()
+                  }} />
+              </div>
+            )}
+
+            {!current && !blocked && heading && (
+              <div style={{ marginTop: 18 }}>
+                <div className="atlas-eyebrow">{heading[1]}</div>
+                <h2 className="atlas-title">{heading[0]}</h2>
+                {['fichas', 'constelacion', 'cronologia'].includes(vista) && (
+                  <div className="atlas-actions">
+                    <span className="atlas-eyebrow">Capas</span>
+                    <LayerFilter value={layer} onChange={setLayer} />
+                  </div>
+                )}
+                <OriginLegend />
+              </div>
+            )}
+
+            {!current && !blocked && vista === 'fichas' && (
+              <section>
+                <div className="atlas-seg" role="group" aria-label="Categorías">
+                  <button type="button" aria-pressed={!cat} onClick={() => setParams({})}>Todas</button>
+                  {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
+                    <button key={c.key} type="button" aria-pressed={cat?.key === c.key} onClick={() => setParams({ cat: c.key })}>
+                      {c.title}
+                    </button>
+                  ))}
+                </div>
+                <div className="atlas-sheet">
+                  <EntityList entities={shown} onOpen={openCard} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                </div>
+              </section>
+            )}
+            {!current && !blocked && vista === 'hallazgos' && (
+              <FindingsTray findings={findings} entities={byId} onEdit={(id) => setParams({ ficha: String(id) })}
+                onAct={async (f, action) => {
+                  await atlasApi.finding(bookId, f.id, action)
+                  setFindings((l) => (action === 'postpone' ? l.map((x) => (x.id === f.id ? { ...x, status: 'pospuesto' } : x)) : l.filter((x) => x.id !== f.id)))
+                }} />
+            )}
+            {!current && !blocked && vista === 'huerfanos' && (
+              <OrphansTray orphans={orphans} onAct={async (o, action) => {
+                await atlasApi.orphan(bookId, o.id, action)
+                setOrphans((l) => l.filter((x) => x.id !== o.id))
+              }} />
+            )}
+            {!current && !blocked && ['constelacion', 'cronologia', 'resonancias'].includes(vista) && (
+              <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
+                <Views vista={vista} bookId={bookId} entities={entities} layer={layer} onOpen={openCard} />
+              </Suspense>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

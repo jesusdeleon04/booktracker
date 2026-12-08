@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { EntityList } from './Cards'
 import { Constellation, DualTimeline, Resonances } from './Drawings'
-import { OriginTag } from './Origin'
+import { OriginTag, inLayer } from './Origin'
 
 const PHONE = '(max-width: 640px)'
 
@@ -22,7 +22,7 @@ function usePhone() {
  * The graphic views of the Atlas (Fase 8). On a phone (≤ 640 px) each one is its list equivalent, with
  * a button to see the drawing anyway.
  */
-export default function Views({ vista, bookId, entities, onOpen }) {
+export default function Views({ vista, bookId, entities, layer = 'todo', onOpen }) {
   const phone = usePhone()
   const [drawing, setDrawing] = useState(false)
   const [data, setData] = useState(null)
@@ -50,8 +50,8 @@ export default function Views({ vista, bookId, entities, onOpen }) {
       return (
         <section>
           {toggle}
-          <ul className="atlas-list" aria-label="Relaciones">
-            {(data.edges || []).map((r) => (
+          <ul className="atlas-list atlas-sheet" aria-label="Relaciones">
+            {(data.edges || []).filter((r) => inLayer(r, layer)).map((r) => (
               <li key={r.id} className="atlas-rel">
                 {byId[r.source]?.name} <span className="atlas-method">{r.type}</span> {byId[r.target]?.name} <OriginTag row={r} />
               </li>
@@ -63,7 +63,9 @@ export default function Views({ vista, bookId, entities, onOpen }) {
     return (
       <section>
         {toggle}
-        <Constellation graph={data} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }} />
+        <Constellation graph={data} layer={layer} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])}
+          onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
+          onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
       </section>
     )
   }
@@ -79,7 +81,7 @@ export default function Views({ vista, bookId, entities, onOpen }) {
     return (
       <section>
         {toggle}
-        <DualTimeline timeline={data} names={names} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }} />
+        <DualTimeline timeline={data} names={names} origins={Object.fromEntries(entities.map((e) => [e.id, e.origin]))} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }} />
       </section>
     )
   }
