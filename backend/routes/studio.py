@@ -598,7 +598,15 @@ def book_impact(category_id):
         "editions": BookEdition.query.filter_by(user_id=user.id, book_id=cat.id).count(),
         "hasSheet": StudioBook.query.filter_by(user_id=user.id, category_id=cat.id).first() is not None,
         "publication": {"id": pub.id, "audience": pub.audience, "withdrawn": pub.withdrawn_at is not None} if pub else None,
+        "atlas": _atlas_impact(user.id, cat.id),
     })
+
+
+def _atlas_impact(user_id, book_id):
+    """What the book's Atlas would lose (it is deleted with the book). Added key: older readers ignore it."""
+    from services import atlas_sync
+
+    return atlas_sync.impact(user_id, book_id)
 
 
 @bp.delete("/api/studio/categories/<int:category_id>")

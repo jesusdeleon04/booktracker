@@ -15,7 +15,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 2 | API de fichas, alias, relaciones, orden, historial y soberanía del autor (`services/atlas_store.py`, `routes/atlas.py`) | `8f230ce` | 383 pasan, 6 omitidos |
 | 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | `c0915df` | 400 pasan, 6 omitidos (4 min 40 s) |
 | 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | `4eb2a2c` | 411 pasan, 6 omitidos (4 min 40 s) |
-| 5 | Cronología dual: orden del relato y de la historia, STN, contradicciones explicadas, Hasse, capas y carriles | ver `git log` | 428 pasan, 6 omitidos (5 min 49 s, junto con la Fase 6) |
+| 5 | Cronología dual: orden del relato y de la historia, STN, contradicciones explicadas, Hasse, capas y carriles | `b5e2bb1` | 428 pasan, 6 omitidos (5 min 49 s, junto con la Fase 6) |
+| 6 | Sincronización de citas: reanclaje, papelera, huérfanos, fuera del libro, bandeja de huérfanos, impacto al borrar el libro | ver `git log` | la misma ejecución: 428 pasan, 6 omitidos |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -66,3 +67,15 @@ Archivos cambiados: `backend/services/atlas_runner.py` (etapa `timeline`), `back
 Desviaciones:
 - Las restricciones que salen de reglas del texto se muestran (con cita y método) pero no se guardan en `atlas_order`: el autor las hace suyas creando la restricción (o arrastrando en la vista de la Fase 8).
 - Ante empate entre restricciones igual de débiles, se aparta la de identificador mayor: el resultado es el mismo en cada ejecución (la primera versión dependía del orden de un conjunto y falló una vez en la suite completa; corregido y probado con tres semillas de hash).
+
+## Fase 6 · Sincronización
+
+Archivos nuevos:
+- `backend/services/atlas_sync.py` — reancla cada cita (búsqueda exacta más cercana a la posición anterior, luego `difflib` con ratio ≥ 0,8) y fija `sync_state`: `ok`, `ref_altered`, `ref_trashed` (papelera), `orphan` (escrito borrado: `writing_id` NULL, la cita conserva su texto), `out_of_book`. El estado de cada ficha, relación u orden es el peor de sus citas. Bandeja de huérfanos con `keep` (canon libre: la cita se queda sin pasaje), `reassign` y `unlink`; citas del autor (`POST /{entities|relations|order}/<id>/evidence`); impacto en el Atlas al borrar el libro.
+- `backend/tests/test_atlas_sync.py` (7 tests: editar, papelera, restaurar, borrar, sacar del libro y volver como invitado, acciones de la bandeja, impacto).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `sync`), `backend/routes/atlas.py` (citas y huérfanos), `backend/routes/studio.py` (`/impact` añade la clave `atlas` sin tocar las demás: único cambio en un archivo del Estudio).
+
+Desviaciones:
+- `sync_state` se actualiza también en filas fijadas: es el estado del ancla, no contenido del autor (`apply_engine_update` sigue sin poder tocar nada más de esas filas).
+- Una cita conservada como canon libre se distingue por no tener pasaje (`start_pos` NULL).

@@ -2,7 +2,7 @@
 
 A run (`atlas_runs`) goes through stages, a little at a time:
 
-    plan → candidates (one writing per turn) → mentions (one changed writing per turn) → graph → timeline → findings → done
+    plan → candidates (one writing per turn) → mentions (one changed writing per turn) → sync → graph → timeline → findings → done
 
 `step(run, budget_ms)` does as much as fits in the budget and leaves everything it did committed, so a run
 cut short (the process dies, the request times out) is picked up where it was. A step takes a lease
@@ -30,7 +30,7 @@ from models import StudioCategory, User, Writing, db
 from services.atlas import reconcile, source
 from services.atlas import text as T
 
-ALGO_VERSION = "5.0"
+ALGO_VERSION = "6.0"
 LEASE = timedelta(seconds=30)
 DEFAULT_BUDGET_MS = 300
 MIN_CANDIDATE_COUNT = 3
@@ -198,8 +198,18 @@ def _mentions(run, deadline):
         db.session.commit()  # each writing is a finished unit: a cut after this point does not redo it
     run.progress = 0.35 + 0.6 * (scope["done"] / max(1, scope["total"]))
     if not queue:
-        run.stage = "graph"
+        run.stage = "sync"
     run.scope = scope
+
+
+def _sync(run):
+    """Fase 6: quotes re-anchored after edits, trash, deletions (services/atlas_sync.py)."""
+    from services import atlas_sync
+
+    scope = json.loads(json.dumps(run.scope))
+    scope["stats"]["citas"] = atlas_sync.sync_book(run.user_id, run.book_id)
+    run.scope = scope
+    run.stage = "graph"
 
 
 def _graph(run):
@@ -267,6 +277,8 @@ def step(run, budget_ms=DEFAULT_BUDGET_MS):
                 _candidates(run, deadline)
             elif run.stage == "mentions":
                 _mentions(run, deadline)
+            elif run.stage == "sync":
+                _sync(run)
             elif run.stage == "graph":
                 _graph(run)
             elif run.stage == "timeline":

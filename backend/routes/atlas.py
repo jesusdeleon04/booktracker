@@ -328,3 +328,50 @@ def timeline(user, book):
     from services import atlas_timeline
 
     return ok(atlas_timeline.timeline_payload(user.id, book.id))
+
+
+# ── quotes and the orphans tray (Fase 6) ────────────────────────────────────
+
+
+def _evidence_routes(collection):
+    what = PATHS[collection]
+
+    def get_handler(user, book, row_id):
+        from services import atlas_sync
+
+        return ok({"evidence": atlas_sync.list_evidence(user, book, what, row_id)})
+
+    def post_handler(user, book, row_id):
+        from services import atlas_sync
+
+        return ok(atlas_sync.add_evidence(user, book, what, row_id, _body()), 201)
+
+    get_handler.__name__, post_handler.__name__ = f"list_evidence_{what}", f"add_evidence_{what}"
+    bp.get(f"{BASE}/{collection}/<int:row_id>/evidence")(_book_route(get_handler))
+    bp.post(f"{BASE}/{collection}/<int:row_id>/evidence")(_book_route(post_handler))
+
+
+for _collection in PATHS:
+    _evidence_routes(_collection)
+
+
+@bp.get(BASE + "/orphans")
+@_book_route
+def list_orphans(user, book):
+    from services import atlas_sync
+
+    return ok({"orphans": atlas_sync.orphans(user, book)})
+
+
+def _orphan_route(action):
+    def handler(user, book, evidence_id):
+        from services import atlas_sync
+
+        return ok(atlas_sync.orphan_action(user, book, evidence_id, action, _body()))
+
+    handler.__name__ = f"orphan_{action}"
+    bp.post(f"{BASE}/orphans/<int:evidence_id>/{action}")(_book_route(handler))
+
+
+for _action in ("keep", "reassign", "unlink"):
+    _orphan_route(_action)
