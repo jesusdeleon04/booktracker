@@ -72,13 +72,52 @@ def list_entities(user, book):
 @bp.post(BASE + "/entities")
 @_book_route
 def create_entity(user, book):
-    return ok(store.create_entity(user, book, _body()), 201)
+    return ok(_with_scan(user, book, store.create_entity(user, book, _body())), 201)
 
 
 @bp.post(BASE + "/inbox")
 @_book_route
 def post_inbox(user, book):
-    return ok(store.inbox(user, book, _body()), 201)
+    return ok(store.inbox(user, book, _body()), 201)  # the quick inbox is being widened in another thread: left as it was
+
+
+def _with_scan(user, book, entity):
+    """Bloque 3: a card just added is looked for at once in what is already written (services/atlas_scan.py)."""
+    from services import atlas_scan
+
+    entity["scan"] = atlas_scan.scan_entity(user.id, book.id, entity["id"])
+    return entity
+
+
+@bp.get(BASE + "/entities/<int:entity_id>/quotes")
+@_book_route
+def entity_quotes(user, book, entity_id):
+    """The sentences where the text names a card (its automatic mentions), one per sentence, in reading order."""
+    from atlas_models import AtlasMention
+    from services.atlas import source
+
+    store.entity_row(user, book, entity_id)
+    order = {c["writing_id"]: (c["index"], c["title"]) for c in source.read_book(user.id, book.id, with_text=False)["chapters"]}
+    rows = AtlasMention.query.filter_by(book_id=book.id, entity_id=entity_id).all()
+    rows.sort(key=lambda m: (order.get(m.writing_id, (10 ** 9, ""))[0], m.start_pos))
+    out, seen = [], set()
+    for m in rows:
+        if m.quote and m.quote not in seen and m.writing_id in order:
+            seen.add(m.quote)
+            out.append({"writingId": m.writing_id, "chapter": order[m.writing_id][0] + 1, "title": order[m.writing_id][1],
+                        "start": m.start_pos, "end": m.end_pos, "quote": m.quote, "method": m.method})
+        if len(out) >= 12:
+            break
+    return ok({"quotes": out, "total": len(rows)})
+
+
+@bp.post(BASE + "/entities/<int:entity_id>/scan")
+@_book_route
+def scan_entity(user, book, entity_id):
+    from services import atlas_scan
+
+    store.entity_row(user, book, entity_id)
+    return ok(atlas_scan.scan_entity(user.id, book.id, entity_id))
 
 
 @bp.get(BASE + "/entities/<int:entity_id>")
@@ -181,6 +220,14 @@ def patch_order(user, book, order_id):
 @_book_route
 def delete_order(user, book, order_id):
     return ok(store.remove(user, book, "order", order_id))
+
+
+@bp.post(BASE + "/entities/<int:entity_id>/place")
+@_book_route
+def place_milestone(user, book, entity_id):
+    from services import atlas_timeline
+
+    return ok(atlas_timeline.place(user, book, entity_id, _body()))
 
 
 # ── accept / dismiss / lock / unlock, the same for the three kinds of row ───
@@ -288,7 +335,7 @@ def list_findings(user, book):
 
 def _finding_route(action):
     def handler(user, book, finding_id):
-        return ok(store.finding_action(user, book, finding_id, action))
+        return ok(store.finding_action(user, book, finding_id, action, _body()))
 
     handler.__name__ = f"finding_{action}"
     bp.post(f"{BASE}/findings/<int:finding_id>/{action}")(_book_route(handler))

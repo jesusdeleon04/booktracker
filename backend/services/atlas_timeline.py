@@ -31,6 +31,7 @@ from services.atlas import text as T
 
 MAX_PER_CHAPTER = 3
 MAX_MILESTONES = 80
+MAX_ANCHOR_GAP = 1  # «al día siguiente» / «mientras tanto» anchor only to a milestone in the same or the previous chapter
 RULE_TEXT = "frase con una marca de tiempo («al día siguiente», «tres meses después», «años antes», «en 1312», «mientras tanto»)"
 REL_WORDS = {"antes": "ocurre antes que", "simultaneo": "ocurre a la vez que", "durante": "ocurre durante", "solapa": "se solapa con",
              "incomparable": "no tiene orden con"}
@@ -75,14 +76,43 @@ def detect_milestones(chapters):
     return out
 
 
-def rule_constraints(milestones):
-    """Constraints the sentence of each milestone states about the previous milestone of the telling."""
-    out = []
+def _chapter(m):
+    pos = m["pinned"] if m.get("pinned") is not None else m.get("position")
+    return int(pos) if pos is not None else None
+
+
+def rule_anchors(milestones):
+    """Constraints the sentence of each milestone states, and the milestones whose mark has no sensible anchor.
+
+    Anchors (Bloque 3), declared:
+    * «al día siguiente», «tres meses después», «mientras tanto»: the previous milestone of the telling, only if it is in
+      the same chapter or the one just before (MAX_ANCHOR_GAP); farther away the mark speaks of a scene the Atlas has no
+      milestone for, so nothing is stored and the milestone says «sin ancla»;
+    * «años antes», «dos años antes», a pluperfect or «recordó» (analepsis): the narrative present, i.e. the last
+      milestone of the telling that is not itself an analepsis, wherever it is; with none before it, «sin ancla».
+    -> (constraints, unanchored)"""
+    out, loose = [], []
     told = [m for m in chronology.narrative_order(milestones) if m["position"] is not None or m["pinned"] is not None]
-    for prev, nxt in zip(told, told[1:]):
+    for i, nxt in enumerate(told):
         expr = nxt["_expr"]
         quote = (nxt["_evidence"] or {}).get("quote", "")
         base = {"source": "regla", "quote": quote, "match": expr.get("match", "")}
+        back = expr["before"] or (expr["flashback"] and expr.get("match") and not expr["after"] and not expr.get("same"))
+        if not (expr["after"] or expr["before"] or expr.get("same") or back):
+            continue
+        if back:
+            prev = next((m for m in reversed(told[:i]) if not (m["_expr"]["before"] or m["_expr"]["flashback"])), None)
+            reason = "ningún hito anterior del relato está en el presente narrativo"
+        else:
+            prev = told[i - 1] if i else None
+            if prev is not None and None not in (_chapter(prev), _chapter(nxt)) and _chapter(nxt) - _chapter(prev) > MAX_ANCHOR_GAP:
+                reason = f"el hito anterior («{prev['name']}») está a {_chapter(nxt) - _chapter(prev)} capítulos: la marca habla de otra escena"
+                prev = None
+            else:
+                reason = "no hay ningún hito antes en el relato"
+        if prev is None:
+            loose.append({"id": nxt["id"], "name": nxt["name"], "match": expr.get("match", ""), "reason": reason, "quote": quote})
+            continue
         if expr["after"]:
             lo, hi = expr["after"]
             out.append({**base, "id": f"r{prev['id']}-{nxt['id']}", "a": prev["id"], "b": nxt["id"], "rel": "antes", "min_gap": lo,
@@ -90,15 +120,20 @@ def rule_constraints(milestones):
         elif expr["before"]:
             lo, hi = expr["before"]
             out.append({**base, "id": f"r{nxt['id']}-{prev['id']}", "a": nxt["id"], "b": prev["id"], "rel": "antes", "min_gap": lo,
-                        "max_gap": hi, "method": "regla", "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre antes que «{prev['name']}»"})
+                        "max_gap": hi, "method": "regla",
+                        "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre antes que «{prev['name']}» (presente narrativo)"})
         elif expr.get("same"):
             out.append({**base, "id": f"r{prev['id']}={nxt['id']}", "a": prev["id"], "b": nxt["id"], "rel": "simultaneo", "min_gap": None,
                         "max_gap": None, "method": "regla", "desc": f"«{expr['match']}»: «{nxt['name']}» ocurre a la vez que «{prev['name']}»"})
-        elif expr["flashback"] and expr.get("match"):
+        else:
             out.append({**base, "id": f"r{nxt['id']}-{prev['id']}", "a": nxt["id"], "b": prev["id"], "rel": "antes", "min_gap": None,
                         "max_gap": None, "method": "heuristica",
-                        "desc": f"«{expr['match']}» (analepsis): «{nxt['name']}» ocurre antes que «{prev['name']}»"})
-    return out
+                        "desc": f"«{expr['match']}» (analepsis): «{nxt['name']}» ocurre antes que «{prev['name']}» (presente narrativo)"})
+    return out, loose
+
+
+def rule_constraints(milestones):
+    return rule_anchors(milestones)[0]
 
 
 # ── from the database ───────────────────────────────────────────────────────
@@ -291,6 +326,7 @@ def timeline_payload(user_id, book_id):
     for c in result["constraints"]:
         c.setdefault("method", "regla" if c.get("source") in ("regla", "hipotesis") else None)
     who, people = _lanes(book_id, milestones)
+    result["unanchored"] = rule_anchors(milestones)[1]
     prose = [c for c in book["chapters"] if not c.get("poem")]
     result["lanes"] = {"who": who, "people": people}
     result["diagnostic"] = {
@@ -321,3 +357,82 @@ def analyze_timeline(user_id, book_id, run_id=None):
                           "fingerprint": reconcile.fingerprint("contradiccion_temporal", *ids)})
     reconcile.sync_findings(user_id, book_id, ["contradiccion_temporal"], proposals, run_id)
     return {"contradicciones": len(proposals), "bucles": len(result["loops"]), "hitos": hitos, "orden": order}
+
+
+# ── placing a milestone by hand (Bloque 3) ──────────────────────────────────
+
+PLACES = ("inicio", "final", "antes", "despues", "a_la_vez", "posicion")
+
+
+def place(user, book, milestone_id, data):
+    """Put a milestone at the start, the end, before / after / with another one, or at position N — in the telling
+    (`axis` relato: a pinned position, attrs.relato) or in the story (`axis` historia: the author's own order rows,
+    author_written and locked). Everything goes through atlas_store, so it is logged and can be undone; nothing the author
+    already fixed is removed (a new order against an old one shows up as a contradiction, it does not erase it)."""
+    from services import atlas_store as store
+
+    e = store.entity_row(user, book, milestone_id)
+    if e.kind != "hito":
+        raise store.AtlasError(f"«{e.name}» no es un hito: la cronología coloca hitos.")
+    axis = store.pick(data, "axis", default="relato")
+    where = store.pick(data, "where")
+    if axis not in ("relato", "historia") or where not in PLACES:
+        raise store.AtlasError("Indica dónde: al inicio, al final, antes, después, a la vez o en una posición.")
+    ref = store.pick(data, "ref", "refId")
+    if where in ("antes", "despues", "a_la_vez"):
+        ref = store.entity_row(user, book, ref).id
+        if ref == e.id:
+            raise store.AtlasError("Un hito no se coloca respecto a sí mismo.")
+    book_data = source.read_book(user.id, book.id, with_text=True)
+    milestones = _milestones(user.id, book.id, book_data)
+    if axis == "relato":
+        if where == "a_la_vez":
+            raise store.AtlasError("En el relato cada hito tiene su sitio: elige antes o después.")
+        others = [m for m in chronology.narrative_order(milestones) if m["id"] != e.id]
+        pos = [(m["pinned"] if m["pinned"] is not None else m["position"]) for m in others]
+        pairs = [(m, p) for m, p in zip(others, pos) if p is not None]
+        values = [p for _m, p in pairs]
+        if not values:
+            target = 0.0
+        elif where == "inicio":
+            target = values[0] - 1
+        elif where == "final":
+            target = values[-1] + 1
+        else:
+            if where == "posicion":
+                n = store._int(store.pick(data, "n", "position"), "la posición", allow_none=False)
+                k = max(0, min(len(values), n - 1))  # before the one now in place N
+            else:
+                k = next(i for i, (m, _p) in enumerate(pairs) if m["id"] == ref) + (1 if where == "despues" else 0)
+            lo = values[k - 1] if k > 0 else values[0] - 1
+            hi = values[k] if k < len(values) else values[-1] + 1
+            target = (lo + hi) / 2
+        attrs = dict(e.attrs or {})
+        attrs["relato"] = round(target, 6)
+        return {"entity": store.update_entity(user, book, e.id, {"attrs": attrs}), "orders": []}
+    # historia: the author's order rows
+    if where == "posicion":
+        raise store.AtlasError("En la historia no hay posiciones fijas: di antes o después de qué hito ocurre.")
+    result = chronology.solve(milestones, gather(user.id, book.id, book_data)[1])
+    hasse = result["story"]["hasse"]
+    has_pred = {b for _a, b in hasse}
+    has_succ = {a for a, _b in hasse}
+    ids = [m["id"] for m in milestones if m["id"] != e.id]
+    if where == "inicio":
+        pairs = [(e.id, x, "antes") for x in ids if x not in has_pred]
+    elif where == "final":
+        pairs = [(x, e.id, "antes") for x in ids if x not in has_succ]
+    elif where == "antes":
+        pairs = [(e.id, ref, "antes")]
+    elif where == "despues":
+        pairs = [(ref, e.id, "antes")]
+    else:
+        pairs = [(e.id, ref, "simultaneo")]
+    have = {(o.a_id, o.b_id, o.rel) for o in AtlasOrder.query.filter_by(book_id=book.id).all() if o.origin != "generated_unconfirmed"}
+    made = []
+    for a, b, rel in pairs:
+        if (a, b, rel) in have:
+            continue
+        o = store.create_order(user, book, {"aId": a, "bId": b, "rel": rel})
+        made.append(store.lock(user, book, "order", o["id"], on=True))
+    return {"entity": store.entity_dict(e), "orders": made}

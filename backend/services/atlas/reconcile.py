@@ -147,13 +147,52 @@ def propose_motifs(user_id, book_id, motifs, run_id=None):
         if dismissed(book_id, fingerprint("entity", "simbolo", key)):
             stats["dismissed"] += 1
             continue
-        attrs = {"apariciones": m["count"], "poemas": m["poems"], "regla": "en 2 o más poemas y 3 o más veces",
+        attrs = {"apariciones": m["count"], "poemas": m["poems"], "regla": m.get("rule") or "en 2 o más poemas y 3 o más veces",
                  "primera": {"writingId": m["writing_id"], "start": m["start"], "end": m["end"], "quote": m["quote"]}}
         row = open_props.pop(key, None)
         if row is None:
             db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="simbolo", name=m["display"][:200], stage="activa",
                                        attrs=attrs, origin="generated_unconfirmed", method="estadistica", locked=False,
                                        author_fields=[], sync_state="ok", version=1, run_id=run_id))
+            stats["created"] += 1
+        else:
+            applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})
+            stats["updated"] += bool(applied)
+    for row in open_props.values():
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+            stats["removed"] += 1
+    db.session.flush()
+    return stats
+
+
+def _is_theme_proposal(e):
+    return e.origin == "generated_unconfirmed" and e.kind == "tema" and e.method == "estadistica" and not e.locked
+
+
+def propose_themes(user_id, book_id, themes, run_id=None):
+    """Lexicon themes of a book in prose (services/atlas/prose.lexicon_themes) → `tema` cards, unconfirmed, method
+    estadistica, with the first word of the list found and its sentence. Same law as the motifs."""
+    stats = {"created": 0, "updated": 0, "removed": 0, "dismissed": 0}
+    rows = AtlasEntity.query.filter_by(book_id=book_id).all()
+    open_props = {fold_key(e.name): e for e in rows if _is_theme_proposal(e)}
+    others = {fold_key(e.name) for e in rows if not _is_theme_proposal(e)}
+    for t in themes:
+        key = fold_key(t["label"])
+        if key in others:
+            continue
+        if name_dismissed(book_id, key):
+            stats["dismissed"] += 1
+            continue
+        attrs = {"palabras": t["total"], "escritos": t["writings"], "porEscrito": t["byWriting"], "palabra": t["word"],
+                 "lista": t.get("words", []),
+                 "regla": "palabras de la lista del tema en 2 o más escritos, 5 o más en total y 2 o más distintas; un recuento, no una lectura del tema",
+                 "primera": {"writingId": t["writing_id"], "start": t["start"], "end": t["end"], "quote": t["quote"]}}
+        row = open_props.pop(key, None)
+        if row is None:
+            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="tema", name=t["label"][:200], stage="activa", attrs=attrs,
+                                       origin="generated_unconfirmed", method="estadistica", locked=False, author_fields=[],
+                                       sync_state="ok", version=1, run_id=run_id))
             stats["created"] += 1
         else:
             applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})

@@ -199,6 +199,16 @@ class Matcher:
 # ── names nobody registered (never in poems) ─────────────────────────────────
 
 
+_VERB_IRREGULAR = set("fue era estaba estuvo tuvo tenia hizo dijo vino puso pudo quiso supo sabia habia iba dio vio quedo sintio "
+                      "dice tiene hace sabe quiere puede esta va viene mira piensa".split())
+
+
+def _looks_verb(word):
+    """A third-person verb, by shape: «llegó», «miraba», «sabía», or a common irregular form. Used only after a name."""
+    f = fold_key(word)
+    return f in _VERB_IRREGULAR or (len(f) >= 4 and (word.endswith("ó") or f.endswith(("aba", "aban", "ia", "ian"))))
+
+
 def name_candidates(text, known_keys=(), min_count=3):
     """{key: (display, count, first_start, first_end)} for capitalised words (or runs of them, «Juan Pérez»)
     that do not open a sentence, appear at least `min_count` times and are not known. A heuristic."""
@@ -219,6 +229,7 @@ def name_candidates(text, known_keys=(), min_count=3):
         return None
 
     mid_caps = {fold_key(m.group(0)) for k, m in enumerate(words) if m.group(0)[0].isupper() and not opens(k)}
+    lower = {fold_key(m.group(0)) for m in words if m.group(0)[0].islower()}
     start_runs = {}
     for k, m in enumerate(words):
         if m.group(0)[0].isupper() and opens(k) and run2(k):
@@ -233,10 +244,17 @@ def name_candidates(text, known_keys=(), min_count=3):
         if opens(i):
             # a sentence opens with a capital anyway. A run of capitalised words there is a name only when its first word
             # is not a function word or a common opener and it shows elsewhere as a name: capitalised inside a sentence,
-            # or the same run opening two sentences («Sienne Vael llegó… Sienne Vael dijo…»; not «Vino Macondo»)
+            # or the same run opening two sentences («Sienne Vael llegó… Sienne Vael dijo…»; not «Vino Macondo»).
+            # A single word there (Bloque 3: «Lena llegó…») is a name when it is never written in lowercase in the text and
+            # it is capitalised inside a sentence somewhere, or a verb in the third person follows it («Lena buscó»).
             r, k0 = run2(i), fold_key(w)
-            if not (r and k0 not in STOP and k0 not in _OPENERS and not k0.endswith("mente")
-                    and (k0 in mid_caps or start_runs.get(r, 0) >= 2)):
+            plain = k0 not in STOP and k0 not in _OPENERS and not k0.endswith("mente")
+            if r:
+                ok = plain and (k0 in mid_caps or start_runs.get(r, 0) >= 2)
+            else:
+                nxt = words[i + 1].group(0) if i + 1 < len(words) else ""
+                ok = plain and k0 not in lower and (k0 in mid_caps or (nxt[:1].islower() and _looks_verb(nxt)))
+            if not ok:
                 i += 1
                 continue
         j, end = i, m.end()

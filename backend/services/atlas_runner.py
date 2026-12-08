@@ -175,6 +175,18 @@ def _candidates(run, deadline):
             texts = [{"writing_id": wid, "text": source.chapter_text(run.user_id, wid) or ""} for wid in all_ids if wid in poems]
             found = motifs.recurring_motifs(texts, reconcile.known_keys(run.book_id, skip_proposals=False) - reconcile.motif_keys(run.book_id))
             scope["stats"]["motivos"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id)
+        prose_ids = [wid for wid in all_ids if wid not in poems]
+        if prose_ids:  # Bloque 3: recurring motifs and lexicon themes in prose (services/atlas/prose.py)
+            from services.atlas import motifs as M
+            from services.atlas import prose
+
+            texts = [{"writing_id": wid, "text": source.chapter_text(run.user_id, wid) or ""} for wid in prose_ids]
+            names = reconcile.known_keys(run.book_id, skip_proposals=False) - reconcile.motif_keys(run.book_id)
+            banned = {w for k in names for w in k.split()}
+            if not poems:  # a mixed book keeps the poems' motifs (the same reconciler would withdraw one set for the other)
+                found = prose.prose_motifs(texts, banned | M.EXTRA_STOP)
+                scope["stats"]["motivos_prosa"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id)
+            scope["stats"]["temas"] = reconcile.propose_themes(run.user_id, run.book_id, prose.lexicon_themes(texts), run.id)
         scope["cand"] = {}
         forms_hash = _forms_hash(_forms(run.book_id))
         if forms_hash != scope["forms"]:  # new names: every writing has to be read for them

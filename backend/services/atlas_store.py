@@ -956,10 +956,80 @@ def _undo_merge(b):
 # ── findings (the tray) ─────────────────────────────────────────────────────
 
 
+# What «Aceptar» does for each kind of finding (Bloque 3). Every consequence goes through the same store functions the
+# author uses (merge, relations, stage), so it is logged in atlas_changes and can be undone; nothing the author fixed is
+# overwritten: when it would be, the finding stays and the answer says why.
+ACCEPT = {
+    "posible_alias": ("Fusionar", "Las dos fichas pasan a ser una; la otra queda como alias. Se puede deshacer."),
+    "posible_relacion": ("Crear la relación", "Se crea la relación entre las dos fichas, confirmada por ti."),
+    "posible_causa": ("Confirmar la causa", "La relación causal propuesta queda confirmada por ti."),
+    "vinculo_nuevo": ("Crear el vínculo", "Se crea la relación entre las dos fichas, confirmada por ti."),
+    "semilla_mencionada": ("Activar la semilla", "La semilla pasa a ficha activa."),
+}
+SEEN = ("Dar por visto", "Sin consecuencia automática: el aviso sale de la bandeja.")
+
+
 def finding_dict(f):
+    label, effect = ACCEPT.get(f.code, SEEN)
     return {"id": f.id, "bookId": f.book_id, "code": f.code, "severity": f.severity, "method": f.method,
             "methodLabel": vocab.label("method", f.method) if f.method else "", "area": f.area, "message": f.message,
-            "entityIds": f.entity_ids or [], "evidence": f.evidence or [], "status": f.status, "createdAt": iso(f.created_at)}
+            "entityIds": f.entity_ids or [], "evidence": f.evidence or [], "status": f.status, "createdAt": iso(f.created_at),
+            "acceptLabel": label, "acceptEffect": effect}
+
+
+def _protected(e):
+    return e.origin == "author_written" or bool(e.locked) or bool(e.author_fields)
+
+
+def _accept_alias(user, book, ids):
+    a, b = (entity_row(user, book, i) for i in ids[:2])
+    if _protected(a) and _protected(b):
+        raise AtlasError(f"«{a.name}» y «{b.name}» son tuyas o están fijadas: fusiónalas tú desde la ficha si de verdad son una.", 409)
+    keep, gone = (b, a) if _protected(b) and not _protected(a) else (a, b)  # the author's card is the one that stays
+    merge(user, book, {"keepId": keep.id, "mergeIds": [gone.id]})
+    return {"done": f"«{gone.name}» se fusionó en «{keep.name}».", "entityId": keep.id}
+
+
+def _accept_relation(user, book, f, ids, rtype, label, method):
+    src, dst = (entity_row(user, book, i) for i in ids[:2])
+    rel = AtlasRelation.query.filter_by(book_id=book.id, source_id=src.id, target_id=dst.id, type=rtype).first()
+    if rel is not None and rel.origin == "generated_unconfirmed":
+        accept(user, book, "relation", rel.id)
+        return {"done": f"Relación «{rtype}» entre «{src.name}» y «{dst.name}» confirmada.", "relationId": rel.id}
+    if rel is not None:
+        return {"done": f"La relación «{rtype}» entre «{src.name}» y «{dst.name}» ya era tuya.", "relationId": rel.id}
+    _room_for_relations(user, book)
+    r = AtlasRelation(user_id=user.id, book_id=book.id, source_id=src.id, target_id=dst.id, type=rtype,
+                      directed=rtype in ("causa", "consecuencia", "motivo"), sign=0, label=(label or "")[:MAX_LABEL], weight=1,
+                      origin="generated_confirmed", method=method, locked=False, author_fields=[], sync_state="ok")
+    db.session.add(r)
+    db.session.flush()
+    _log(user, book, "relation", r.id, "create", None, {"type": rtype, "source_id": src.id, "target_id": dst.id, "finding": f.code})
+    db.session.commit()
+    return {"done": f"Relación «{rtype}» creada entre «{src.name}» y «{dst.name}».", "relationId": r.id}
+
+
+def _accept_consequence(user, book, f, data):
+    ids = list(f.entity_ids or [])
+    quote = next((e.get("quote") for e in (f.evidence or []) if (e or {}).get("quote")), "")
+    if f.code == "posible_alias" and len(ids) >= 2:
+        return _accept_alias(user, book, ids)
+    if f.code in ("posible_relacion", "vinculo_nuevo") and len(ids) >= 2:
+        rtype = _choice(pick(data or {}, "type", default="coaparece"), "relation_type", "el tipo de relación")
+        return _accept_relation(user, book, f, ids, rtype, quote[:MAX_LABEL] if rtype != "coaparece" else "", f.method)
+    if f.code == "posible_causa" and len(ids) >= 2:
+        m = re.search(r"\((causa|consecuencia|motivo)\)\.?$", f.message or "")
+        conn = re.search(r"«([^»]+)»", f.message or "")
+        return _accept_relation(user, book, f, ids, m.group(1) if m else "causa", conn.group(1) if conn else quote, f.method)
+    if f.code == "semilla_mencionada" and ids:
+        e = entity_row(user, book, ids[0])
+        if e.stage == "semilla":
+            if "stage" in (e.author_fields or []) and e.locked:
+                raise AtlasError(f"Fijaste «{e.name}» como semilla: actívala tú desde la ficha si quieres.", 409)
+            _apply_entity(user, book, e, {"stage": "activa"}, "update")
+            return {"done": f"«{e.name}» ya es una ficha activa.", "entityId": e.id}
+        return {"done": f"«{e.name}» ya no era semilla.", "entityId": e.id}
+    return {"done": "Dado por visto."}
 
 
 def list_findings(user, book, args):
@@ -972,13 +1042,17 @@ def list_findings(user, book, args):
     return [finding_dict(f) for f in q.order_by(AtlasFinding.id).all()]
 
 
-def finding_action(user, book, finding_id, action):
+def finding_action(user, book, finding_id, action, data=None):
     """postpone (stays, marked pospuesto), accept (seen and agreed: it leaves the tray) or dismiss (it leaves
     and does not come back while the quoted passage stays the same)."""
     from services.atlas.reconcile import evidence_hash
 
     f = _get(AtlasFinding, user, book, finding_id, "finding")
     snap = {"code": f.code, "fingerprint": f.fingerprint, "status": f.status}
+    result = None
+    if action == "accept":  # the consequence first: if it cannot be done without overriding the author, nothing changes
+        result = _accept_consequence(user, book, f, data)
+        f = _get(AtlasFinding, user, book, finding_id, "finding")
     if action == "postpone":
         f.status = "pospuesto"
         _log(user, book, "finding", f.id, "postpone", snap, {"status": "pospuesto"})
@@ -991,7 +1065,7 @@ def finding_action(user, book, finding_id, action):
             db.session.add(AtlasDismissal(user_id=user.id, book_id=book.id, fingerprint=f.fingerprint, kind=f.code, text_hash=th))
         elif d.text_hash is not None:
             d.text_hash = th  # dismissed again over the new passage
-    _log(user, book, "finding", f.id, action, snap, None)
+    _log(user, book, "finding", f.id, action, snap, result)
     db.session.delete(f)
     db.session.commit()
-    return {"id": f.id, "deleted": True}
+    return {"id": f.id, "deleted": True, **({"result": result} if result else {})}

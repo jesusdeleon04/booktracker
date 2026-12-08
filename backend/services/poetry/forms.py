@@ -59,7 +59,10 @@ def syllables(line):
         total += max(1, len(_nuclei(word)[0])) if any(c in _VOWELS + "y" for c in word) else 0
         # In «rosa y azucena» the «y» leans on the next word: only one synalepha.
         leans = word == "y" and i + 1 < len(words) and words[i + 1].lstrip("h")[:1] in _VOWELS
-        if i and not leans and words[i - 1][-1] in _VOWELS + "y":
+        # A final «y» after a vowel («soy», «rey», «hay») is a consonant before the next vowel (so-yun, re-yor): no synalepha.
+        # Only the conjunction «y» on its own joins like a vowel.
+        prev = words[i - 1] if i else ""
+        if i and not leans and (prev[-1] in _VOWELS or prev == "y"):
             start = word[1:] if word.startswith("h") else word
             if start and (start[0] in _VOWELS or start == "y"):
                 total -= 1  # synalepha

@@ -10,7 +10,8 @@ counted and shown, never from a reading of the meaning:
   - habla: next to a verb of speech or thought («dijo», «preguntó», «pensó»), before or after the name;
   - acción: followed (perhaps after a clitic: «la miró», «lo supo») by a verb in the third person
     («llegó», «votó», «estaba»), and not preceded by an article;
-  - lugar: right after a preposition of place («en Anathár», «de Anathár», «hacia Orán»);
+  - lugar: right after a preposition of place («en Anathár», «de Anathár», «hacia Orán», «llegó a Brava»);
+  - persona_a: after the personal «a» that follows a verb that is not of motion («buscó a Tomás», «vio a Lena»);
   - artículo: preceded by an article («la Memoria», «el Consejo»): a thing, a place or an idea, rarely a person;
 * an abstract ending («-ción», «-dad», «-ía», «-ismo»…) with an article and no person signal → a concept.
 
@@ -38,11 +39,16 @@ GEOGRAPHY = set("""rio monte montes mar lago ciudad puerto valle bosque isla cal
 cabo golfo desierto llanura cordillera""".split())
 ABSTRACT = re.compile(r"(?:cion|sion|dad|tad|ia|ismo|eza|encia|ancia|ura|oria|ud)$")
 _TOKEN = re.compile(r"[^\W\d_]+", re.UNICODE)
-WEIGHT = {"habla": ("personaje", 2), "accion": ("personaje", 1), "lugar": ("lugar", 2)}
+# «a» before a name is a place only after a verb of motion («llegó a Brava», «volvió a Orán»); after another verb it is
+# the personal «a» of a person («buscó a Tomás», «vio a Lena»). Stems of motion verbs, folded (Bloque 3).
+MOTION = ("lleg", "volv", "vuelv", "viaj", "regres", "entr", "huy", "hui", "fue", "fui", "iba", "ir", "van", "vam", "vino", "vinie", "venia", "part", "march",
+          "sub", "baj", "mud", "dirig", "acerc", "torn", "emigr", "naveg", "cruz", "camin", "corrio", "corria", "escap", "retorn", "arrib")
+WEIGHT = {"habla": ("personaje", 2), "accion": ("personaje", 1), "persona_a": ("personaje", 2), "lugar": ("lugar", 2)}
 SIGNAL_TEXT = {
     "habla": "junto a un verbo de habla o de pensamiento («dijo», «preguntó», «pensó»)",
     "accion": "seguido de un verbo en tercera persona, sin artículo («llegó», «la miró»)",
-    "lugar": "detrás de una preposición de lugar («en …», «de …», «hacia …»)",
+    "lugar": "detrás de una preposición de lugar («en …», «de …», «hacia …», «llegó a …»)",
+    "persona_a": "detrás de la «a» personal, tras un verbo que no es de movimiento («buscó a …», «vio a …»)",
     "articulo": "detrás de un artículo («la …», «el …»)",
 }
 
@@ -58,14 +64,17 @@ def context_signals(text, display):
     counts, first = Counter(), {}
     pat = re.compile(r"(?<!\w)" + r"\s+".join(re.escape(p) for p in display.split()) + r"(?!\w)")
     for m in pat.finditer(text):
-        before = _TOKEN.findall(text[max(0, m.start() - 40):m.start()])[-1:] or [""]
+        before = _TOKEN.findall(text[max(0, m.start() - 60):m.start()])[-2:] or [""]
         after = _TOKEN.findall(text[m.end():m.end() + 60])[:3]
-        prev = fold(before[0])
+        prev = fold(before[-1])
+        prev2 = before[-2] if len(before) > 1 else ""
         hits = []
         if prev in SPEECH:
             hits.append("habla")
         if prev in ARTICLES:
             hits.append("articulo")
+        elif prev == "a" and _verbish(prev2) and not fold(prev2).startswith(MOTION):
+            hits.append("persona_a")
         elif prev in PLACE_PREP:
             hits.append("lugar")
         nxt = list(after)
@@ -108,7 +117,7 @@ def classify(name, signals, quotes=None):
         if s in WEIGHT:
             kind, w = WEIGHT[s]
             score[kind] += w * n
-    person = sig.get("habla", 0) + sig.get("accion", 0)
+    person = sig.get("habla", 0) + sig.get("accion", 0) + sig.get("persona_a", 0)
     if sig.get("articulo") and not person and ABSTRACT.search(words[0]):
         score["concepto"] += 2 + sig["articulo"]
     ranked = score.most_common()
@@ -120,7 +129,7 @@ def classify(name, signals, quotes=None):
         conf = "media"
     else:
         conf = "baja"
-    used = {"personaje": ("habla", "accion"), "lugar": ("lugar",), "concepto": ("articulo",)}.get(best, ())
+    used = {"personaje": ("habla", "accion", "persona_a"), "lugar": ("lugar",), "concepto": ("articulo",)}.get(best, ())
     parts = [f"{sig[s]} {'vez' if sig[s] == 1 else 'veces'} {SIGNAL_TEXT[s]}" for s in used if sig.get(s)]
     if best == "concepto":
         parts.append(f"termina en «-{ABSTRACT.search(words[0]).group(0)}», una terminación de nombre abstracto")
