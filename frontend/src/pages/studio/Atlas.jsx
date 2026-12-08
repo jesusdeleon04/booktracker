@@ -68,6 +68,23 @@ export default function Atlas() {
   useEffect(() => {
     load()
   }, [load, rev])
+  // Bloque 5: a reading that finished elsewhere (the background thread, another tab) refreshes every view: the summary is
+  // asked again every minute and when the window comes back; a new finished run bumps the shared revision.
+  const lastRunId = summary?.lastRun ? `${summary.lastRun.id}:${summary.lastRun.status}` : ''
+  useEffect(() => {
+    let live = true
+    const check = () => atlasApi.pulse?.(bookId).then((s) => {
+      const now = s?.lastRun ? `${s.lastRun.id}:${s.lastRun.status}` : ''
+      if (live && now && now !== lastRunId && s.lastRun.status === 'done') bump(bookId)
+    }).catch(() => {})
+    const t = setInterval(check, 60000)
+    window.addEventListener('focus', check)
+    return () => {
+      live = false
+      clearInterval(t)
+      window.removeEventListener('focus', check)
+    }
+  }, [bookId, lastRunId])
   // «Anotar en el Atlas…» from the command palette: the cover with the quick inbox focused (its form is not changed here)
   const wantsNote = params.get('anotar') === '1'
   useEffect(() => {

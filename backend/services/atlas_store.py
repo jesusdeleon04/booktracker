@@ -999,6 +999,7 @@ ACCEPT = {
     "posible_causa": ("Confirmar la causa", "La relación causal propuesta queda confirmada por ti."),
     "vinculo_nuevo": ("Crear el vínculo", "Se crea la relación entre las dos fichas, confirmada por ti."),
     "semilla_mencionada": ("Activar la semilla", "La semilla pasa a ficha activa."),
+    "posible_misma_entidad": ("Vincular", "La figura sin nombre pasa a ser otro nombre de la ficha y el Atlas la busca en el texto. Se puede deshacer."),
 }
 SEEN = ("Dar por visto", "Sin consecuencia automática: el aviso sale de la bandeja.")
 
@@ -1055,6 +1056,16 @@ def _accept_consequence(user, book, f, data):
         m = re.search(r"\((causa|consecuencia|motivo)\)\.?$", f.message or "")
         conn = re.search(r"«([^»]+)»", f.message or "")
         return _accept_relation(user, book, f, ids, m.group(1) if m else "causa", conn.group(1) if conn else quote, f.method)
+    if f.code == "posible_misma_entidad" and ids:
+        role = next((ev.get("rol") for ev in (f.evidence or []) if (ev or {}).get("rol")), None)
+        if not role:
+            return {"done": "Dado por visto."}
+        e = entity_row(user, book, ids[0])
+        add_alias(user, book, e.id, {"form": role})
+        from services import atlas_scan
+
+        atlas_scan.after_change(user.id, book.id, [e.id])
+        return {"done": f"«{role}» es ahora otro nombre de «{e.name}»; el Atlas la busca en el texto.", "entityId": e.id}
     if f.code == "semilla_mencionada" and ids:
         e = entity_row(user, book, ids[0])
         if e.stage == "semilla":

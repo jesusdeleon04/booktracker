@@ -138,6 +138,8 @@ def _links(user_id, book_id, e, found):
             spans = T.sentences(ch["text"])
             mine = {T.unit_of(spans, s) for s, _e, _x, _a in hits} - {-1}
             for m in by_writing[wid]:
+                if any(m.start_pos < e1 and s1 < m.end_pos for s1, e1, _x, _a in hits):
+                    continue  # the same words named by two cards («la mujer» and «mujer»): not a co-occurrence
                 u = T.unit_of(spans, m.start_pos)
                 if u in mine:
                     s0, e0 = spans[u]

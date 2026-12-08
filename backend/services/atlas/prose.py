@@ -15,6 +15,7 @@ import math
 import re
 
 from .text import fold, quote_around
+from .roles import PERSON  # a person noun («mujer», «viejo») is a figure, not a motif (services/atlas/roles.py)
 from .themes import STOP, _merge_plurals
 
 MAX_MOTIFS = 8
@@ -54,7 +55,7 @@ def prose_motifs(writings, banned=()):
     for w, toks in zip(writings, per):
         seen = set()
         for k, s, e in toks:
-            if len(k) < 3 or k in STOP or k in banned or k in upper_only or (k not in nouns and k.rstrip("s") not in nouns):
+            if len(k) < 3 or k in STOP or k in banned or k in upper_only or k in PERSON or (k not in nouns and k.rstrip("s") not in nouns):
                 continue
             count[k] = count.get(k, 0) + 1
             seen.add(k)

@@ -98,7 +98,10 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
   const labelled = visibleLabels(nodes, pos, { sel, neighbours, fontOf, zoom })
   const c0 = sel && pos[sel]
   const g0 = c0 ? size(byId[sel]) * 1.6 : 0
-  const quotes = (selQuotes.length ? selQuotes.map((q) => `«${q}»`) : selEdges.map((e) => e.label || e.type)).join('   ·   ')
+  // the ring around the chosen node names its neighbours and ties, short; the sentences stay in the side panel (Bloque 5)
+  const quotes = selEdges.map((e) => `${byId[e.source === sel ? e.target : e.source]?.name || ''} · ${e.type.replace('_', ' ')}`).join('   ·   ')
+  const [showOmitted, setShowOmitted] = useState(false)
+  const omitted = graph?.diagnostic?.omitted || []
   const npend = edgesAll.filter((e) => e.origin === 'generated_unconfirmed').length
   const focus = c0 || { x: CX, y: CY }
   const vw = GW / zoom
@@ -111,6 +114,19 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
       {npend > 0 && (
         <div className="atlas-sugg" style={{ marginTop: 0, marginBottom: 12 }}>
           <span><b>{npend} {npend === 1 ? 'relación generada' : 'relaciones generadas'}</b> desde tu texto {npend === 1 ? 'espera' : 'esperan'} confirmación. Se ven en violeta punteado y no son definitivas hasta que las aceptes.</span>
+        </div>
+      )}
+      {omitted.length > 0 && (
+        <div className="atlas-hint" style={{ marginTop: 0 }}>
+          <button type="button" className="atlas-btn is-sm" aria-expanded={showOmitted} onClick={() => setShowOmitted((v) => !v)}>
+            {omitted.length} {omitted.length === 1 ? 'candidato omitido' : 'candidatos omitidos'} por genéricos o frases largas · {showOmitted ? 'ocultar' : 'ver'}
+          </button>
+          {showOmitted && (
+            <div className="atlas-diagnostic" role="status">
+              <p style={{ margin: 0 }}>{graph.diagnostic.noiseRule}</p>
+              <ul>{omitted.map((o) => <li key={o.id}>«{o.name}» · {o.reason}</li>)}</ul>
+            </div>
+          )}
         </div>
       )}
       <div className="atlas-cols is-side">
@@ -624,6 +640,28 @@ export function ResonancePanel({ data, pick, detail, onClose, onOpen }) {
           {detail.alsoShared?.length > 0 && (
             <p className="atlas-hint">También están en los dos capítulos: {detail.alsoShared.map((x) => x.name).join(', ')}.</p>
           )}
+          <div className="atlas-sec">Qué une los dos tramos</div>
+          {(detail.logic || []).length === 0 ? (
+            <p className="atlas-hint">Ninguna condición lógica une estos dos tramos además de la vuelta de la ficha.</p>
+          ) : (
+            <ul className="atlas-tl-list" aria-label="Condiciones lógicas del arco">
+              {detail.logic.map((l, i) => (
+                <li key={i}>
+                  <div className="atlas-tl-row"><Method value={detail.logicMethod || 'regla'} /><b style={{ fontSize: '1rem' }}>{l.rule}</b></div>
+                  <p className="atlas-proposal-why">{l.detail}</p>
+                  {l.quotes.filter(Boolean).map((q, k) => <blockquote key={k} className="atlas-quote is-small">«{q}»</blockquote>)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {detail.intervene && (detail.intervene.both.length + detail.intervene.from.length + detail.intervene.to.length > 0) && (
+            <p className="atlas-hint">
+              En la misma escena:{detail.intervene.both.length ? ` en los dos tramos, ${detail.intervene.both.map((x) => x.name).join(', ')}.` : ''}
+              {detail.intervene.from.length ? ` Solo en el capítulo ${detail.from.number}, ${detail.intervene.from.map((x) => x.name).join(', ')}.` : ''}
+              {detail.intervene.to.length ? ` Solo en el capítulo ${detail.to.number}, ${detail.intervene.to.map((x) => x.name).join(', ')}.` : ''}
+            </p>
+          )}
+          {detail.logicNote && <p className="atlas-proposal-rule">{detail.logicNote}</p>}
         </>
       )}
     </aside>

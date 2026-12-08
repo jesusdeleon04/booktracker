@@ -22,6 +22,7 @@ from services.atlas import equivalence, network, reconcile, source
 from services.atlas import text as T
 
 G2_SHORT = 3.84  # p < 0.05, one degree of freedom
+NL = chr(10)
 FINDING_CODES = ["posible_alias", "posible_relacion", "posible_causa", "desaparece", "lugar_sin_base"]
 ENGINE_RELATION_TYPES = ("coaparece", "causa", "consecuencia", "motivo")
 MAX_COOCCURRENCE_RELATIONS = 400
@@ -265,9 +266,52 @@ def graph_payload(user_id, book_id):
               "bridge": frozenset((r.source_id, r.target_id)) in bridges, "locked": bool(r.locked)} for r in rels]
     diagnostic = {"entities": len(entities), "mentioned": sum(1 for x in nodes if x["mentions"]), "withRelations": sum(1 for x in nodes if x["degree"]),
                   "edges": len(edges), "chapters": len(chapters), "analyzed": bool(counts) or bool(edges)}
+    omitted = {}
+    for x in nodes:  # Bloque 5: noise out of the drawing (only the engine's own unconfirmed proposals; never the author's)
+        why = noise_reason(entities[x["id"]], counts.get(x["id"]), n, poetry=bool(chapters) and all(c["poem"] for c in chapters))
+        if why:
+            omitted[x["id"]] = {"id": x["id"], "name": x["name"], "kind": x["kind"], "reason": why}
+    if omitted:
+        nodes = [x for x in nodes if x["id"] not in omitted]
+        edges = [r for r in edges if r["source"] not in omitted and r["target"] not in omitted]
+    diagnostic["omitted"] = sorted(omitted.values(), key=lambda o: o["name"])
+    diagnostic["noiseRule"] = NOISE_RULE
     return {"diagnostic": diagnostic, "nodes": sorted(nodes, key=lambda x: (-x["mentions"], x["name"])), "edges": edges,
             "chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
             "bipartite": [{"entity": eid, "chapters": [i for i, x in enumerate(row) if x]} for eid, row in counts.items() if eid in entities]}
+
+
+# Everyday nouns with no narrative weight of their own (declared and extendable): an engine proposal with one of these
+# names does not draw in Relaciones. The author's cards and the confirmed ones always do, whatever their name.
+GENERIC = set("""cosa cosas vez veces dia dias tiempo momento rato lugar parte forma manera modo gente persona personas mano manos
+ojo ojos cabeza cara pie pies voz cuerpo brazo brazos pelo boca palabra palabras nada algo todo mundo año años hora horas noche
+tarde mañana semana mes lado fondo punto caso hecho idea cosa vida""".split())
+NOUN_MAX_WORDS = 4
+SPREAD = 0.8  # present in 80 % or more of the chapters, evenly: everywhere, so it says nothing in particular
+NOISE_RULE = (f"Se omiten del dibujo las propuestas sin confirmar que son sustantivos cotidianos (lista declarada), frases de más de "
+              f"{NOUN_MAX_WORDS} palabras o con un verbo conjugado, o palabras presentes en el {int(SPREAD * 100)} % o más de los "
+              f"capítulos sin concentrarse en ninguno (en libros de 5 o más; en un poemario solo las frases largas). Lo tuyo y lo confirmado no se omite nunca.")
+
+
+def noise_reason(e, row, n, poetry=False):
+    """Why an engine proposal is noise in the drawing, or None (services/atlas_graph.NOISE_RULE). In a book of poems the
+    recurring images are the signal: only long phrases are left out there."""
+    if e is None or e.origin != "generated_unconfirmed" or e.locked or (e.kind == "hito" and "marca" in (e.attrs or {})):
+        return None  # the author's and the confirmed never; a milestone of the reading is named after its sentence on purpose
+    words = e.name.split()
+    if len(words) > NOUN_MAX_WORDS:
+        return "frase larga"
+    if any(w[:1].islower() and T._looks_verb(w) for w in words[1:]):
+        return "frase con verbo"
+    if poetry:
+        return None
+    if T.fold_key(e.name) in GENERIC:
+        return "sustantivo cotidiano"
+    if e.kind in ("simbolo", "tema") and row and n >= 5:
+        present = sum(1 for x in row if x)
+        if present / n >= SPREAD and network.concentration(row) < 0.35:
+            return "en casi todos los capítulos, sin concentrarse"
+    return None
 
 
 def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=None):
@@ -355,7 +399,82 @@ def arc_detail(user_id, book_id, entity_id, a, b):
                           f"El arco se dibuja cuando dos apariciones sucesivas están a {min_gap} capítulo{'s' if min_gap > 1 else ''} o más; "
                           f"su altura es la distancia ({b - a} capítulo{'s' if b - a != 1 else ''}, {gap_words} palabras entre ambos) "
                           f"y su intensidad, la menor de las dos cuentas ({min(row[a], row[b])})."),
-            "alsoShared": [{"id": x, "name": names.get(x, "?")} for x in shared if x in names]}
+            "alsoShared": [{"id": x, "name": names.get(x, "?")} for x in shared if x in names],
+            **arc_logic(user_id, book_id, e, chapters[a], chapters[b])}
+
+
+def _scene(text, pos):
+    """The paragraph around a position (a line of the writing): the unit of «escena» for these rules."""
+    s = text.rfind(NL, 0, pos) + 1
+    e = text.find(NL, pos)
+    return s, (len(text) if e < 0 else e)
+
+
+def arc_logic(user_id, book_id, e, ch_a, ch_b):
+    """Bloque 5 · the logical conditions that join the two ends of an arc, by declared rules (method regla), each with
+    its quote; nothing is interpreted.
+    * co-presence in a scene: another card named in the same paragraph as this one, at both ends;
+    * dialogue: this card named in a line of dialogue (it opens with «—» or holds «…»);
+    * indirect reference: named through another of its names (an alias, a role the author linked);
+    * states: words of the declared lexicon (services/atlas/roles.STATES: sueño, trance, recuerdo, ausencia, muerte) in
+      the paragraphs where it is named — the same state at both ends, or a change of state between them.
+    -> {'logic': [{'rule', 'detail', 'quotes'}], 'intervene': {'both': [...], 'from': [...], 'to': [...]}, 'states': {...}}"""
+    from atlas_models import AtlasAlias, AtlasMention
+    from services.atlas import roles
+
+    aliases = {a.id: a.form for a in AtlasAlias.query.filter_by(entity_id=e.id).all()}
+    info = {}
+    for key, ch in (("from", ch_a), ("to", ch_b)):
+        text = source.chapter_text(user_id, ch["writing_id"]) or ""
+        mine = AtlasMention.query.filter_by(book_id=book_id, entity_id=e.id, writing_id=ch["writing_id"]).order_by(AtlasMention.start_pos).all()
+        others = AtlasMention.query.filter(AtlasMention.book_id == book_id, AtlasMention.writing_id == ch["writing_id"],
+                                           AtlasMention.entity_id != e.id).all()
+        scenes = {_scene(text, m.start_pos) for m in mine}
+        with_me = {}
+        for o in others:
+            sc = _scene(text, o.start_pos)
+            if sc in scenes:
+                with_me.setdefault(o.entity_id, text[sc[0]:sc[1]].strip()[:T.QUOTE_MAX])
+        dialog = [text[s:t].strip()[:T.QUOTE_MAX] for s, t in sorted(scenes)
+                  if text[s:t].lstrip().startswith(("—", "-", "«", '"')) or "«" in text[s:t]]
+        states = {}
+        for s, t in sorted(scenes):
+            for st, word in roles.states_in(text[s:t]):
+                states.setdefault(st, (word, text[s:t].strip()[:T.QUOTE_MAX]))
+        indirect = [(aliases.get(m.alias_id), m.quote) for m in mine if m.alias_id in aliases]
+        info[key] = {"ch": ch, "with": with_me, "dialog": dialog, "states": states, "indirect": indirect}
+    names = {x.id: x.name for x in AtlasEntity.query.filter(AtlasEntity.id.in_(
+        list(set(info["from"]["with"]) | set(info["to"]["with"])) or [0])).all()}
+    na, nb = ch_a["index"] + 1, ch_b["index"] + 1
+    logic = []
+    both = [x for x in info["from"]["with"] if x in info["to"]["with"] and x in names]
+    for x in both[:4]:
+        logic.append({"rule": "co-presencia en escena en los dos tramos", "detail": f"«{e.name}» y «{names[x]}» en el mismo párrafo en el capítulo {na} y en el {nb}",
+                      "quotes": [info["from"]["with"][x], info["to"]["with"][x]]})
+    if info["from"]["dialog"] and info["to"]["dialog"]:
+        logic.append({"rule": "en diálogo en los dos tramos", "detail": f"nombrado en una línea de diálogo en el capítulo {na} y en el {nb}",
+                      "quotes": [info["from"]["dialog"][0], info["to"]["dialog"][0]]})
+    sa, sb = info["from"]["states"], info["to"]["states"]
+    for st in sorted(set(sa) & set(sb)):
+        logic.append({"rule": f"mismo estado en los dos tramos: {st}", "detail": f"«{sa[st][0]}» en el capítulo {na}; «{sb[st][0]}» en el {nb}",
+                      "quotes": [sa[st][1], sb[st][1]]})
+    for st_a in sorted(set(sa) - set(sb)):
+        for st_b in sorted(set(sb) - set(sa)):
+            logic.append({"rule": f"cambio de estado: {st_a} → {st_b}", "detail": f"«{sa[st_a][0]}» en el capítulo {na}; «{sb[st_b][0]}» en el {nb}",
+                          "quotes": [sa[st_a][1], sb[st_b][1]]})
+    for key, n in (("from", na), ("to", nb)):
+        if info[key]["indirect"]:
+            forms = sorted({f for f, _q in info[key]["indirect"] if f})
+            logic.append({"rule": "referencia indirecta", "detail": f"en el capítulo {n} se le nombra como {', '.join(f'«{f}»' for f in forms)} "
+                                                                     f"({len(info[key]['indirect'])} {'vez' if len(info[key]['indirect']) == 1 else 'veces'})",
+                          "quotes": [info[key]["indirect"][0][1] or ""]})
+    return {"logic": logic, "logicMethod": "regla",
+            "logicNote": "Reglas: misma escena = mismo párrafo; diálogo = línea que abre con «—» o lleva «…»; estados = léxico declarado "
+                         "(sueño, trance, recuerdo, ausencia, muerte) en los párrafos donde se le nombra. Nada se interpreta.",
+            "intervene": {"both": [{"id": x, "name": names[x]} for x in both],
+                          "from": [{"id": x, "name": names[x]} for x in info["from"]["with"] if x in names and x not in both],
+                          "to": [{"id": x, "name": names[x]} for x in info["to"]["with"] if x in names and x not in both]},
+            "states": {"from": sorted(sa), "to": sorted(sb)}}
 
 
 def poetry_payload(user_id, book_id):

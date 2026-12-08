@@ -42,6 +42,7 @@ const raw = {
   resonances: (b, params) => api.get(`${B(b)}/resonances`, params),
   timeline: (b) => api.get(`${B(b)}/timeline`),
   poetry: (b) => api.get(`${B(b)}/poetry`),
+  pulse: (b) => api.get(B(b)), // the summary, never shared: to notice a reading finished elsewhere (the background thread)
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
 }
 

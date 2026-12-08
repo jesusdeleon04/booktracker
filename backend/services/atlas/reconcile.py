@@ -46,7 +46,8 @@ def known_keys(book_id, skip_proposals=True):
 
 def _is_name_proposal(e):
     """An open proposal of the name rule: in the inbox, unconfirmed, heuristic. Its kind may be a suggestion (Bloque 2)."""
-    return e.origin == "generated_unconfirmed" and e.stage == "buzon" and e.method == "heuristica" and not e.locked
+    return (e.origin == "generated_unconfirmed" and e.stage == "buzon" and e.method == "heuristica" and not e.locked
+            and "rol" not in (e.attrs or {}))  # a figure without a name (services/atlas_roles.py) has its own reconciler
 
 
 def name_dismissed(book_id, key):

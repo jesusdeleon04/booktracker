@@ -334,3 +334,42 @@ Desviaciones:
   - Editar el texto de un capítulo no propaga al momento: eso sigue siendo cosa de «Leer libro» o del análisis en segundo plano.
   - Los temas y motivos de la prosa no se recalculan al crear una ficha.
   - El estado optimista (mostrar el cambio antes de que responda el servidor) solo está en las listas que ya lo tenían.
+
+## Bloque 5: lógica narrativa, figuras sin nombre y cronología viva (8 de diciembre de 2026)
+
+- **Figuras sin nombre** (`services/atlas/roles.py` y `services/atlas_roles.py`, etapa final de «Leer libro»):
+  - **Qué es una figura sin nombre.** Artículo + sustantivo en minúscula que actúa como sujeto: le sigue un verbo en tercera persona o un verbo de habla está justo delante. Para proponerla hacen falta:
+    - 3 o más usos como sujeto si el sustantivo es de la lista de personas, o 2 o más junto a un verbo de habla si no lo es;
+    - aparición en 2 o más párrafos.
+    - Las cosas que «actúan» («la puerta se abrió») no llegan.
+  - **Cruce con fichas tuyas.** Se miran tus fichas de personaje, sin asignar o semilla que aún no tienen menciones (una «Fia» que el texto no escribe). Se ordenan por señales:
+    - tus notas dicen la palabra (+3);
+    - el género del artículo concuerda con el final del nombre (+1);
+    - es personaje o semilla (+1).
+    Con 2 puntos o más se crea el hallazgo `posible_misma_entidad`, con conteo, regla y citas.
+  - «Vincular» añade el rol como otro nombre de la ficha (queda en el historial y se puede deshacer) y la vuelve a buscar en el texto al momento. Lo descartado no vuelve.
+  - Sin ficha candidata, la figura se propone como ficha de personaje sin nombre, sin confirmar.
+- **Lo que une un arco** (`atlas_graph.arc_detail` / `arc_logic`, método regla). Además de distancia, intensidad y citas:
+  - co-presencia en la misma escena (el mismo párrafo) en los dos tramos;
+  - diálogo en los dos tramos;
+  - mismo estado o cambio de estado según un léxico declarado (sueño, trance, recuerdo, ausencia, muerte) en los párrafos donde se le nombra;
+  - referencias indirectas (por otro nombre o un rol vinculado).
+  - También dice quién interviene en cada tramo. Si no hay condiciones, lo dice.
+- **Relaciones sin ruido** (`atlas_graph.noise_reason`). Del dibujo se omiten las propuestas sin confirmar que son:
+  - sustantivos cotidianos de una lista declarada;
+  - frases de más de 4 palabras o con un verbo conjugado;
+  - palabras presentes en el 80 % o más de los capítulos sin concentrarse.
+  En un poemario solo se omiten las frases largas. Lo tuyo, lo confirmado y los hitos de la lectura nunca se omiten. La vista dice cuántos candidatos se omitieron y por qué, y deja verlos. El anillo alrededor del nodo elegido muestra vecinos y tipos; las frases quedan en el panel.
+- **Cronología viva:**
+  - Al terminar «Leer libro», todas las vistas se recargan.
+  - Si la lectura termina en segundo plano o en otra pestaña, la portada lo nota: pregunta el resumen al volver a la ventana y cada minuto, y si hay una lectura nueva terminada, recarga.
+  - Los hitos del autor, futuros y fijados, siguen intactos tras varias lecturas, sin duplicados y en su posición.
+- Además, los sustantivos de persona («mujer», «viejo») ya no se proponen como motivos de la prosa. Dos fichas que nombran las mismas palabras («la mujer» y «mujer») no cuentan como vínculo.
+- **Pruebas:**
+  - `test_atlas_bloque5.py` (6; 4 fallaban sin el cambio). Las 2 que ya pasaban son la regla pura de roles, que es nueva, y la de los hitos del autor, que protege algo que ya funcionaba.
+  - `bloque5.test.jsx` (4; 3 fallaban).
+  - pytest completo: 480 pasan y 6 se omiten. vitest: 330 de 330. Build correcto.
+- **Fuera de este bloque:**
+  - Los estados se atribuyen por párrafo, no por sujeto: si otra ficha recuerda en el mismo párrafo, cuenta.
+  - Los pronombres no se resuelven.
+  - El cruce figura-ficha no lee rasgos más allá de tus notas.

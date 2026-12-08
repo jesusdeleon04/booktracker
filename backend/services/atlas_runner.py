@@ -306,6 +306,11 @@ def _findings(run):
                           "message": f"La semilla «{e.name}» ya aparece en el texto ({len(ms)} {'vez' if len(ms) == 1 else 'veces'}).",
                           "entity_ids": [e.id], "evidence": ev, "fingerprint": reconcile.fingerprint("semilla_mencionada", e.id)})
     reconcile.sync_findings(run.user_id, run.book_id, ["semilla_mencionada"], proposals, run.id)
+    from services import atlas_roles  # Bloque 5: figures without a name, and the author's silent cards they may be
+
+    scope = json.loads(json.dumps(run.scope))
+    scope.setdefault("stats", {})["roles"] = atlas_roles.analyze_roles(run.user_id, run.book_id, run.id)
+    run.scope = scope
     run.stage = "done"
 
 
