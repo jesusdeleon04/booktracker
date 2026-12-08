@@ -23,7 +23,7 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | `4920fc8` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
 | 8 | Vistas gráficas: constelación, cronología dual, Resonancias | `0a8207a` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
 | 9 | Máquina de escribir y taller: cajón del Atlas, saltos con vuelta, puntos por capítulo, avisos al exportar | `3c3c87a` | pytest: 428 pasan, 6 omitidos; vitest: 290 de 290; build correcto |
-| 10 | ML opcional en un worker aparte (spaCy y ecos de FastEmbed), apagado por defecto | ver `git log` | pytest: 432 pasan, 6 omitidos (4 min 49 s); sin cambios de frontend desde la Fase 9 (vitest 290 de 290) |
+| 10 | ML opcional en un worker aparte (spaCy y ecos de FastEmbed), apagado por defecto | `e005dca` | pytest: 432 pasan, 6 omitidos (4 min 49 s); sin cambios de frontend desde la Fase 9 (vitest 290 de 290) |
 
 **Estado:** todas las fases del plan (0–10 y P1–P3) están hechas y commiteadas en la rama. No queda ninguna pendiente; lo que sigue es la revisión del autor y la integración en `main` (abajo).
 
@@ -156,3 +156,14 @@ Desviaciones:
 - Sin `git push`, sin merge y sin migraciones aplicadas en Supabase ni en producción.
 - Las pruebas usan siempre SQLite temporal, y la revisión visual se hizo con un servidor de prueba sobre una base temporal, nunca con la base real.
 - El texto de los escritos nunca se modifica: el Atlas escribe solo en las tablas `atlas_*` y las pruebas lo comprueban.
+
+## Integración en `main` local (8 de diciembre de 2026)
+
+- La app local usa la base de Supabase (`DATABASE_URL` de Postgres y `BOOKTRACKER_AUTH=supabase`). Por eso la migración `20261218120000_atlas.sql` se aplicó en Supabase desde la conversación principal, con el sí del autor: 11 tablas `atlas_*` nuevas, con RLS y sin permisos para anon/authenticated. No se tocó nada de lo existente.
+- Antes del merge se retiraron del checkout principal los 12 archivos del laboratorio que estaban sin seguimiento, después de comprobar que cada uno era idéntico a su copia en la rama (mismo blob de git).
+- Merge `--no-ff` de `claude/project-thread-1mw0fg` en `main`: `1fa300d`, sin conflictos y sin push (Render no cambia).
+- Pruebas en el checkout principal, con SQLite temporal:
+  - pytest: 432 pasan y 6 se omiten.
+  - vitest: 290 pasan. En la ejecución completa, con carga, un test de la sala de lectura agotó su tiempo; solo pasa 6 de 6.
+  - Build de Vite correcto (`frontend/dist` actualizado).
+- Para cargar el código nuevo hay que reiniciar el servidor del 5000 (`npm run dev` en la raíz del repositorio).
