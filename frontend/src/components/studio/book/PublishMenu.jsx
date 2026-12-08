@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { BookOpen, ChevronDown, Download, Printer, Send, Users } from 'lucide-react'
+import { BookOpen, ChevronDown, Compass, Download, Printer, Send, Users } from 'lucide-react'
 import MenuButton from './MenuButton'
 import { Spinner } from '../../ui/Bits'
 import { authHeaders, api } from '../../../lib/api'
@@ -9,7 +9,7 @@ import { studioBook as copy } from '../../../lib/copy'
 
 /** «Publicar y compartir»: what the old header's five buttons did, unchanged, behind one menu.
  *  Every action saves what is pending first (flush). */
-export default function PublishMenu({ bookId, title, flush, canRead, social, onShare, onPrint }) {
+export default function PublishMenu({ bookId, title, flush, canRead, social, onShare, onPrint, atlasFindings = 0 }) {
   const navigate = useNavigate()
   const toast = useStore((s) => s.toast)
   const [busy, setBusy] = useState(null)
@@ -70,6 +70,8 @@ export default function PublishMenu({ bookId, title, flush, canRead, social, onS
   }
 
   const items = [
+    // Fase 9: a note, never a lock — the Atlas has findings the writer has not looked at
+    atlasFindings > 0 && { label: `Atlas: ${atlasFindings} ${atlasFindings === 1 ? 'hallazgo' : 'hallazgos'} sin revisar`, icon: Compass, onSelect: () => navigate(`/estudio/libro/${bookId}/atlas/hallazgos`) },
     { label: copy.readInRoom, icon: BookOpen, disabled: !canRead, onSelect: async () => (await flush(), navigate(`/leer/estudio/${bookId}`)) },
     { label: copy.downloadEpub, icon: Download, disabled: !canRead || !!busy, onSelect: downloadEpub },
     { label: copy.downloadPdf, icon: Download, disabled: !canRead || !!busy, onSelect: downloadPdf },

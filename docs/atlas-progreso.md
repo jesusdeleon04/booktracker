@@ -21,7 +21,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | P2 | Rimas, estrofas y forma estimada | `2697c7e` | vitest: 9 de estrofas |
 | P3 | Pestaña «Verso», cómputo al margen, worker | `4fddc76` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
 | 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | `4920fc8` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
-| 8 | Vistas gráficas: constelación, cronología dual, Resonancias | ver `git log` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
+| 8 | Vistas gráficas: constelación, cronología dual, Resonancias | `0a8207a` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
+| 9 | Máquina de escribir y taller: cajón del Atlas, saltos con vuelta, puntos por capítulo, avisos al exportar | ver `git log` | pytest: 428 pasan, 6 omitidos; vitest: 290 de 290; build correcto |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -117,3 +118,16 @@ Desviaciones:
 - Revisión visual en un servidor de prueba con base temporal (nunca la base real): portada, constelación, cronología y Resonancias a 1280 px; portada, ficha y bandeja a 375 px. Corregido tras mirar: estrellas deformadas en pantallas altas, etiqueta de la carta cortada en el móvil, estrellas sueltas empujadas a las esquinas.
 
 Desviación: no se añadió `d3-force`. El `node_modules` del worktree es un enlace al del checkout principal, e instalar ahí habría tocado el checkout principal; una disposición de fuerzas propia, pequeña y probada, cubre lo necesario sin dependencias nuevas.
+
+## Fase 9 · Máquina de escribir y taller
+
+- `frontend/src/components/atlas/AtlasDrawer.jsx` — cajón con el patrón de la consulta (`ReferencePanel`): botón discreto con brújula y Ctrl+Mayús+A, nunca se abre solo; pestañas Este capítulo / Semillas / Buscar; una cita de este escrito selecciona el pasaje; una de otro escrito salta guardando caret y scroll; buzón rápido abajo. Resaltado de menciones opcional y apagado, como capa aparte (`MentionMarks`, el mismo calco que la revisión).
+- `frontend/src/lib/atlas/jump.js` — salto y vuelta: `?cita=inicio-fin` selecciona el pasaje al llegar; «Volver a donde escribías» lleva a `?volver=1`, que deja caret y scroll exactamente donde estaban (una sola vez, en esta pestaña).
+- `frontend/src/components/atlas/WorkshopAtlas.jsx` — en el taller, enlace «Atlas» en la cabecera, tira de puntos por capítulo con las fichas presentes y aviso discreto de desaparición («falta Rosa») en `OutlineTree` y `OutlineBoard`, y aviso no bloqueante de hallazgos sin revisar en `PublishMenu` (un elemento del menú) y `PrintDialog` (una nota con enlace a la bandeja).
+- Backend: el cajón recibe todas las menciones del capítulo (`mentions`) para el resaltado.
+- Cambios en archivos existentes: `Editor.jsx` (botón, atajo, cajón, capa, llegada a una cita y vuelta), `Workshop.jsx`, `OutlineTree.jsx`, `OutlineBoard.jsx`, `PublishMenu.jsx`, `PrintDialog.jsx` (props opcionales; sin Atlas no muestran nada).
+- Revisado en pantalla con el servidor de prueba: tira de puntos del índice y cajón abierto junto a la hoja.
+
+Desviaciones:
+- El buzón rápido está en el cajón y en la portada del Atlas. La paleta de comandos global (`CommandPalette`) no se tocó, porque no conoce el libro abierto en el editor.
+- «En modo enfoque no aparece nada sin pedirlo» está garantizado por el estado (el cajón y el resaltado empiezan apagados y el botón de vuelta se oculta en modo enfoque) y probado en las piezas (`drawer.test.jsx`). No hay una prueba que monte el editor entero en jsdom.

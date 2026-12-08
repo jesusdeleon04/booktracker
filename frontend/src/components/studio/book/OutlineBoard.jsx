@@ -4,6 +4,7 @@ import MenuButton from './MenuButton'
 import { usePointerDrag, zoneOf } from './usePointerDrag'
 import { dropPlace, find, flatten, moveTo, place } from '../../../lib/outline'
 import { studioBook as copy } from '../../../lib/copy'
+import { AtlasDots } from '../../atlas/WorkshopAtlas'
 
 const OUT = '__out' // first-level writings, outside any part
 const LOOSE = '__loose' // «Sin colocar»
@@ -29,7 +30,7 @@ export function columnsOf(tree, unplaced) {
  * The index as cards on a board (one column per part), with each chapter's summary. Same three ways to
  * move as the list: the card's buttons and «Mover a…», the keyboard on the handle, and dragging.
  */
-export default function OutlineBoard({ tree, change, unplaced, selectedKey, onSelect, announce }) {
+export default function OutlineBoard({ tree, change, unplaced, selectedKey, onSelect, announce, atlas }) {
   const [grab, setGrab] = useState(null) // { key, draft }
   const [over, setOver] = useState(null)
   const [narrow, setNarrow] = useState(true)
@@ -224,7 +225,9 @@ export default function OutlineBoard({ tree, change, unplaced, selectedKey, onSe
               <p className={`wk-summary ${summary ? '' : 'is-excerpt'}`}>{summary || n.excerpt || '—'}</p>
               <div className="mt-2 flex items-center gap-1">
                 <span className={`wk-status ${STATUS[n.status] || STATUS.draft}`}>{copy.status[n.status] || copy.status.draft}</span>
-                <span className="wk-meta ml-1 mr-auto">{copy.words(n.words || 0)}</span>
+                <span className="wk-meta ml-1 mr-auto">
+                  {copy.words(n.words || 0)} {atlas && <AtlasDots atlas={atlas} writingId={n.writingId} />}
+                </span>
                 {card.loose ? (
                   <MenuButton label={copy.addToBookOf(title)} className="btn btn-sm wk-touch" items={targets.map((c) => ({ label: c.title, onSelect: () => commit(intoColumn(tree, card, c.id), card.key) }))}>
                     <Plus size={14} /> {copy.addToBook}

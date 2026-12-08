@@ -268,6 +268,7 @@ def test_drawer_and_ownership(app, c):
     d = data(c.get(ANA, f"/api/atlas/writings/{w['id']}/drawer"))
     assert [(e["id"], e["count"]) for e in d["entities"]] == [(rosa["id"], 2), (lima["id"], 1)]
     assert d["entities"][0]["originLabel"] == "Escrito por ti" and [s["here"] for s in d["seeds"]] == [False]
+    assert [w["content"][a:b] for a, b, _e in d["mentions"]] == ["Rosa", "Lima", "Rosa"]
     assert c.get(BEA, f"/api/atlas/writings/{w['id']}/drawer").status_code == 404
     assert c.get(BEA, f"/api/atlas/runs/{run['id']}").status_code == 404
     assert c.post(BEA, base(book) + "/analyze").status_code == 404

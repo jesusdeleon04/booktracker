@@ -345,7 +345,9 @@ def drawer(user_id, book_id, writing_id):
             "entities": [{"id": eid, "name": ents[eid].name, "kind": ents[eid].kind, "origin": ents[eid].origin,
                           "originLabel": vocab.label("origin", ents[eid].origin), **d}
                          for eid, d in sorted(by_entity.items(), key=lambda kv: kv[1]["first"]["start"]) if eid in ents],
-            "seeds": [{"id": s.id, "name": s.name, "kind": s.kind, "here": s.id in by_entity} for s in seeds]}
+            "seeds": [{"id": s.id, "name": s.name, "kind": s.kind, "here": s.id in by_entity} for s in seeds],
+            # every mention, for the optional highlight layer of the writing machine (off by default)
+            "mentions": [[m.start_pos, m.end_pos, m.entity_id] for m in rows if m.entity_id in ents]}
 
 
 # ── the background thread ───────────────────────────────────────────────────
