@@ -1,0 +1,110 @@
+"""Atlas narrativo · the reconciler: where what the engine finds meets what the author decided (Fase 3).
+
+Everything automatic is born `generated_unconfirmed` and only changes through
+`atlas_store.apply_engine_update`; the engine only deletes what `engine_may_delete` allows. A proposal the
+author dismissed does not come back: `atlas_dismissals` is checked by fingerprint, and by text hash when
+the dismissal has one (the same proposal over a changed passage is new).
+
+Importing this module loads `models`: it is NOT imported from services/atlas/__init__.py.
+"""
+import hashlib
+
+from atlas_models import AtlasAlias, AtlasDismissal, AtlasEntity, AtlasFinding
+from models import db
+from services import atlas_store
+
+from .text import fold_key
+
+
+def fingerprint(*parts):
+    return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()
+
+
+def evidence_hash(evidence):
+    """The text hash of a finding: its quotes, in order."""
+    return hashlib.sha256("|".join((e or {}).get("quote", "") for e in (evidence or [])).encode("utf-8")).hexdigest()
+
+
+def dismissed(book_id, fp, text_hash=None):
+    for d in AtlasDismissal.query.filter_by(book_id=book_id, fingerprint=fp).all():
+        if d.text_hash is None or d.text_hash == text_hash:
+            return True
+    return False
+
+
+def known_keys(book_id, skip_proposals=True):
+    """Folded names and aliases the book's cards already answer to (the engine's own open proposals aside)."""
+    keys = set()
+    for e in AtlasEntity.query.filter_by(book_id=book_id).all():
+        if skip_proposals and _is_name_proposal(e):
+            continue
+        keys.add(fold_key(e.name))
+    for a in AtlasAlias.query.filter_by(book_id=book_id).all():
+        keys.add(a.folded)
+    return keys
+
+
+def _is_name_proposal(e):
+    return e.origin == "generated_unconfirmed" and e.kind == "sin_asignar" and e.method == "heuristica" and not e.locked
+
+
+def propose_entities(user_id, book_id, candidates, run_id=None):
+    """candidates: {key: {'display', 'count', 'writing_id', 'start', 'end', 'quote'}} → cards in the inbox.
+
+    New names become `sin_asignar` cards in the inbox, unconfirmed. A name already proposed only gets its count
+    refreshed (through apply_engine_update: nothing the author touched changes). A proposal whose name is no
+    longer found goes away if the engine may delete it. Returns {'created', 'updated', 'removed', 'dismissed'}.
+    """
+    stats = {"created": 0, "updated": 0, "removed": 0, "dismissed": 0}
+    known = known_keys(book_id)
+    open_props = {fold_key(e.name): e for e in AtlasEntity.query.filter_by(book_id=book_id).all() if _is_name_proposal(e)}
+    for key, c in candidates.items():
+        if key in known:
+            continue
+        if dismissed(book_id, fingerprint("entity", "sin_asignar", key)):
+            stats["dismissed"] += 1
+            continue
+        attrs = {"apariciones": c["count"], "primera": {"writingId": c["writing_id"], "start": c["start"], "end": c["end"],
+                                                         "quote": c["quote"]}}
+        row = open_props.pop(key, None)
+        if row is None:
+            db.session.add(AtlasEntity(user_id=user_id, book_id=book_id, kind="sin_asignar", name=c["display"][:200],
+                                       stage="buzon", attrs=attrs, origin="generated_unconfirmed", method="heuristica",
+                                       locked=False, author_fields=[], sync_state="ok", version=1, run_id=run_id))
+            stats["created"] += 1
+        else:
+            applied, _ = atlas_store.apply_engine_update(row, {"attrs": attrs, "run_id": run_id})
+            stats["updated"] += bool(applied)
+    for row in open_props.values():
+        if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
+            db.session.delete(row)
+            stats["removed"] += 1
+    db.session.flush()
+    return stats
+
+
+def sync_findings(user_id, book_id, codes, proposals, run_id=None):
+    """Make the open findings of these `codes` match `proposals` ([{code, severity, method, area, message,
+    entity_ids, evidence, fingerprint}]). Dismissed ones stay away; a postponed one keeps its status."""
+    wanted = {}
+    for p in proposals:
+        th = evidence_hash(p.get("evidence"))
+        if dismissed(book_id, p["fingerprint"], th):
+            continue
+        wanted[p["fingerprint"]] = p
+    existing = {f.fingerprint: f for f in AtlasFinding.query.filter(AtlasFinding.book_id == book_id, AtlasFinding.code.in_(codes)).all()}
+    for fp, p in wanted.items():
+        row = existing.pop(fp, None)
+        if row is None:
+            other = AtlasFinding.query.filter_by(book_id=book_id, fingerprint=fp).first()
+            if other is not None:  # the same fingerprint under another code: leave it
+                continue
+            db.session.add(AtlasFinding(user_id=user_id, book_id=book_id, code=p["code"], severity=p["severity"],
+                                        method=p["method"], area=p.get("area"), message=p["message"],
+                                        entity_ids=p.get("entity_ids") or [], evidence=p.get("evidence") or [],
+                                        fingerprint=fp, status="nuevo", run_id=run_id))
+        else:
+            row.message, row.evidence, row.entity_ids, row.run_id = p["message"], p.get("evidence") or [], p.get("entity_ids") or [], run_id
+    for row in existing.values():
+        db.session.delete(row)
+    db.session.flush()

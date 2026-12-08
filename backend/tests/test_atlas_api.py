@@ -155,7 +155,7 @@ def test_lock_and_unlock(c, book):
 def test_alias_is_folded_and_a_clash_is_409_without_merging(c, book):
     ana = ent(c, book, "Ana María")
     out = data(c.post(ANA, f"{base(book)}/entities/{ana['id']}/aliases", json={"form": "  La   NIÑA Ánima "}), 201)
-    assert [(a["form"], a["folded"]) for a in out["aliases"]] == [("La   NIÑA Ánima", "la nina anima")]
+    assert [(a["form"], a["folded"]) for a in out["aliases"]] == [("La   NIÑA Ánima", "la niña anima")]
     err(c.post(ANA, f"{base(book)}/entities/{ana['id']}/aliases", json={"form": "ana maría"}), 409)  # its own name
     beto = ent(c, book, "Beto")
     clash = err(c.post(ANA, f"{base(book)}/entities/{beto['id']}/aliases", json={"form": "la niña ánima"}), 409)
@@ -179,7 +179,7 @@ def test_merge_moves_everything_and_undo_brings_it_back(app, c, book):
     r3 = data(c.post(ANA, base(book) + "/relations", json={"sourceId": anita["id"], "targetId": lima["id"], "type": "afecto"}), 201)
     r4 = data(c.post(ANA, base(book) + "/relations", json={"sourceId": anita["id"], "targetId": ana["id"], "type": "parentesco"}), 201)
     kept = data(c.post(ANA, base(book) + "/entities/merge", json={"keep_id": ana["id"], "merge_ids": [anita["id"]]}))
-    assert sorted(a["folded"] for a in kept["aliases"]) == ["anita", "la nina"]
+    assert sorted(a["folded"] for a in kept["aliases"]) == ["anita", "la niña"]
     err(c.get(ANA, f"{base(book)}/entities/{anita['id']}"), 404)
     rels = {r["id"]: r for r in data(c.get(ANA, base(book) + "/relations"))["relations"]}
     assert set(rels) == {r1["id"], r3["id"]}               # r2 duplicated r1, r4 became a loop
@@ -189,7 +189,7 @@ def test_merge_moves_everything_and_undo_brings_it_back(app, c, book):
     assert merge_change["action"] == "merge"
     data(c.post(ANA, f"{base(book)}/changes/{merge_change['id']}/undo"))
     back = data(c.get(ANA, f"{base(book)}/entities/{anita['id']}"))
-    assert [a["folded"] for a in back["aliases"]] == ["la nina"]
+    assert [a["folded"] for a in back["aliases"]] == ["la niña"]
     assert data(c.get(ANA, f"{base(book)}/entities/{ana['id']}"))["aliases"] == []
     rels = {r["id"]: r for r in data(c.get(ANA, base(book) + "/relations"))["relations"]}
     assert set(rels) == {r1["id"], r2["id"], r3["id"], r4["id"]}

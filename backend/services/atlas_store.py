@@ -22,7 +22,6 @@ The allowed values (kind, stage, origin, sync_state, type, rel…) come from ser
 import hashlib
 import json
 import re
-import unicodedata
 
 from sqlalchemy import func, or_
 
@@ -31,6 +30,7 @@ from atlas_models import (AtlasAlias, AtlasChange, AtlasDismissal, AtlasEntity, 
 from models import _now, db
 from services.atlas import vocab
 from services.atlas.schema import parse_date
+from services.atlas.text import fold_key
 from services.serializers import iso
 
 MAX_NAME = 200
@@ -60,7 +60,7 @@ class AtlasError(Exception):
 
 
 NOT_FOUND = {"entity": "Ficha no encontrada.", "relation": "Relación no encontrada.", "order": "Orden no encontrado.",
-             "alias": "Alias no encontrado.", "change": "Cambio no encontrado."}
+             "alias": "Alias no encontrado.", "change": "Cambio no encontrado.", "finding": "Hallazgo no encontrado."}
 
 
 def _not_found(what="entity"):
@@ -71,10 +71,8 @@ def _not_found(what="entity"):
 
 
 def fold(text):
-    """Lowercase, no accents, trimmed, single spaces: «  María  JOSÉ » -> «maria jose»."""
-    s = unicodedata.normalize("NFKD", str(text or ""))
-    s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    return re.sub(r"\s+", " ", s).strip().lower()
+    """Lowercase, no accents (ñ kept), trimmed, single spaces: «  María  JOSÉ » -> «maria jose»."""
+    return fold_key(text)
 
 
 def pick(data, *keys, default=None):
@@ -824,6 +822,8 @@ def undo_change(user, book, change_id):
     if later:
         raise AtlasError("Solo se puede deshacer el último cambio de esta ficha o relación. Deshaz primero los posteriores.", 409)
     model = MODELS.get(c.target)
+    if model is None:
+        raise AtlasError("Ese cambio no se puede deshacer.", 409)
     b, a = c.before or {}, c.after or {}
     if c.action == "create":
         row = db.session.get(model, c.target_id)
@@ -923,3 +923,47 @@ def _undo_merge(b):
         mn = db.session.get(AtlasMention, mid)
         if mn is not None:
             mn.entity_id, mn.alias_id = entity_id, alias_id
+
+
+# ── findings (the tray) ─────────────────────────────────────────────────────
+
+
+def finding_dict(f):
+    return {"id": f.id, "bookId": f.book_id, "code": f.code, "severity": f.severity, "method": f.method,
+            "methodLabel": vocab.label("method", f.method) if f.method else "", "area": f.area, "message": f.message,
+            "entityIds": f.entity_ids or [], "evidence": f.evidence or [], "status": f.status, "createdAt": iso(f.created_at)}
+
+
+def list_findings(user, book, args):
+    q = AtlasFinding.query.filter_by(user_id=user.id, book_id=book.id)
+    status = args.get("status")
+    if status:
+        q = q.filter_by(status=_choice(status, "finding_status", "el estado"))
+    if args.get("code"):
+        q = q.filter_by(code=args.get("code"))
+    return [finding_dict(f) for f in q.order_by(AtlasFinding.id).all()]
+
+
+def finding_action(user, book, finding_id, action):
+    """postpone (stays, marked pospuesto), accept (seen and agreed: it leaves the tray) or dismiss (it leaves
+    and does not come back while the quoted passage stays the same)."""
+    from services.atlas.reconcile import evidence_hash
+
+    f = _get(AtlasFinding, user, book, finding_id, "finding")
+    snap = {"code": f.code, "fingerprint": f.fingerprint, "status": f.status}
+    if action == "postpone":
+        f.status = "pospuesto"
+        _log(user, book, "finding", f.id, "postpone", snap, {"status": "pospuesto"})
+        db.session.commit()
+        return finding_dict(f)
+    if action == "dismiss":
+        th = evidence_hash(f.evidence)
+        d = AtlasDismissal.query.filter_by(book_id=book.id, fingerprint=f.fingerprint).first()
+        if d is None:
+            db.session.add(AtlasDismissal(user_id=user.id, book_id=book.id, fingerprint=f.fingerprint, kind=f.code, text_hash=th))
+        elif d.text_hash is not None:
+            d.text_hash = th  # dismissed again over the new passage
+    _log(user, book, "finding", f.id, action, snap, None)
+    db.session.delete(f)
+    db.session.commit()
+    return {"id": f.id, "deleted": True}

@@ -220,3 +220,79 @@ def list_changes(user, book):
 @_book_route
 def undo(user, book, change_id):
     return ok(store.undo_change(user, book, change_id))
+
+
+# ── analysis (Fase 3) ───────────────────────────────────────────────────────
+
+
+@bp.record_once
+def _start_background(state):
+    from services import atlas_runner
+
+    atlas_runner.start_background(state.app)
+
+
+@bp.post(BASE + "/analyze")
+@_book_route
+def analyze(user, book):
+    from services import atlas_runner
+
+    run = atlas_runner.enqueue(user.id, book.id, "manual")
+    run = atlas_runner.step(run)
+    return ok(atlas_runner.run_dict(run), 202 if run.status in atlas_runner.ACTIVE else 200)
+
+
+@bp.get("/api/atlas/runs/<int:run_id>")
+def get_run(run_id):
+    """Polling the progress also moves the work on."""
+    from atlas_models import AtlasRun
+    from services import atlas_runner
+
+    user = current_user()
+    run = AtlasRun.query.filter_by(id=run_id, user_id=user.id).first()
+    if not run:
+        return fail("Análisis no encontrado.", 404)
+    run = atlas_runner.step(run)
+    return ok(atlas_runner.run_dict(run))
+
+
+@bp.get(BASE + "/footprint")
+@_book_route
+def footprint(user, book):
+    from services import atlas_runner
+
+    return ok(atlas_runner.footprint(user.id, book.id))
+
+
+@bp.get("/api/atlas/writings/<int:writing_id>/drawer")
+def drawer(writing_id):
+    """The cards one chapter names, for the writing machine's drawer. ?book= picks the book (default: its own)."""
+    from services import atlas_runner
+
+    user = current_user()
+    w = studio_access.writing_for(user, writing_id)
+    if not w:
+        return fail("Escrito no encontrado.", 404)
+    book_id = request.args.get("book") or w.category_id
+    book = studio_access.book_for(user, book_id) if book_id else None
+    if not book:
+        return ok({"bookId": None, "writingId": w.id, "entities": [], "seeds": []})
+    return ok(atlas_runner.drawer(user.id, book.id, w.id))
+
+
+@bp.get(BASE + "/findings")
+@_book_route
+def list_findings(user, book):
+    return ok({"findings": store.list_findings(user, book, request.args)})
+
+
+def _finding_route(action):
+    def handler(user, book, finding_id):
+        return ok(store.finding_action(user, book, finding_id, action))
+
+    handler.__name__ = f"finding_{action}"
+    bp.post(f"{BASE}/findings/<int:finding_id>/{action}")(_book_route(handler))
+
+
+for _action in ("accept", "postpone", "dismiss"):
+    _finding_route(_action)
