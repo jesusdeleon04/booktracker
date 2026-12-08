@@ -153,6 +153,12 @@ def _candidates(run, deadline):
         cands = {k: {"display": v[0], "count": v[1], "writing_id": v[2], "start": v[3], "end": v[4], "quote": v[5]}
                  for k, v in scope["cand"].items() if v[1] >= MIN_CANDIDATE_COUNT}
         scope["stats"]["names"] = reconcile.propose_entities(run.user_id, run.book_id, cands, run.id)
+        if poems:  # verse has few names: recurring images are its signal (services/atlas/motifs.py)
+            from services.atlas import motifs
+
+            texts = [{"writing_id": wid, "text": source.chapter_text(run.user_id, wid) or ""} for wid in all_ids if wid in poems]
+            found = motifs.recurring_motifs(texts, reconcile.known_keys(run.book_id, skip_proposals=False) - reconcile.motif_keys(run.book_id))
+            scope["stats"]["motivos"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id)
         scope["cand"] = {}
         forms_hash = _forms_hash(_forms(run.book_id))
         if forms_hash != scope["forms"]:  # new names: every writing has to be read for them

@@ -208,7 +208,7 @@ def concentration(counts):
     return round(1 - h / math.log(k), 4)
 
 
-def resonances(chapters, presence, cap_per_kind=300):
+def resonances(chapters, presence, cap_per_kind=300, min_gap=2):
     """Arcs between successive chapters that share a card.
 
     chapters: [{'index', 'words'}] in reading order; presence: {entity_id: {'kind', 'origin', 'counts': [...]}}.
@@ -221,7 +221,7 @@ def resonances(chapters, presence, cap_per_kind=300):
     for eid, info in presence.items():
         idx = [i for i, c in enumerate(info["counts"]) if c > 0]
         for a, b in zip(idx, idx[1:]):
-            if b - a < 2:  # neighbours are continuity, not resonance
+            if b - a < min_gap:  # neighbours are continuity, not resonance (in long books)
                 continue
             by_kind[info["kind"]].append({
                 "entity": eid, "kind": info["kind"], "origin": info.get("origin"), "from": a, "to": b, "chapters": b - a,

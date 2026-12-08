@@ -105,7 +105,7 @@ export function CelestialChart({ counts, findings = 0, onOpen }) {
  * The cover of the Atlas, as in the sketches: the work's title and what the Atlas holds, the celestial chart, then
  * the seven category plates, the quick inbox and the reminder of how the Atlas works.
  */
-export default function Cover({ title, counts, findings = 0, inboxCount = 0, analyzed = true, onOpen, onInbox, onAnalyze, onFindings }) {
+export default function Cover({ title, counts, findings = 0, inboxCount = 0, analyzed = true, poetry = null, onOpen, onInbox, onAnalyze, onFindings }) {
   const [note, setNote] = useState('')
   const [sent, setSent] = useState('')
   const send = async (e) => {
@@ -137,7 +137,7 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
             ) : (
               !analyzed && (
                 <button type="button" className="atlas-btn is-primary" onClick={onAnalyze}>
-                  Analizar el libro
+                  Leer libro
                 </button>
               )
             )}
@@ -159,6 +159,7 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
           )
         })}
       </div>
+      {poetry?.isPoetry && <PoemsTable poetry={poetry} />}
       <form className="atlas-inbox" onSubmit={send}>
         <label className="atlas-eyebrow" htmlFor="atlas-inbox">
           Buzón rápido{inboxCount ? ` · ${inboxCount} por ordenar` : ''}
@@ -174,6 +175,32 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
         </p>
       </form>
       <div className="atlas-note">Texto de tu libro → propuestas del Atlas → tu decisión. Lo que edites queda fijo y el Atlas no lo pisa.</div>
+    </section>
+  )
+}
+
+/** The poems of the book measured by rule (GET /poetry): verses, stanzas, dominant measure and form. */
+export function PoemsTable({ poetry }) {
+  return (
+    <section className="atlas-sheet" aria-label="Los poemas">
+      <div className="atlas-eyebrow">Métrica de los poemas</div>
+      <table className="atlas-poems">
+        <thead>
+          <tr><th>Poema</th><th>Versos</th><th>Estrofas</th><th>Medida dominante</th><th>Forma</th></tr>
+        </thead>
+        <tbody>
+          {poetry.poems.map((p) => (
+            <tr key={p.writingId}>
+              <td><b>{p.title || 'Sin título'}</b><small>«{p.firstVerse}»</small></td>
+              <td data-label="Versos">{p.verses}</td>
+              <td data-label="Estrofas">{p.stanzas}</td>
+              <td data-label="Medida">{p.dominant} sílabas <small>{Math.round(p.dominantShare * 100)} % de los versos</small></td>
+              <td data-label="Forma">{p.form}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="atlas-hint"><span className="atlas-pill is-regla">regla</span> {poetry.note}</p>
     </section>
   )
 }
