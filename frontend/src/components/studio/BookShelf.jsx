@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { FileUp, Plus } from 'lucide-react'
 import { SPINE_INK, finishOf, perShelf, spineHeight, spineScale, spineText, spineThickness, thumbUrl, toShelves } from '../../lib/shelf'
-import { shelf as copy } from '../../lib/copy'
+import { importDoc, shelf as copy } from '../../lib/copy'
 import './shelf.css'
 
 export const LOOSE = 'loose'
@@ -104,7 +104,7 @@ function Lamp() {
  * «Mis libros»: wooden shelves with real books. Picking a book filters the Studio by it; picking it again
  * (or «Todos») clears the filter. `selected` is null | 'loose' | a book id.
  */
-export default function BookShelf({ books, looseCount, totalCount, selected, onSelect, onCreate, onManage }) {
+export default function BookShelf({ books, looseCount, totalCount, selected, onSelect, onCreate, onManage, onImport }) {
   const rootRef = useRef(null)
   const [width, setWidth] = useState(1000)
   const [adding, setAdding] = useState(false)
@@ -191,6 +191,11 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
           {onManage && (
             <button type="button" className="btn btn-sm" onClick={onManage}>
               Libros
+            </button>
+          )}
+          {onImport && (
+            <button type="button" className="btn btn-sm" onClick={onImport}>
+              <FileUp size={14} aria-hidden="true" /> {importDoc.button}
             </button>
           )}
           <button type="button" className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>

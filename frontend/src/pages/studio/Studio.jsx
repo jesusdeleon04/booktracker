@@ -9,6 +9,7 @@ import WritingCard from '../../components/studio/WritingCard'
 const PublishDialog = lazy(() => import('../../components/social/PublishDialog'))
 import CoverPicker from '../../components/studio/CoverPicker'
 import BookManager from '../../components/studio/BookManager'
+import ImportDialog from '../../components/studio/ImportDialog'
 import BookShelf from '../../components/studio/BookShelf'
 import ChapterList, { readBookView, saveBookView } from '../../components/studio/ChapterList'
 import BookLook from '../../components/studio/BookLook'
@@ -19,7 +20,7 @@ import TrashDialog from '../../components/studio/TrashDialog'
 import { trash as trashCopy } from '../../lib/copy'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
 import { fold } from '../../lib/match'
-import { shelf as shelfCopy, studio as copy } from '../../lib/copy'
+import { importDoc as importCopy, shelf as shelfCopy, studio as copy } from '../../lib/copy'
 
 const SORTS = {
   updated: { label: 'Última modificación', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
@@ -74,6 +75,7 @@ export default function Studio() {
   const [sort, setSortState] = useState(readSort)
   const [bookView, setBookViewState] = useState(readBookView)
   const [managerOpen, setManagerOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [lookFor, setLookFor] = useState(null)
   const [coverFor, setCoverFor] = useState(null)
   const [publishFor, setPublishFor] = useState(null)
@@ -209,6 +211,7 @@ export default function Studio() {
         onSelect={setCat}
         onCreate={(name) => createCategory(name)}
         onManage={() => setManagerOpen(true)}
+        onImport={() => setImportOpen(true)}
       />
 
       {chosenBook && writings.length > 0 && (
@@ -329,6 +332,16 @@ export default function Studio() {
       )}
 
       <BookManager open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        books={categories}
+        onDone={async (result) => {
+          await load({ quiet: true })
+          setCat(result.bookId)
+          toast(importCopy.done(result.created, result.name), { tone: 'success' })
+        }}
+      />
       <BookLook open={lookFor !== null} onClose={() => setLookFor(null)} bookId={lookFor} />
       {social && publishFor && (
         <Suspense fallback={null}>

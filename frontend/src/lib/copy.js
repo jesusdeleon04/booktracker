@@ -924,3 +924,23 @@ export const verse = {
   busy: 'Midiendo…',
   local: 'Medida por reglas en este dispositivo. Nada cambia en tu texto.',
 }
+
+export const importDoc = {
+  button: 'Importar documento',
+  title: 'Importar documento',
+  intro: 'Trae un .docx, .pdf o .epub como capítulos de un libro. Tu texto llega tal cual; nada se guarda hasta que pulses «Importar».',
+  choose: 'Elegir archivo',
+  another: 'Elegir otro',
+  into: 'Dónde va',
+  newBook: 'Un libro nuevo',
+  name: 'Nombre del libro',
+  split: 'Cómo dividirlo',
+  modes: { titulos: 'Por títulos', paginas: 'Por saltos de página', uno: 'Todo en un capítulo' },
+  lines: 'Líneas del PDF',
+  prose: 'Prosa: unir en párrafos',
+  verses: 'Verso: respetar cada línea',
+  confirm: 'Importar',
+  words: (n) => `${n} ${n === 1 ? 'palabra' : 'palabras'}`,
+  total: (chapters, words) => `${chapters} ${chapters === 1 ? 'capítulo' : 'capítulos'} · ${words} palabras`,
+  done: (n, book) => `${n === 1 ? 'Un capítulo importado' : `${n} capítulos importados`} en «${book}».`,
+}

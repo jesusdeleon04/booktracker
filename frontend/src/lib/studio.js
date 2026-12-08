@@ -2,6 +2,21 @@
 import { api, ApiError, authHeaders } from './api'
 import { plainText } from './studioBlocks'
 
+async function sendDocument(url, file, options = {}) {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  Object.entries(options).forEach(([k, v]) => v && form.append(k, v))
+  let res
+  try {
+    res = await fetch(url, { method: 'POST', body: form, headers: authHeaders() })
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor para leer el documento.', 0)
+  }
+  const payload = await res.json().catch(() => null)
+  if (!res.ok || payload?.ok === false) throw new ApiError(payload?.error || `Error ${res.status}`, res.status, payload)
+  return payload.data
+}
+
 export const studioApi = {
   overview: () => api.get('/studio'),
   get: (id) => api.get(`/studio/writings/${id}`),
@@ -26,6 +41,8 @@ export const studioApi = {
     return api.del(`/studio/books/${id}${qs ? `?${qs}` : ''}`)
   },
   writingBooks: (id) => api.get(`/studio/writings/${id}/books`),
+  importPreview: (file, options) => sendDocument('/api/studio/import/preview', file, options),
+  importDocument: (file, options) => sendDocument('/api/studio/import', file, options),
   images: () => api.get('/studio/images'),
   deleteImage: (id, force = false) => api.del(`/studio/images/${id}${force ? '?force=1' : ''}`),
   async uploadImage(blob, { width, height, name = 'portada' } = {}) {

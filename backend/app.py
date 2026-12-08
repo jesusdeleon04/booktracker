@@ -19,7 +19,7 @@ import config  # noqa: E402
 from models import db  # noqa: E402
 from services import signals as activity  # noqa: E402
 from services import schema_guard  # noqa: E402
-from routes import atlas, book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books, studio_versions  # noqa: E402
+from routes import atlas, book_files, book_gifts, book_publications, discover, letters, library, poetry, profile, publications, signals, social, studio, studio_audio, studio_books, studio_import, studio_versions  # noqa: E402
 
 
 def _add_missing_columns():
@@ -93,6 +93,7 @@ def create_app(database_url=None):
     app.register_blueprint(studio.bp)
     app.register_blueprint(studio_audio.bp)
     app.register_blueprint(studio_books.bp)
+    app.register_blueprint(studio_import.bp)
     app.register_blueprint(studio_versions.bp)
     app.register_blueprint(poetry.bp)
     app.register_blueprint(social.bp)
