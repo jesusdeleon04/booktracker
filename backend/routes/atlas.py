@@ -317,3 +317,14 @@ def resonances(user, book):
     kinds = [k for k in (request.args.get("kinds") or "").split(",") if k]
     return ok(atlas_graph.resonances_payload(user.id, book.id, request.args.get("color") or "categoria", kinds or None,
                                              request.args.get("origin") or None))
+
+
+# ── dual chronology (Fase 5) ────────────────────────────────────────────────
+
+
+@bp.get(BASE + "/timeline")
+@_book_route
+def timeline(user, book):
+    from services import atlas_timeline
+
+    return ok(atlas_timeline.timeline_payload(user.id, book.id))

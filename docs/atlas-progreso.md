@@ -14,7 +14,8 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | 1 | Esquema (11 tablas `atlas_*`), `vocab.json`, migración `20261218120000_atlas.sql` (sin aplicar), contrato §4–§5 | `c59941a` | 357 pasan, 6 omitidos |
 | 2 | API de fichas, alias, relaciones, orden, historial y soberanía del autor (`services/atlas_store.py`, `routes/atlas.py`) | `8f230ce` | 383 pasan, 6 omitidos |
 | 3 | Lectura del libro, menciones, cola por tramos, reconciliador, huella, cajón, bandeja de hallazgos | `c0915df` | 400 pasan, 6 omitidos (4 min 40 s) |
-| 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | este commit (ver `git log`) | 411 pasan, 6 omitidos (4 min 40 s) |
+| 4 | Grafo y equivalencias: coaparición G², causales, posibles alias con union-find restringido, puentes, k-cores, desapariciones, Resonancias | `4eb2a2c` | 411 pasan, 6 omitidos (4 min 40 s) |
+| 5 | Cronología dual: orden del relato y de la historia, STN, contradicciones explicadas, Hasse, capas y carriles | ver `git log` | 428 pasan, 6 omitidos (5 min 49 s, junto con la Fase 6) |
 
 **Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
 
@@ -52,3 +53,16 @@ Desviaciones:
 - Nunca se fusiona nada solo: las equivalencias son hallazgos `posible_alias`; la fusión la hace el autor con la API de la Fase 2.
 - La regla de nombres por pares se salta en libros con más de 1.500 fichas de un mismo tipo (es cuadrática); la aposición sigue funcionando.
 - `origin=mine` en Resonancias deja fuera lo no confirmado (para el filtro «Solo lo mío y confirmado»).
+
+## Fase 5 · Cronología dual
+
+Archivos nuevos:
+- `backend/services/atlas/chronology.py` — puro: traduce antes/simultáneo/durante/solapa (subconjunto convexo de Allen) a la STN del laboratorio (`timeline._negative_cycle`, importada, sin tocar `timeline.py`); hipótesis débil «la historia sigue al relato»; reglas del texto («al día siguiente», «tres meses después», «años antes», «recordó», pluscuamperfecto, «en 1931»); contradicciones por ciclo negativo explicadas con la cita de cada restricción; nunca aparta sola una restricción del autor; `cycle_group` = bucle intencional; reducción transitiva (Hasse), capas por camino más largo y carriles. Las disyunciones no se representan y el resultado lo dice.
+- `backend/services/atlas_timeline.py` — reúne hitos (posición en el relato por su primera mención o `attrs.relato`, fecha del autor en `attrs.fecha`) y restricciones (`atlas_order` + reglas del texto, calculadas al pedirlas, nunca guardadas); etapa `timeline` del análisis con hallazgos `contradiccion_temporal`.
+- `backend/tests/test_atlas_timeline.py` (9 tests: ciclos explicados con citas, el autor nunca apartado solo en 150 casos aleatorios, reducción transitiva = definición en 200 DAG aleatorios, capas y carriles, analepsis y tiempo relativo en texto de prueba, endpoint).
+
+Archivos cambiados: `backend/services/atlas_runner.py` (etapa `timeline`), `backend/routes/atlas.py` (`GET /timeline`).
+
+Desviaciones:
+- Las restricciones que salen de reglas del texto se muestran (con cita y método) pero no se guardan en `atlas_order`: el autor las hace suyas creando la restricción (o arrastrando en la vista de la Fase 8).
+- Ante empate entre restricciones igual de débiles, se aparta la de identificador mayor: el resultado es el mismo en cada ejecución (la primera versión dependía del orden de un conjunto y falló una vez en la suite completa; corregido y probado con tres semillas de hash).
