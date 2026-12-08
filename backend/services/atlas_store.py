@@ -27,7 +27,7 @@ from sqlalchemy import func, or_
 
 from atlas_models import (AtlasAlias, AtlasChange, AtlasDismissal, AtlasEntity, AtlasEvidence, AtlasFinding,
                           AtlasMention, AtlasOrder, AtlasRelation, AtlasRun)
-from models import _now, db
+from models import StudioAudio, StudioImage, _now, db
 from services.atlas import vocab
 from services.atlas.schema import parse_date
 from services.atlas.text import fold_key
@@ -35,6 +35,8 @@ from services.serializers import iso
 
 MAX_NAME = 200
 MAX_NOTES = 20000
+INBOX_TITLE = 80  # a longer quick note is named after its first line
+MAX_MEDIA = 8
 MAX_ATTRS_BYTES = 8 * 1024
 MAX_LABEL = 200
 MAX_CYCLE_GROUP = 40
@@ -381,9 +383,41 @@ def create_entity(user, book, data, stage=None, kind=None):
 
 
 def inbox(user, book, data):
-    """Buzón rápido: a free note, to be sorted later."""
-    text = pick(data, "text", "name")
-    return create_entity(user, book, {"name": text, "notes": pick(data, "notes")}, stage="buzon", kind="sin_asignar")
+    """Buzón rápido: a free note (long text, photos, audios), to be sorted later.
+
+    A short single line is the card's name, as always. Anything longer is kept whole, verbatim, in the notes and the
+    card is named after its first line."""
+    text = _text(pick(data, "text", "name"), "la nota", MAX_NOTES) or ""
+    media = _media(user, pick(data, "attachments"))
+    notes = pick(data, "notes")
+    name = text
+    if not text:
+        if not media:
+            raise AtlasError("Falta la nota.")
+        name = "Foto" if media[0]["type"] == "imagen" else "Nota de voz"
+    elif len(text) > INBOX_TITLE or "\n" in text:
+        first = text.split("\n")[0].strip()
+        name = first if len(first) <= INBOX_TITLE else first[:INBOX_TITLE].rsplit(" ", 1)[0] + "…"
+        notes = f"{text}\n\n{notes}" if notes else text
+    fields = {"name": name, "notes": notes, "attrs": {"adjuntos": media} if media else None}
+    return create_entity(user, book, fields, stage="buzon", kind="sin_asignar")
+
+
+def _media(user, value):
+    """The photos and audios of a note: references to the author's own Studio library, checked one by one."""
+    if not value:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_MEDIA:
+        raise AtlasError(f"Una nota admite hasta {MAX_MEDIA} fotos o audios.")
+    models = {"imagen": StudioImage, "audio": StudioAudio}
+    out = []
+    for item in value:
+        kind = item.get("type") if isinstance(item, dict) else None
+        token = item.get("token") if isinstance(item, dict) else None
+        if kind not in models or not isinstance(token, str) or not models[kind].query.filter_by(user_id=user.id, token=token).first():
+            raise AtlasError("Uno de los archivos adjuntos no está en tu biblioteca.")
+        out.append({"type": kind, "token": token})
+    return out
 
 
 def _alias_conflict(book, kind, folded, exclude_entity=None):

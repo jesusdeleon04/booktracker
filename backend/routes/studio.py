@@ -25,6 +25,7 @@ import config
 from models import BookItem, StudioBook, StudioCategory, StudioImage, Writing, db, WritingSnapshot
 from social_models import BookEdition
 from services import book_copies
+from services.atlas_media import atlas_notes_using
 from services import signals, thumbs
 from services.studio_book import export_books, import_books, shelf
 from services.studio_blocks import clean_rich, count_words, media_tokens, remap_tokens, strip_media
@@ -761,7 +762,7 @@ def delete_image(image_id):
         return fail("Imagen no encontrada.", 404)
     covers = trash.everything().filter_by(user_id=user.id, cover_image_id=img.id).count()
     placed = trash.everything().filter(Writing.user_id == user.id, Writing.content.contains(f"[[imagen:{img.token}")).count() if img.token else 0
-    in_use = covers + placed
+    in_use = covers + placed + (atlas_notes_using(user.id, img.token) if img.token else 0)
     if in_use and not request.args.get("force"):
         return fail(f"Esta imagen se usa en {in_use} escrito(s).", 409, usedBy=in_use)
     Writing.query.filter_by(user_id=user.id, cover_image_id=img.id).update({"cover_image_id": None})

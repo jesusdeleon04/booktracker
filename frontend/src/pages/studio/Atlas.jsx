@@ -166,8 +166,8 @@ export default function Atlas() {
                 <Cover title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
                   analyzed={!!summary?.analyzed} poetry={poetry} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
                   onOpen={(c) => nav(c.view === 'lista' ? `${base}/fichas?cat=${c.key}` : `${base}/${c.view}`)}
-                  onInbox={async (text) => {
-                    await atlasApi.inbox(bookId, text)
+                  onInbox={async (text, media) => {
+                    await atlasApi.inbox(bookId, text, media)
                     load()
                   }} />
               </div>
