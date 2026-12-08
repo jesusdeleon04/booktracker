@@ -278,6 +278,19 @@ def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=N
     arcs = network.resonances([{"index": c["index"], "words": c["words"]} for c in chapters], presence)
     for a in arcs:
         a["name"] = entities[a["entity"]].name
+    # Fase 10: echoes the local model found between two chapters (only when the ML worker ran)
+    col = {c["writing_id"]: i for i, c in enumerate(chapters)}
+    if origin in (None, "generated_unconfirmed") and (not kinds or "eco" in kinds):
+        from atlas_models import AtlasFinding
+
+        for f in AtlasFinding.query.filter_by(book_id=book_id, code="eco").all():
+            ws = [e.get("writingId") for e in (f.evidence or [])[:2]]
+            if len(ws) == 2 and ws[0] in col and ws[1] in col and col[ws[0]] != col[ws[1]]:
+                lo, hi = sorted((col[ws[0]], col[ws[1]]))
+                arcs.append({"entity": None, "kind": "eco", "origin": "generated_unconfirmed", "from": lo, "to": hi, "chapters": hi - lo,
+                             "words": sum(c["words"] for c in chapters[lo + 1:hi]), "intensity": 1, "name": "eco del modelo",
+                             "method": "modelo", "findingId": f.id})
+    for a in arcs:
         a["color"] = a["kind"] if color != "distancia" else ("cerca" if a["chapters"] <= 3 else "media" if a["chapters"] <= 10 else "lejos")
     return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "words": c["words"]} for c in chapters],
             "arcs": arcs, "color": "distancia" if color == "distancia" else "categoria"}

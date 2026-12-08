@@ -22,9 +22,10 @@ Registro de la ejecución del plan técnico («Plan técnico del Atlas narrativo
 | P3 | Pestaña «Verso», cómputo al margen, worker | `4fddc76` | vitest completo: 271 de 272 en la ejecución con carga (1 tiempo agotado en workshop.test.jsx, que pasa 10/10 al repetirlo solo); build de Vite correcto |
 | 7 | Base de la interfaz del Atlas: ruta, observatorio, portada celeste, buzón, fichas, bandejas | `4920fc8` | vitest completo: 278 de 278; build correcto; pytest sin cambios de backend (428) |
 | 8 | Vistas gráficas: constelación, cronología dual, Resonancias | `0a8207a` | vitest completo: 285 de 285; build correcto; capturas a 1280 y 375 px revisadas |
-| 9 | Máquina de escribir y taller: cajón del Atlas, saltos con vuelta, puntos por capítulo, avisos al exportar | ver `git log` | pytest: 428 pasan, 6 omitidos; vitest: 290 de 290; build correcto |
+| 9 | Máquina de escribir y taller: cajón del Atlas, saltos con vuelta, puntos por capítulo, avisos al exportar | `3c3c87a` | pytest: 428 pasan, 6 omitidos; vitest: 290 de 290; build correcto |
+| 10 | ML opcional en un worker aparte (spaCy y ecos de FastEmbed), apagado por defecto | ver `git log` | pytest: 432 pasan, 6 omitidos (4 min 49 s); sin cambios de frontend desde la Fase 9 (vitest 290 de 290) |
 
-**Siguiente fase pendiente:** la que sigue a la última fila de la tabla.
+**Estado:** todas las fases del plan (0–10 y P1–P3) están hechas y commiteadas en la rama. No queda ninguna pendiente; lo que sigue es la revisión del autor y la integración en `main` (abajo).
 
 ## Fase 3 · Lectura y menciones
 
@@ -131,3 +132,27 @@ Desviación: no se añadió `d3-force`. El `node_modules` del worktree es un enl
 Desviaciones:
 - El buzón rápido está en el cajón y en la portada del Atlas. La paleta de comandos global (`CommandPalette`) no se tocó, porque no conoce el libro abierto en el editor.
 - «En modo enfoque no aparece nada sin pedirlo» está garantizado por el estado (el cajón y el resaltado empiezan apagados y el botón de vuelta se oculta en modo enfoque) y probado en las piezas (`drawer.test.jsx`). No hay una prueba que monte el editor entero en jsdom.
+
+## Fase 10 · ML opcional
+
+- `backend/services/atlas_ml.py` — nunca lo importa el proceso web. Hace dos cosas: candidatos de spaCy `es_core_news_sm` (PER → personaje, LOC → lugar, al menos 2 apariciones, nunca en poemas) y ecos de FastEmbed, tomados de la capa que ya tenía `themes.py`, como hallazgos `eco`. Todo es `generated_unconfirmed` con método `modelo` y pasa por el reconciliador.
+- `backend/scripts/atlas_ml_worker.py` — el proceso aparte (`--once` o en bucle). Con `ATLAS_ML` distinto de `worker` no hace nada.
+- `backend/services/atlas_runner.py` — con `ATLAS_ML=worker`, el análisis queda marcado (`ml = true`) para que lo complete el worker. El proceso web no hace nada más.
+- `backend/services/atlas_graph.py` — Resonancias incluye los arcos `eco` (método `modelo`) cuando existen.
+- `backend/tests/test_atlas_ml.py` (4 tests): el proceso web, analizando con `ATLAS_ML=worker`, no carga spacy, fastembed ni onnxruntime; sin el worker, el resultado es idéntico con `ATLAS_ML` vacío, `off` o `worker`; el worker, con un modelo simulado, propone a través del reconciliador sin tocar las fichas del autor, y lo descartado no vuelve; el script no hace nada si no se le pide.
+- `docs/atlas-ml-worker.md` explica cómo desplegarlo (≥ 1 GB, proceso en segundo plano). No se desplegó.
+
+## Cómo integrar la rama en `main`
+
+1. Revisar la rama `claude/project-thread-1mw0fg`: `git log main..claude/project-thread-1mw0fg`.
+2. En el checkout principal siguen **sin seguimiento** los archivos del laboratorio: `backend/services/atlas/` (los 7 originales), `backend/routes/atlas_lab.py`, `backend/scripts/atlas_lab.py`, `backend/scripts/atlas_demo.json`, `backend/tests/test_atlas.py` y `docs/atlas-ia-propuesta.md`. La rama los trae idénticos (Fase 0), pero git se negará a fusionar mientras estén ahí sin seguimiento. Hay que retirarlos o moverlos fuera antes del merge. `docs/informe-y-plan.md` no forma parte de la rama.
+3. Fusionar en local (`git merge claude/project-thread-1mw0fg`), y en el checkout principal correr `pytest` en `backend` y `npm test` y `npm run build` en `frontend`.
+4. **Migración de producción** (`supabase/migrations/20261218120000_atlas.sql`): está sin aplicar. Es aditiva y re-ejecutable, con RLS y revoke. Aplicarla solo cuando el autor lo pida, antes de desplegar el código que la usa. Después, `check_schema.py` contra la base debería dar «IGUAL» para esta migración.
+5. Desplegar: un push a `main` despliega solo, así que no hay que hacer push hasta decidirlo. El worker de ML es opcional y aparte.
+
+## Garantías de esta ejecución
+
+- Checkout principal sin cambios: sigue en `main` (`cee83fa`) con los mismos archivos sin seguimiento que al principio.
+- Sin `git push`, sin merge y sin migraciones aplicadas en Supabase ni en producción.
+- Las pruebas usan siempre SQLite temporal, y la revisión visual se hizo con un servidor de prueba sobre una base temporal, nunca con la base real.
+- El texto de los escritos nunca se modifica: el Atlas escribe solo en las tablas `atlas_*` y las pruebas lo comprueban.

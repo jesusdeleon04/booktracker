@@ -57,8 +57,9 @@ def enqueue(user_id, book_id, trigger="manual"):
     run = active_run(book_id)
     if run:
         return run
+    ml = os.environ.get("ATLAS_ML", "off").strip().lower() == "worker"  # Fase 10: a separate worker adds the ML layer
     run = AtlasRun(user_id=user_id, book_id=book_id, status="queued", trigger=trigger, scope={}, progress=0,
-                   stage="plan", ml=False, algo_version=ALGO_VERSION)
+                   stage="plan", ml=ml, algo_version=ALGO_VERSION)
     db.session.add(run)
     try:
         db.session.commit()
