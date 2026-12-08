@@ -211,3 +211,52 @@ Desviaciones:
   - vitest: 301 de 302. El que falla es un test del taller (`workshop.test.jsx`) que agota 5 s bajo carga; aislado pasa 10 de 10, con y sin estos cambios.
   - Build correcto.
 - **Commits**: `6ad9332` (backend) y `d4665b9` (frontend). Sin push y sin tocar Supabase.
+
+## Bloque 2: cronología viva, fichas con descripción y resonancias explicadas (8 de diciembre de 2026)
+
+- **Reproducción.** Un libro narrativo de prueba, de fantasía, en SQLite temporal y servidor aparte. Antes del cambio:
+  - Las 10 propuestas salían como «Sin asignar · buzón», sin motivo. «Orvane Ceth» y «Sienne Vael» se partían en «Ceth» y «Vael», porque la regla salta la primera palabra de cada frase.
+  - Cronología: 0 hitos y 0 órdenes. Nada proponía hitos, y las restricciones del texto solo se calculaban al vuelo, sin guardarse.
+  - Resonancias: 32 arcos, pero las barras no decían de qué capítulo eran y los arcos no se podían consultar.
+- **Fichas.**
+  - `services/atlas/kinds.py` sugiere el tipo por señales que se cuentan:
+    - habla o acción: personaje;
+    - preposición de lugar: lugar;
+    - artículo con terminación abstracta: concepto;
+    - palabra de época: hito;
+    - palabra de institución o de geografía: lugar.
+  - Cada sugerencia declara método, confianza, motivo y cita. Con señal débil, la ficha queda sin asignar y lo dice.
+  - Los nombres que abren frase se encuentran si se repiten o aparecen dentro de una frase. «Ceth» se une a «Orvane Ceth».
+  - Confirmar deja la ficha activa con su tipo. Un descarte se recuerda sea cual sea el tipo.
+  - La lista dice «en N de M escritos».
+- **Cronología.**
+  - Cada frase con una marca de tiempo («al día siguiente», «tres meses después», «años antes», «en 1312», «mientras tanto») propone un hito sin confirmar. Se llama «capítulo · marca», con la frase como cita y su sitio en el relato; hay como máximo 3 por capítulo y 80 por libro.
+  - El orden que dicen esas frases se guarda en `atlas_order` (regla o heurística, con la frase en `note`). Lo que el autor ya dice no se repite. Lo que choca con el autor se aparta y deja un hallazgo. Lo descartado no vuelve.
+  - La vista tiene:
+    - diagnóstico cuando no hay hitos;
+    - relato numerado;
+    - carriles por personaje (los nombrados en la frase de cada hito);
+    - editor de hitos y órdenes: crear, editar nombre, fecha y posición, confirmar, descartar, borrar, cambiar la relación, distancias y ciclo.
+- **Resonancias.**
+  - Cada barra es un capítulo numerado, y su largo son sus palabras; la leyenda lo dice en pantalla. Los filtros tienen nombre.
+  - Al tocar una barra se ven sus palabras, sus fichas y sus arcos.
+  - Al tocar un arco (`GET /resonances/arc`) se ve:
+    - qué capítulos une;
+    - la distancia en capítulos y en palabras;
+    - la intensidad y el umbral;
+    - el criterio, en una plantilla con los números;
+    - las citas reales de cada extremo.
+  - A 375 px funciona como lista con el mismo panel.
+- **Después del cambio**, en el mismo libro:
+  - 9 propuestas con tipo: 2 personajes, 5 lugares y 2 conceptos, cada uno con motivo y cita.
+  - 5 hitos y 3 órdenes guardados.
+  - Los arcos se pueden consultar con su detalle.
+- **Pruebas.**
+  - Nuevas: `backend/tests/test_atlas_narrative.py` (7; 6 fallaban sin el cambio) y `frontend/src/lib/atlas/__tests__/narrative.test.jsx` (10; 8 fallaban).
+  - Se ajustaron dos expectativas antiguas al comportamiento pedido: Macondo ahora sale «lugar sugerido» en vez de sin asignar, y el orden «al día siguiente» se guarda en `atlas_order` en vez de calcularse al vuelo.
+  - pytest completo: 458 pasan y 6 se omiten. vitest: 312 de 312. Build correcto.
+- **Fuera de este bloque:**
+  - Los ciclos intencionales no se detectan por regla; el autor los marca con «Ciclo» en el editor.
+  - Con más de 2.000 arcos el dibujo es una imagen y los arcos no se pueden tocar, pero la lista sí.
+  - La versión del algoritmo pasa a 7.0, así que el próximo «Leer libro» relee todo el libro una vez.
+- **Commits**: `022a0be` (backend) y `fca91b7` (frontend). Sin push y sin tocar Supabase; no hace falta ninguna migración, porque `atlas_order` ya existía.
