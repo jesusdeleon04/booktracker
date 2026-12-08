@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ARC_COLORS, dualTimelineLayout, forceLayout, resonanceLayout } from '../../lib/atlas/geometry'
+import { ARC_COLORS, dualTimelineLayout, forceLayout, personLanesLayout, resonanceLayout } from '../../lib/atlas/geometry'
 import { label, values } from '../../lib/atlas/vocab'
 import { REL_COLOR, kindLabel } from './Cards'
 import { Method, OriginTag } from './Origin'
@@ -267,6 +267,13 @@ const REL_LABEL = { antes: 'antes', simultaneo: 'a la vez', durante: 'durante', 
  */
 export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
   const lay = useMemo(() => dualTimelineLayout(timeline, { width: W }), [timeline])
+  const [mode, setMode] = useState('orden')
+  const people = timeline?.lanes?.people || []
+  const byPerson = useMemo(() => personLanesLayout(timeline, lay.story), [timeline, lay])
+  const byLanes = mode === 'personaje' && people.length > 0
+  const height = byLanes ? Math.max(lay.height, byPerson.height) : lay.height
+  const told = timeline?.narrative || []
+  const fit = Math.max(6, Math.floor((W - 80) / Math.max(1, told.length) / 6.6))
   const [drag, setDrag] = useState(null)
   const [pending, setPending] = useState(null)
   const conflict = new Set((timeline?.contradictions || []).flatMap((k) => k.constraints.map((c) => String(c.id))))
@@ -289,9 +296,45 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
       </g>
     )
   }
+  if (!told.length) {
+    const d = timeline?.diagnostic
+    return (
+      <div className="atlas-diagnostic" role="status">
+        <p style={{ margin: 0 }}>Aún no hay hitos que ordenar.</p>
+        {d && (
+          <ul>
+            <li>{d.chapters} capítulo{d.chapters === 1 ? '' : 's'} de prosa leído{d.chapters === 1 ? '' : 's'} · {d.marks} marca{d.marks === 1 ? '' : 's'} de tiempo encontrada{d.marks === 1 ? '' : 's'} · {d.milestones} hito{d.milestones === 1 ? '' : 's'} · {d.stored} orden{d.stored === 1 ? '' : 'es'} guardado{d.stored === 1 ? '' : 's'}</li>
+            <li>Regla: cada {d.rule} es un hito propuesto (hasta {d.maxPerChapter} por capítulo).</li>
+          </ul>
+        )}
+        <p className="atlas-hint">Pulsa «Leer libro» o crea tu primer hito aquí abajo.</p>
+      </div>
+    )
+  }
+  const storyCart = (id, p, key) => (
+    <g key={key} className="atlas-node" tabIndex={0} role="button" aria-label={name(id)}
+      onPointerDown={() => setDrag(String(id))}
+      onPointerUp={() => {
+        if (drag && drag !== String(id)) setPending({ a: Number(drag), b: Number(id) })
+        setDrag(null)
+      }}>
+      {inLoop.has(Number(id)) && <ellipse cx={p.x} cy={p.y} rx={86} ry={24} className="atlas-loop" />}
+      {cart(id, p, inConflict.has(Number(id)) ? 'is-conflict' : 'is-c')}
+    </g>
+  )
   return (
     <figure className="atlas-figure">
-      <svg viewBox={`0 0 ${W} ${lay.height}`} className="atlas-drawing" role="img" aria-label="Cronología: relato arriba, historia abajo">
+      {people.length > 0 && (
+        <div className="atlas-actions" style={{ marginTop: 0 }}>
+          <span className="atlas-eyebrow">Carriles</span>
+          <div className="atlas-seg is-solid" role="group" aria-label="Carriles" style={{ margin: 0 }}>
+            {[['orden', 'Por orden'], ['personaje', 'Por personaje']].map(([k, t]) => (
+              <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{t}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      <svg viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Cronología: relato arriba, historia abajo${byLanes ? ', un carril por personaje' : ''}`}>
         <defs>
           <marker id="atlas-arrow-t" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ece8dc" /></marker>
         </defs>
@@ -300,27 +343,35 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
         <text x="14" y="20" className="atlas-axis">RELATO · ORDEN EN EL LIBRO</text>
         <text x="14" y="110" className="atlas-axis">HISTORIA · ORDEN EN EL TIEMPO</text>
         <line x1="30" x2={W - 30} y1={45} y2={45} className="atlas-baseline" />
-        {Object.entries(lay.told).map(([id, p]) => lay.story[id] && <line key={`j${id}`} x1={p.x} y1={p.y} x2={lay.story[id].x} y2={lay.story[id].y} className="atlas-join" />)}
-        {(timeline?.story?.hasse || []).map(([a, b]) => lay.story[a] && lay.story[b] && (
+        {!byLanes && Object.entries(lay.told).map(([id, p]) => lay.story[id] && <line key={`j${id}`} x1={p.x} y1={p.y} x2={lay.story[id].x} y2={lay.story[id].y} className="atlas-join" />)}
+        {!byLanes && (timeline?.story?.hasse || []).map(([a, b]) => lay.story[a] && lay.story[b] && (
           <line key={`${a}-${b}`} x1={lay.story[a].x + 40} y1={lay.story[a].y} x2={lay.story[b].x - 44} y2={lay.story[b].y} stroke="rgba(236,232,220,.6)" strokeWidth="1.2" markerEnd="url(#atlas-arrow-t)" />
         ))}
-        {Object.entries(lay.told).map(([id, p]) => (
-          <g key={`t${id}`}>
-            <circle cx={p.x} cy={p.y} r={4} fill="#e0b25a" />
-            <text x={p.x} y={p.y - 10} className="atlas-star-label">{name(id)}</text>
-          </g>
-        ))}
-        {Object.entries(lay.story).map(([id, p]) => (
-          <g key={`s${id}`} className="atlas-node" tabIndex={0} role="button" aria-label={name(id)}
-            onPointerDown={() => setDrag(id)}
-            onPointerUp={() => {
-              if (drag && drag !== id) setPending({ a: Number(drag), b: Number(id) })
-              setDrag(null)
-            }}>
-            {inLoop.has(Number(id)) && <ellipse cx={p.x} cy={p.y} rx={86} ry={24} className="atlas-loop" />}
-            {cart(id, p, inConflict.has(Number(id)) ? 'is-conflict' : 'is-c')}
-          </g>
-        ))}
+        {told.map((m, i) => {
+          const p = lay.told[m.id]
+          if (!p) return null
+          const t = name(m.id)
+          return (
+            <g key={`t${m.id}`}>
+              <circle cx={p.x} cy={p.y} r={4} fill="#e0b25a" />
+              <text x={p.x} y={p.y + 18} textAnchor="middle" className="atlas-axis">{i + 1}</text>
+              <text x={p.x} y={p.y - 10} className="atlas-star-label"><title>{t}{m.evidence?.chapter ? ` · ${m.evidence.chapter}` : ''}</title>{t.length > fit ? `${t.slice(0, fit - 1)}…` : t}</text>
+            </g>
+          )
+        })}
+        {byLanes ? (
+          <>
+            {byPerson.rows.map((r) => (
+              <g key={`row${r.id}`}>
+                <line x1="30" x2={W - 30} y1={r.y} y2={r.y} stroke="rgba(236,232,220,.12)" strokeDasharray="2 6" />
+                <text x="14" y={r.y - 18} className="atlas-axis">{r.name.toUpperCase()}</text>
+              </g>
+            ))}
+            {byPerson.nodes.map((n) => storyCart(n.id, n, `p${n.key}`))}
+          </>
+        ) : (
+          Object.entries(lay.story).map(([id, p]) => storyCart(id, p, `s${id}`))
+        )}
       </svg>
       {pending && (
         <form className="atlas-inbox-row" style={{ marginTop: 12 }} onSubmit={(e) => {
@@ -349,7 +400,7 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           ))}
         </div>
       ))}
-      <p className="atlas-hint">Las flechas dicen «antes que». Dos hitos sin flecha entre sí van en paralelo: el Atlas no inventa cuál va primero. {timeline?.note}</p>
+      <p className="atlas-hint">Arriba, el relato: los hitos numerados en el orden en que el libro los cuenta. Abajo, la historia: las flechas dicen «antes que»; dos hitos sin flecha entre sí van en paralelo y el Atlas no inventa cuál va primero. Arrastra un hito sobre otro para fijar su orden. {timeline?.note}</p>
     </figure>
   )
 }
@@ -375,36 +426,45 @@ function ArcsCanvas({ layout, height }) {
 }
 
 /**
- * Resonances of the work: a bar per chapter (height = words) under the vault, arcs between chapters that share a
- * card, coloured by category or by distance; height = structural distance. Canvas past 2.000 arcs.
+ * Resonances of the work: a bar per chapter (height = its words, number under it) under the vault, arcs between
+ * chapters that share a card, coloured by category or by distance; height = distance in chapters. A chapter or an arc
+ * can be touched: the panel under the drawing says what it is and what it measures. Canvas past 2.000 arcs.
  */
-export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOrigin }) {
+export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOrigin, pick, onPick }) {
   const height = 440
   const layout = useMemo(() => resonanceLayout(data?.chapters || [], data?.arcs || [], { width: W, height }), [data])
   const all = ['personaje', 'lugar', 'tema', 'simbolo', 'hito', 'idea', 'concepto', 'eco']
+  const chapters = data?.chapters || []
+  const every = Math.max(1, Math.ceil(chapters.length / 40))
+  const isArc = (a) => pick?.arc && pick.arc.entity === a.entity && pick.arc.from === a.from && pick.arc.to === a.to && pick.arc.kind === a.kind
+  const maxWords = data?.legend?.maxWords ?? Math.max(0, ...chapters.map((c) => c.words || 0))
   return (
     <figure className="atlas-figure">
       <div className="atlas-actions" style={{ marginTop: 0 }}>
-        <span className="atlas-eyebrow">Color</span>
-        <div className="atlas-seg is-solid" role="group" aria-label="Color" style={{ margin: 0 }}>
+        <span className="atlas-eyebrow">Color de los arcos</span>
+        <div className="atlas-seg is-solid" role="group" aria-label="Color de los arcos" style={{ margin: 0 }}>
           {[['categoria', 'Por categoría'], ['distancia', 'Por distancia']].map(([k, t]) => (
             <button key={k} type="button" aria-pressed={color === k} onClick={() => onColor?.(k)}>{t}</button>
           ))}
         </div>
-        <span className="atlas-eyebrow">Origen</span>
-        <div className="atlas-seg is-solid" role="group" aria-label="Origen" style={{ margin: 0 }}>
-          {[['', 'Todo'], ['mine', 'Lo mío y confirmado'], ['generated_unconfirmed', 'Sin confirmar']].map(([k, t]) => (
+        <span className="atlas-eyebrow">Qué fichas</span>
+        <div className="atlas-seg is-solid" role="group" aria-label="Qué fichas" style={{ margin: 0 }}>
+          {[['', 'Todas'], ['mine', 'Lo mío y confirmado'], ['generated_unconfirmed', 'Sin confirmar']].map(([k, t]) => (
             <button key={k || 'all'} type="button" aria-pressed={(origin || '') === k} onClick={() => onOrigin?.(k)}>{t}</button>
           ))}
         </div>
       </div>
-      <div className="atlas-seg" role="group" aria-label="Categorías">
-        {all.map((k) => (
-          <button key={k} type="button" aria-pressed={!kinds.length || kinds.includes(k)} onClick={() => onKinds?.(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
-            <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: ARC_COLORS[k] || '#ece8dc', marginRight: 6 }} />
-            {k === 'eco' ? 'eco' : kindLabel(k)}
-          </button>
-        ))}
+      <div className="atlas-actions" style={{ marginTop: 8 }}>
+        <span className="atlas-eyebrow">Mostrar solo</span>
+        <div className="atlas-seg" role="group" aria-label="Mostrar solo estas categorías" style={{ margin: 0 }}>
+          <button type="button" aria-pressed={!kinds.length} onClick={() => onKinds?.([])}>Todas</button>
+          {all.map((k) => (
+            <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => onKinds?.(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
+              <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: ARC_COLORS[k] || '#ece8dc', marginRight: 6 }} />
+              {k === 'eco' ? 'eco' : kindLabel(k)}
+            </button>
+          ))}
+        </div>
       </div>
       {layout.arcs.length === 0 && data?.diagnostic && (
         <div className="atlas-diagnostic" role="status">
@@ -418,7 +478,7 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
       )}
       <div className="atlas-reso" style={{ marginTop: 12 }}>
         {layout.arcs.length > CANVAS_FROM && <ArcsCanvas layout={layout} height={height} />}
-        <svg viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Resonancias: ${layout.arcs.length} arcos`}>
+        <svg viewBox={`0 0 ${W} ${height + 26}`} className="atlas-drawing" role="img" aria-label={`Resonancias: ${chapters.length} capítulos y ${layout.arcs.length} arcos`}>
           <defs>
             <linearGradient id="atlas-bar-grad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#e0b25a" stopOpacity=".85" />
@@ -428,20 +488,121 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
           {[0.25, 0.5, 0.75].map((k) => (
             <line key={k} x1="0" x2={W} y1={layout.baseline * k} y2={layout.baseline * k} stroke="rgba(236,232,220,.05)" strokeDasharray="2 8" />
           ))}
-          {layout.bars.map((b, i) => (
-            <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} className="atlas-bar-ch">
-              <title>{data.chapters[i]?.title}</title>
-            </rect>
-          ))}
+          {layout.bars.map((b, i) => {
+            const ch = chapters[i] || {}
+            const on = pick?.chapter === i
+            return (
+              <g key={i} className="atlas-bar-g" role="button" tabIndex={0} aria-label={`Capítulo ${i + 1}: ${ch.title || 'sin título'}, ${ch.words} palabras`}
+                onClick={() => onPick?.({ chapter: i })} onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && onPick?.({ chapter: i })}>
+                <rect x={b.x} y={b.y} width={b.w} height={b.h} className={`atlas-bar-ch${on ? ' is-on' : ''}`}>
+                  <title>Capítulo {i + 1} · {ch.title} · {ch.words} palabras · {ch.cards ?? 0} fichas · {ch.arcs ?? 0} arcos</title>
+                </rect>
+                {(i % every === 0 || on) && (
+                  <text x={b.x + b.w / 2} y={b.y + b.h + 14} textAnchor="middle" className="atlas-axis" style={on ? { fill: 'var(--amber)' } : undefined}>{i + 1}</text>
+                )}
+              </g>
+            )
+          })}
           <line x1="0" x2={W} y1={layout.baseline} y2={layout.baseline} className="atlas-baseline" />
+          <text x={W - 6} y={14} textAnchor="end" className="atlas-axis">BARRAS: PALABRAS ↓ · máx. {maxWords}</text>
           {layout.arcs.length <= CANVAS_FROM && layout.arcs.map((a, i) => (
-            <path key={i} d={a.path} className="atlas-arc" stroke={ARC_COLORS[a.color] || '#ece8dc'} strokeDasharray={a.kind === 'eco' ? '3 4' : undefined}>
-              <title>{a.name}: {a.chapters} capítulos, {a.words} palabras{a.method === 'modelo' ? ' · modelo' : ''}</title>
-            </path>
+            <g key={i}>
+              <path d={a.path} className={`atlas-arc${isArc(a) ? ' is-on' : ''}`} stroke={ARC_COLORS[a.color] || '#ece8dc'} strokeDasharray={a.kind === 'eco' ? '3 4' : undefined} />
+              <path d={a.path} className="atlas-arc-hit" role="button" tabIndex={-1} aria-label={`${a.name}: capítulo ${a.from + 1} a ${a.to + 1}`}
+                onClick={() => onPick?.({ arc: a })}>
+                <title>{a.name}: cap. {a.from + 1} → cap. {a.to + 1} · {a.chapters} capítulos · {a.words} palabras{a.method === 'modelo' ? ' · modelo' : ''}</title>
+              </path>
+            </g>
           ))}
         </svg>
       </div>
-      <figcaption className="atlas-hint">Altura de cada barra = palabras del capítulo. Cada arco une dos apariciones sucesivas de una ficha; su altura es la distancia entre ellas.</figcaption>
+      <figcaption className="atlas-reso-legend">
+        <span><i className="is-bar" />Barra: un capítulo, por orden de lectura (número debajo); su largo son sus palabras{maxWords ? ` (la más larga, ${maxWords})` : ''}.</span>
+        <span><i className="is-arc" />Arco: una ficha que aparece en dos capítulos {data?.legend?.minGap > 1 ? 'separados' : ''} y en ninguno entre ellos; su altura es la distancia en capítulos.</span>
+        <span>Toca una barra o un arco para ver qué mide y las citas.{layout.arcs.length > CANVAS_FROM ? ' Con más de 2.000 arcos el dibujo es una imagen: usa la lista.' : ''}</span>
+      </figcaption>
     </figure>
+  )
+}
+
+/** The continuous panel of Resonancias: a chapter (what it holds) or an arc (its rule, its numbers and the quotes). */
+export function ResonancePanel({ data, pick, detail, onClose, onOpen }) {
+  if (!pick) return null
+  const chapters = data?.chapters || []
+  if (pick.chapter != null) {
+    const ch = chapters[pick.chapter]
+    if (!ch) return null
+    const arcs = (data.arcs || []).filter((a) => a.from === pick.chapter || a.to === pick.chapter)
+    return (
+      <aside className="atlas-sheet atlas-reso-panel" aria-label={`Capítulo ${pick.chapter + 1}`} aria-live="polite">
+        <PanelHead title={`Capítulo ${pick.chapter + 1} · ${ch.title || 'sin título'}`} onClose={onClose} />
+        <dl className="atlas-dl">
+          <dt>Palabras</dt><dd>{ch.words}</dd>
+          <dt>Fichas presentes</dt><dd>{ch.cards ?? 0}</dd>
+          <dt>Arcos que nacen o llegan</dt><dd>{arcs.length}</dd>
+        </dl>
+        <ul className="atlas-tl-list">
+          {arcs.slice(0, 12).map((a, i) => (
+            <li key={i} className="atlas-rel">
+              <span className="atlas-dot" style={{ background: ARC_COLORS[a.color] || '#ece8dc' }} />
+              {a.name}: {a.from === pick.chapter ? `vuelve en el capítulo ${a.to + 1}` : `venía del capítulo ${a.from + 1}`}
+            </li>
+          ))}
+        </ul>
+      </aside>
+    )
+  }
+  const a = pick.arc
+  if (a.kind === 'eco') {
+    return (
+      <aside className="atlas-sheet atlas-reso-panel" aria-label="Eco" aria-live="polite">
+        <PanelHead title={`Eco · capítulo ${a.from + 1} → ${a.to + 1}`} onClose={onClose} />
+        <p className="atlas-hint"><Method value="modelo" /> Un eco que el modelo local encontró entre dos pasajes. Su detalle está en Hallazgos.</p>
+      </aside>
+    )
+  }
+  return (
+    <aside className="atlas-sheet atlas-reso-panel" aria-label={`Arco de ${a.name}`} aria-live="polite">
+      <PanelHead title={`${a.name} · capítulo ${a.from + 1} → ${a.to + 1}`} onClose={onClose} />
+      {!detail && <p className="atlas-hint">Leyendo el arco…</p>}
+      {detail?.error && <p className="atlas-hint">{detail.error}</p>}
+      {detail && !detail.error && (
+        <>
+          <div className="atlas-actions" style={{ marginTop: 0 }}>
+            <OriginTag row={detail.entity} />
+            <Method value={detail.method} />
+            <span className="atlas-method">{kindLabel(detail.entity.kind)}</span>
+            <button type="button" className="atlas-btn is-sm" onClick={() => onOpen?.(detail.entity.id)}>Abrir la ficha</button>
+          </div>
+          <dl className="atlas-dl">
+            <dt>Une</dt><dd>cap. {detail.from.number} «{detail.from.title}» y cap. {detail.to.number} «{detail.to.title}»</dd>
+            <dt>Distancia</dt><dd>{detail.chapters} capítulo{detail.chapters === 1 ? '' : 's'} · {detail.wordsBetween} palabras entre medias</dd>
+            <dt>Intensidad</dt><dd>{detail.intensity} (la menor de {detail.from.count} y {detail.to.count} apariciones)</dd>
+            <dt>Umbral</dt><dd>{detail.minGap} capítulo{detail.minGap === 1 ? '' : 's'} o más entre apariciones sucesivas</dd>
+          </dl>
+          <p className="atlas-proposal-why">Criterio: {detail.criterion}</p>
+          <div className="atlas-cols is-two">
+            {[detail.from, detail.to].map((side) => (
+              <div key={side.index}>
+                <div className="atlas-sec">Capítulo {side.number} · {side.title}</div>
+                {side.quotes.map((q, i) => <blockquote key={i} className="atlas-quote is-small">«{q.quote}»</blockquote>)}
+              </div>
+            ))}
+          </div>
+          {detail.alsoShared?.length > 0 && (
+            <p className="atlas-hint">También están en los dos capítulos: {detail.alsoShared.map((x) => x.name).join(', ')}.</p>
+          )}
+        </>
+      )}
+    </aside>
+  )
+}
+
+function PanelHead({ title, onClose }) {
+  return (
+    <div className="atlas-actions" style={{ marginTop: 0 }}>
+      <h3 className="atlas-name" style={{ margin: 0, fontSize: '1.5rem' }}>{title}</h3>
+      <button type="button" className="atlas-btn is-sm" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Cerrar el panel">×</button>
+    </div>
   )
 }

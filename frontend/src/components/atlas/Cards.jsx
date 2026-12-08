@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { label, values } from '../../lib/atlas/vocab'
 import { Method, OriginTag, SyncTag } from './Origin'
+import { ProposalNote } from './Proposal'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 export const kindLabel = (k) => KIND[k] || k
 export const REL_COLOR = { parentesco: '#e0b25a', afecto: '#c9706a', conflicto: '#b36b59', coaparece: '#7fa3a0', causa: '#efe4cf', consecuencia: '#efe4cf', motivo: '#efe4cf', ocurre_en: '#7fa3a0', participa_en: '#7fa3a0', simboliza: '#b79bd1' }
 
-/** A list of cards (also the phone's equivalent of every graphic view). */
-export function EntityList({ entities, onOpen, empty = 'Todavía no hay fichas aquí.' }) {
+/** A list of cards (also the phone's equivalent of every graphic view). With `onAct`, each proposal shows why the
+ *  Atlas made it and its quick actions (confirm, change the kind, dismiss). */
+export function EntityList({ entities, onOpen, onAct, empty = 'Todavía no hay fichas aquí.' }) {
   if (!entities.length) return <p className="atlas-hint">{empty}</p>
   return (
     <ul className="atlas-list">
@@ -18,11 +20,17 @@ export function EntityList({ entities, onOpen, empty = 'Todavía no hay fichas a
             <span className="atlas-row-name">{e.name}</span>
             <span className="atlas-row-meta">
               {kindLabel(e.kind)}
+              {e.origin === 'generated_unconfirmed' && e.kind !== 'sin_asignar' ? ' (sugerido)' : ''}
               {e.stage === 'semilla' ? ' · semilla' : e.stage === 'buzon' ? ' · buzón' : ''}
+              {e.presence?.of && !e.attrs?.marca ? ` · en ${e.presence.writings} de ${e.presence.of} escritos` : ''}
             </span>
             <OriginTag row={e} />
             <SyncTag row={e} />
           </button>
+          {onAct && (
+            <ProposalNote entity={e} compact onConfirm={(x) => onAct(x, 'accept')} onKind={(x, kind) => onAct(x, 'move', kind)}
+              onDismiss={(x) => onAct(x, 'dismiss')} />
+          )}
         </li>
       ))}
     </ul>
@@ -108,17 +116,19 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
           <dl className="atlas-dl">
             <dt>Etapa</dt>
             <dd>{e.stage}</dd>
-            {e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
+            {e.presence?.of ? (<><dt>Aparece</dt><dd>en {e.presence.writings} de {e.presence.of} escritos · {e.presence.mentions} {e.presence.mentions === 1 ? 'mención' : 'menciones'}</dd></>)
+              : e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
             <dt>Versión</dt>
             <dd>{e.version}</dd>
           </dl>
           {e.origin === 'generated_unconfirmed' && (
             <div className="atlas-sugg">
               <span>
-                <OriginTag row={e} /> El Atlas propuso esta ficha. No es definitiva hasta que la aceptes.
+                <OriginTag row={e} /> El Atlas propuso esta ficha. No es definitiva hasta que la confirmes.
               </span>
-              <button type="button" className="atlas-btn is-primary is-sm" onClick={() => act('accept', 'Confirmada.')}>Aceptar</button>
-              <button type="button" className="atlas-btn is-sm" onClick={() => act('dismiss', 'Descartada: no volverá.').then(() => onClose?.())}>Descartar</button>
+              <ProposalNote entity={e} onConfirm={() => act('accept', 'Confirmada.')}
+                onKind={async (_x, kind) => done(await atlasApi.move(bookId, e.id, kind), `Confirmada como ${kindLabel(kind).toLowerCase()}.`)}
+                onDismiss={() => act('dismiss', 'Descartada: no volverá.').then(() => onClose?.())} />
             </div>
           )}
           <div className="atlas-actions">
@@ -127,7 +137,7 @@ export function EntityCard({ bookId, entity, names = {}, onChanged, onClose }) {
                 Activar semilla
               </button>
             )}
-            {e.kind === 'sin_asignar' && (
+            {e.kind === 'sin_asignar' && e.origin !== 'generated_unconfirmed' && (
               <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
                 <option value="" disabled>Mover a…</option>
                 {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (

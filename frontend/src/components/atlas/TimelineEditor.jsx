@@ -1,0 +1,167 @@
+import { useState } from 'react'
+import { atlasApi } from '../../lib/atlas/api'
+import { values } from '../../lib/atlas/vocab'
+import { Method, OriginTag } from './Origin'
+
+export const REL_TEXT = { antes: 'ocurre antes que', simultaneo: 'ocurre a la vez que', durante: 'ocurre durante', solapa: 'se solapa con', incomparable: 'no tiene orden con' }
+const gapText = (c) => {
+  const lo = c.min_gap ?? c.minGap
+  const hi = c.max_gap ?? c.maxGap
+  if (lo == null && hi == null) return ''
+  if (hi == null) return ` · al menos ${lo} día${lo === 1 ? '' : 's'}`
+  if (lo === hi) return ` · ${lo} día${lo === 1 ? '' : 's'}`
+  return ` · entre ${lo ?? 0} y ${hi} días`
+}
+
+/**
+ * The editing side of Cronología (Bloque 2): every milestone with where the book tells it and its quote, every stored
+ * order with its method and sentence, and forms to add, change, confirm, dismiss or delete them. Nothing here writes
+ * text: the author does, and what the author writes is theirs (the server marks it).
+ */
+export default function TimelineEditor({ bookId, timeline, entities = [], onChanged }) {
+  const [msg, setMsg] = useState('')
+  const [editing, setEditing] = useState(null)
+  const [sure, setSure] = useState(null)
+  const byId = Object.fromEntries(entities.map((e) => [e.id, e]))
+  const told = timeline?.narrative || []
+  const name = (id) => byId[id]?.name || told.find((m) => m.id === id)?.name || `#${id}`
+  const stored = (timeline?.constraints || []).filter((c) => c.orderId)
+  const onTheFly = (timeline?.constraints || []).filter((c) => !c.orderId && c.source === 'regla')
+  const run = async (fn, text) => {
+    try {
+      await fn()
+      setMsg(text)
+      setEditing(null)
+      setSure(null)
+      onChanged?.()
+    } catch (err) {
+      setMsg(err?.message || 'No se pudo.')
+    }
+  }
+  const field = (form, k) => form.elements.namedItem(k)?.value?.trim() ?? ''
+  const num = (v) => (v === '' ? null : Number(v))
+
+  return (
+    <section className="atlas-sheet atlas-tl-editor" aria-label="Hitos y órdenes">
+      <div className="atlas-sec" style={{ marginTop: 0 }}>Hitos en el orden del relato</div>
+      {told.length === 0 && <p className="atlas-hint">Sin hitos todavía.</p>}
+      <ol className="atlas-tl-list">
+        {told.map((m, i) => {
+          const e = byId[m.id] || { id: m.id, name: m.name, origin: m.origin, attrs: {} }
+          const open = editing === m.id
+          return (
+            <li key={m.id}>
+              <div className="atlas-tl-row">
+                <span className="atlas-tl-n">{i + 1}</span>
+                <b>{e.name}</b>
+                <OriginTag row={e} />
+                {m.method && <Method value={m.method} />}
+                {m.evidence?.chapter && <span className="atlas-hint" style={{ margin: 0 }}>cap. {m.evidence.chapterIndex + 1} · {m.evidence.chapter}</span>}
+                {(m.date || m.textDate) && <span className="atlas-method">{m.date ? `fecha ${m.date}` : `en el texto: ${m.textDate}`}</span>}
+                {m.flashback && <span className="atlas-method">analepsis</span>}
+              </div>
+              {m.evidence?.quote && <blockquote className="atlas-quote is-small">«{m.evidence.quote}»</blockquote>}
+              {open ? (
+                <form className="atlas-tl-form" onSubmit={(ev) => {
+                  ev.preventDefault()
+                  const f = ev.currentTarget
+                  const attrs = { ...(e.attrs || {}) }
+                  const fecha = field(f, 'fecha')
+                  const relato = field(f, 'relato')
+                  if (fecha) attrs.fecha = fecha
+                  else delete attrs.fecha
+                  if (relato) attrs.relato = Number(relato)
+                  else delete attrs.relato
+                  run(() => atlasApi.updateEntity(bookId, m.id, { name: field(f, 'name') || e.name, attrs }), 'Hito guardado: ahora es tuyo.')
+                }}>
+                  <label>Nombre <input name="name" defaultValue={e.name} maxLength={200} /></label>
+                  <label>Fecha <input name="fecha" defaultValue={e.attrs?.fecha || ''} placeholder="AAAA, AAAA-MM o AAAA-MM-DD" maxLength={10} /></label>
+                  <label>Posición en el relato <input name="relato" type="number" step="0.1" defaultValue={e.attrs?.relato ?? ''} placeholder="automática" /></label>
+                  <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
+                  <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(null)}>Cancelar</button>
+                </form>
+              ) : (
+                <div className="atlas-actions" style={{ marginTop: 4 }}>
+                  {e.origin === 'generated_unconfirmed' && (
+                    <>
+                      <button type="button" className="atlas-btn is-primary is-sm" onClick={() => run(() => atlasApi.act(bookId, 'entities', m.id, 'accept'), 'Hito confirmado.')}>Confirmar</button>
+                      <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.act(bookId, 'entities', m.id, 'dismiss'), 'Hito descartado: no volverá.')}>Descartar</button>
+                    </>
+                  )}
+                  <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(m.id)}>Editar</button>
+                  {sure === `h${m.id}` ? (
+                    <button type="button" className="atlas-btn is-sm is-danger" onClick={() => run(() => atlasApi.deleteEntity(bookId, m.id), 'Hito borrado. Puedes deshacerlo desde el historial.')}>Sí, borrar</button>
+                  ) : (
+                    <button type="button" className="atlas-btn is-sm" onClick={() => setSure(`h${m.id}`)}>Borrar</button>
+                  )}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+      <form className="atlas-tl-form" aria-label="Nuevo hito" onSubmit={(ev) => {
+        ev.preventDefault()
+        const f = ev.currentTarget
+        const n = field(f, 'name')
+        if (!n) return
+        const fecha = field(f, 'fecha')
+        run(() => atlasApi.createEntity(bookId, { name: n, kind: 'hito', attrs: fecha ? { fecha } : {} }), `Hito «${n}» creado.`).then(() => f.reset())
+      }}>
+        <label>Nuevo hito <input name="name" placeholder="Lo que ocurre" maxLength={200} /></label>
+        <label>Fecha <input name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
+        <button type="submit" className="atlas-btn is-sm">Añadir hito</button>
+      </form>
+
+      <div className="atlas-sec">Órdenes de la historia</div>
+      {stored.length === 0 && onTheFly.length === 0 && <p className="atlas-hint">Ningún orden guardado todavía.</p>}
+      <ul className="atlas-tl-list">
+        {stored.map((c) => (
+          <li key={c.id}>
+            <div className="atlas-tl-row">
+              <span>«{name(c.a)}» <em>{REL_TEXT[c.rel] || c.rel}</em> «{name(c.b)}»{gapText(c)}{c.cycle_group ? ` · ciclo «${c.cycle_group}»` : ''}</span>
+              <OriginTag row={c} />
+              {c.method && <Method value={c.method} />}
+              {c.state && c.state !== 'activa' && <span className="atlas-method">{c.state === 'apartada' ? 'apartada: choca con lo tuyo' : c.state.replace('_', ' ')}</span>}
+            </div>
+            {c.quote && <blockquote className="atlas-quote is-small">«{c.quote}»</blockquote>}
+            <div className="atlas-actions" style={{ marginTop: 4 }}>
+              <select aria-label="Cambiar la relación" value={c.rel} onChange={(ev) => run(() => atlasApi.updateOrder(bookId, c.orderId, { rel: ev.target.value }), 'Orden cambiado: ahora es tuyo.')}>
+                {values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}
+              </select>
+              {c.origin === 'generated_unconfirmed' && (
+                <>
+                  <button type="button" className="atlas-btn is-primary is-sm" onClick={() => run(() => atlasApi.act(bookId, 'order', c.orderId, 'accept'), 'Orden confirmado.')}>Confirmar</button>
+                  <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.act(bookId, 'order', c.orderId, 'dismiss'), 'Orden descartado: no volverá.')}>Descartar</button>
+                </>
+              )}
+              <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.deleteOrder(bookId, c.orderId), 'Orden borrado.')}>Borrar</button>
+            </div>
+          </li>
+        ))}
+        {onTheFly.map((c) => (
+          <li key={c.id}>
+            <div className="atlas-tl-row"><span>{c.desc}</span><Method value={c.method || 'regla'} /><span className="atlas-method">calculado al vuelo</span></div>
+            {c.quote && <blockquote className="atlas-quote is-small">«{c.quote}»</blockquote>}
+          </li>
+        ))}
+      </ul>
+      {told.length >= 2 && (
+        <form className="atlas-tl-form" aria-label="Nuevo orden" onSubmit={(ev) => {
+          ev.preventDefault()
+          const f = ev.currentTarget
+          run(() => atlasApi.createOrder(bookId, { aId: Number(field(f, 'a')), bId: Number(field(f, 'b')), rel: field(f, 'rel'), minGap: num(field(f, 'min')), maxGap: num(field(f, 'max')), cycleGroup: field(f, 'ciclo') || null }), 'Orden fijado.')
+        }}>
+          <select name="a" aria-label="Primer hito" defaultValue={told[0].id}>{told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}</select>
+          <select name="rel" aria-label="Relación temporal" defaultValue="antes">{values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}</select>
+          <select name="b" aria-label="Segundo hito" defaultValue={told[1].id}>{told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}</select>
+          <label>Días, mínimo <input name="min" type="number" min="0" /></label>
+          <label>máximo <input name="max" type="number" min="0" /></label>
+          <label>Ciclo <input name="ciclo" placeholder="opcional" maxLength={40} /></label>
+          <button type="submit" className="atlas-btn is-sm">Fijar orden</button>
+        </form>
+      )}
+      <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
+    </section>
+  )
+}

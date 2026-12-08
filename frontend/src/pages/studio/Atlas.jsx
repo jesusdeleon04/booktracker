@@ -88,6 +88,16 @@ export default function Atlas() {
     load()
   }
 
+  const actOn = async (e, action, kind) => {
+    try {
+      if (action === 'move') await atlasApi.move(bookId, e.id, kind)
+      else await atlasApi.act(bookId, 'entities', e.id, action)
+      setRunNote(action === 'dismiss' ? `«${e.name}» descartada: no volverá.` : `«${e.name}» confirmada.`)
+    } catch (err) {
+      setRunNote(err?.message || 'No se pudo.')
+    }
+    load()
+  }
   const byId = useMemo(() => Object.fromEntries(entities.map((e) => [e.id, e])), [entities])
   const shown = entities.filter((e) => (!cat || cat.kinds.includes(e.kind)) && inLayer(e, layer))
   const openCard = (e) => setParams((p) => (p.set('ficha', String(e.id)), p))
@@ -177,7 +187,10 @@ export default function Atlas() {
                   ))}
                 </div>
                 <div className="atlas-sheet">
-                  <EntityList entities={shown} onOpen={openCard} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                  {shown.some((e) => e.origin === 'generated_unconfirmed') && (
+                    <p className="atlas-hint">Cada propuesta dice por qué se hizo, con qué método y dónde aparece. Confírmala, cambia su tipo o descártala: lo descartado no vuelve.</p>
+                  )}
+                  <EntityList entities={shown} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
                 </div>
               </section>
             )}
@@ -196,7 +209,7 @@ export default function Atlas() {
             )}
             {!current && !blocked && ['constelacion', 'cronologia', 'resonancias'].includes(vista) && (
               <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
-                <Views vista={vista} bookId={bookId} entities={entities} layer={layer} onOpen={openCard} />
+                <Views vista={vista} bookId={bookId} entities={entities} layer={layer} onOpen={openCard} onChanged={load} />
               </Suspense>
             )}
           </div>

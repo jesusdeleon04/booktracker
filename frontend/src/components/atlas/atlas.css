@@ -224,3 +224,39 @@
 @media (max-width: 600px) { .atlas-poems thead { display: none; } .atlas-poems tr { display: grid; grid-template-columns: 1fr 1fr; padding: 8px 0; border-bottom: 1px dotted var(--line); } .atlas-poems td { border: 0; padding: 2px 0; text-align: left !important; } .atlas-poems td:first-child { grid-column: 1 / -1; } .atlas-poems td[data-label]::before { content: attr(data-label) ' · '; color: var(--amber-soft); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; } }
 .atlas-diagnostic { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--line-strong); color: var(--text); }
 .atlas-diagnostic ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-family: var(--mono); font-size: 13px; }
+
+/* Bloque 2 · proposals that say why, the chronology editor, Resonancias that explain themselves */
+.atlas-proposal { margin-top: 6px; padding: 8px 10px 10px; border-left: 2px dashed rgba(155, 140, 240, 0.6); background: rgba(155, 140, 240, 0.05); font-size: 13px; }
+.atlas-proposal.is-compact { margin: -2px 0 8px; }
+.atlas-sugg .atlas-proposal { flex: 1 1 100%; border-left: 0; background: none; padding: 4px 0 0; }
+.atlas-proposal-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.atlas-proposal-head b { font-family: var(--mono); font-size: 12px; letter-spacing: 0.04em; color: var(--violet); font-weight: 400; text-transform: uppercase; }
+.atlas-proposal-why, .atlas-proposal-rule { margin: 6px 0 0; color: var(--text); line-height: 1.45; max-width: 78ch; }
+.atlas-proposal-rule { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+.atlas-quote.is-small { font-size: 12.5px; margin: 6px 0 0; padding: 4px 0 4px 12px; }
+.atlas-quote.is-small small { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); font-style: normal; margin-top: 2px; }
+.atlas-actions select, .atlas-tl-form select { flex: 0 1 auto; width: auto; max-width: 100%; padding: 4px 8px; font-size: 12px; }
+.atlas-root option { background: #0b0a12; color: var(--text); }
+.atlas-tl-editor { margin-top: 16px; }
+.atlas-tl-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.atlas-tl-list > li { padding: 8px 0; border-bottom: 1px dotted var(--line); }
+.atlas-tl-row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.atlas-tl-row b { font-family: var(--display); font-size: 1.2rem; font-weight: 500; }
+.atlas-tl-row em { font-style: normal; color: var(--amber-soft); font-family: var(--mono); font-size: 12px; }
+.atlas-tl-n { font-family: var(--mono); font-size: 11px; color: #16110a; background: var(--amber); border-radius: 50%; min-width: 20px; height: 20px; display: inline-grid; place-items: center; }
+.atlas-tl-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 10px 0; }
+.atlas-tl-form label { display: grid; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.atlas-tl-form input { background: rgba(6, 6, 11, 0.7); color: var(--text); border: 1px solid var(--line-strong); padding: 5px 8px; font-size: 13px; min-width: 0; }
+.atlas-btn.is-danger { border-color: #d98f4a; color: #f0b27a; }
+.atlas-bar-g { cursor: pointer; }
+.atlas-bar-g:hover .atlas-bar-ch, .atlas-bar-g:focus .atlas-bar-ch { fill: var(--amber-soft); }
+.atlas-bar-ch.is-on { fill: var(--amber); stroke: var(--amber-soft); }
+.atlas-arc-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
+.atlas-arc.is-on { stroke-width: 2.6; opacity: 1; filter: drop-shadow(0 0 4px rgba(224, 178, 90, 0.7)); }
+.atlas-reso-legend { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.atlas-reso-legend i { display: inline-block; width: 14px; height: 8px; margin-right: 8px; vertical-align: middle; }
+.atlas-reso-legend i.is-bar { background: linear-gradient(#e0b25a, rgba(224, 178, 90, 0.2)); }
+.atlas-reso-legend i.is-arc { border: 1.5px solid #ece8dc; border-bottom: 0; border-radius: 8px 8px 0 0; height: 7px; }
+.atlas-reso-panel { margin-top: 14px; border-color: var(--amber); }
+@media (max-width: 640px) { .atlas-tl-form { display: grid; } .atlas-tl-form label, .atlas-tl-form select { width: 100%; } }
+g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }

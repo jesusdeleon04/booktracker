@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { EntityList } from './Cards'
-import { Constellation, DualTimeline, Resonances } from './Drawings'
+import { Constellation, DualTimeline, ResonancePanel, Resonances } from './Drawings'
+import TimelineEditor from './TimelineEditor'
 import { OriginTag, inLayer } from './Origin'
 
 const PHONE = '(max-width: 640px)'
@@ -22,13 +23,22 @@ function usePhone() {
  * The graphic views of the Atlas (Fase 8). On a phone (≤ 640 px) each one is its list equivalent, with
  * a button to see the drawing anyway.
  */
-export default function Views({ vista, bookId, entities, layer = 'todo', onOpen }) {
+export default function Views({ vista, bookId, entities, layer = 'todo', onOpen, onChanged }) {
   const phone = usePhone()
   const [drawing, setDrawing] = useState(false)
   const [data, setData] = useState(null)
   const [color, setColor] = useState('categoria')
   const [kinds, setKinds] = useState([])
   const [origin, setOrigin] = useState('')
+  const [pick, setPick] = useState(null) // { arc } | { chapter }
+  const [detail, setDetail] = useState(null)
+  const choose = (p) => {
+    setPick(p)
+    setDetail(null)
+    if (p?.arc?.entity) {
+      atlasApi.resonanceArc(bookId, p.arc.entity, p.arc.from, p.arc.to).then(setDetail).catch((err) => setDetail({ error: err?.message || 'No se pudo leer el arco.' }))
+    }
+  }
   const load = useCallback(() => {
     setData(null)
     const req = vista === 'constelacion' ? atlasApi.graph(bookId) : vista === 'cronologia' ? atlasApi.timeline(bookId)
@@ -70,11 +80,12 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen 
     )
   }
   if (vista === 'cronologia') {
+    const editor = <TimelineEditor bookId={bookId} timeline={data} entities={entities} onChanged={() => { load(); onChanged?.() }} />
     if (asList) {
       return (
         <section>
           {toggle}
-          <EntityList entities={(data.narrative || []).map((m) => byId[m.id]).filter(Boolean)} onOpen={onOpen} empty="Aún no hay hitos." />
+          {editor}
         </section>
       )
     }
@@ -82,17 +93,23 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen 
       <section>
         {toggle}
         <DualTimeline timeline={data} names={names} origins={Object.fromEntries(entities.map((e) => [e.id, e.origin]))} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }} />
+        {editor}
       </section>
     )
   }
+  const panel = <ResonancePanel data={data} pick={pick} detail={detail} onClose={() => choose(null)} onOpen={(id) => byId[id] && onOpen?.(byId[id])} />
   if (asList) {
     return (
       <section>
         {toggle}
+        {panel}
         <ul className="atlas-list" aria-label="Resonancias">
           {(data.arcs || []).map((a, i) => (
-            <li key={i} className="atlas-rel">
-              {a.name}: capítulo {a.from + 1} → {a.to + 1} <span className="atlas-method">{a.chapters} capítulos · {a.words} palabras</span>
+            <li key={i}>
+              <button type="button" className="atlas-row" onClick={() => choose({ arc: a })}>
+                <span className="atlas-row-name" style={{ fontSize: '1.1rem' }}>{a.name}</span>
+                <span className="atlas-row-meta">cap. {a.from + 1} «{data.chapters[a.from]?.title}» → cap. {a.to + 1} «{data.chapters[a.to]?.title}» · {a.chapters} capítulo{a.chapters === 1 ? '' : 's'} de distancia · {a.words} palabras entre medias</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -102,7 +119,9 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen 
   return (
     <section>
       {toggle}
-      <Resonances data={data} color={color} onColor={setColor} kinds={kinds} onKinds={setKinds} origin={origin} onOrigin={setOrigin} />
+      <Resonances data={data} color={color} onColor={setColor} kinds={kinds} onKinds={setKinds} origin={origin} onOrigin={setOrigin}
+        pick={pick} onPick={choose} />
+      {panel}
     </section>
   )
 }

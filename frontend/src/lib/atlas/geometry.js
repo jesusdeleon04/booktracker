@@ -141,3 +141,28 @@ export const ARC_COLORS = {
   personaje: '#d4a359', lugar: '#7fa3a0', tema: '#7b6fd0', idea: '#9b8cf0', concepto: '#9b8cf0', simbolo: '#c9706a',
   hito: '#ede8df', nota: '#a29fae', sin_asignar: '#a29fae', cerca: '#e8c98d', media: '#c9706a', lejos: '#7b6fd0',
 }
+
+/**
+ * Lanes by character (Bloque 2): one row per character named in the sentence of a milestone, x as in the story order.
+ * A milestone with two characters is drawn in both rows; one with none goes to «Sin personaje».
+ * -> { rows: [{ id, name, y }], nodes: [{ key, id, x, y }], height }
+ */
+export function personLanesLayout(timeline, story, { top = 150, rowHeight = 44 } = {}) {
+  const people = timeline?.lanes?.people || []
+  const who = timeline?.lanes?.who || {}
+  const rows = people.map((p, i) => ({ id: p.id, name: p.name, y: top + i * rowHeight }))
+  const loose = { id: null, name: 'Sin personaje', y: top + people.length * rowHeight }
+  const yOf = Object.fromEntries(rows.map((r) => [r.id, r.y]))
+  const nodes = []
+  let anyLoose = false
+  for (const [id, p] of Object.entries(story || {})) {
+    const ids = who[id] || who[Number(id)] || []
+    const ys = ids.map((x) => yOf[x]).filter((y) => y != null)
+    if (!ys.length) {
+      anyLoose = true
+      nodes.push({ key: `${id}-x`, id: Number(id), x: p.x, y: loose.y })
+    } else ys.forEach((y, k) => nodes.push({ key: `${id}-${k}`, id: Number(id), x: p.x, y }))
+  }
+  const all = anyLoose ? [...rows, loose] : rows
+  return { rows: all, nodes, height: (all.length ? all[all.length - 1].y : top) + rowHeight }
+}
