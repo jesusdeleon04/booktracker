@@ -26,7 +26,7 @@ import re
 from sqlalchemy import func, or_
 
 from atlas_models import (AtlasAlias, AtlasChange, AtlasDismissal, AtlasEntity, AtlasEvidence, AtlasFinding,
-                          AtlasMention, AtlasOrder, AtlasRelation)
+                          AtlasMention, AtlasOrder, AtlasRelation, AtlasRun)
 from models import _now, db
 from services.atlas import vocab
 from services.atlas.schema import parse_date
@@ -306,7 +306,10 @@ def summary(user, book):
         return {k: n for k, n in rows}
 
     owner = dict(user_id=user.id, book_id=book.id)
-    return {"bookId": book.id, "entities": AtlasEntity.query.filter_by(**owner).count(),
+    last = AtlasRun.query.filter_by(**owner).order_by(AtlasRun.id.desc()).first()
+    return {"bookId": book.id, "title": book.name, "analyzed": bool(last and last.status == "done"),
+            "lastRun": {"id": last.id, "status": last.status} if last else None,
+            "entities": AtlasEntity.query.filter_by(**owner).count(),
             "byKind": counts(AtlasEntity.kind), "byOrigin": counts(AtlasEntity.origin), "byStage": counts(AtlasEntity.stage),
             "relations": AtlasRelation.query.filter_by(**owner).count(), "order": AtlasOrder.query.filter_by(**owner).count(),
             "findings": AtlasFinding.query.filter_by(**owner).count(),
