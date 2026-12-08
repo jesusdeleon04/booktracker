@@ -188,3 +188,26 @@ Desviaciones:
 - Capturas de la revisión, hechas en un servidor aparte con una base temporal: `.claude/atlas-capturas/` (portada, relaciones y ficha a 1280 px; portada y hallazgos a 375 px).
 - Commits: `c59dd6a` y `c4fcd0e`.
 - Pruebas: pytest 436 pasan y 6 se omiten; vitest 298 de 298; build correcto.
+
+## Bloque 1: el poemario vacío y «Leer libro» (8 de diciembre de 2026)
+
+- **Causa, con números** (poemario de prueba de 5 poemas, SQLite temporal):
+  - Antes del arreglo: 0 fichas, 0 menciones, Relaciones con 0 nodos y 0 aristas, Resonancias con 5 capítulos y 0 arcos, 0 hallazgos.
+  - Las fichas automáticas solo salían de los nombres con mayúscula, y esa regla está apagada en verso a propósito. Sin fichas no hay menciones, ni nodos, ni arcos.
+  - En libros cortos además se sumaba que el umbral G² de 10,83 era inalcanzable y que Resonancias ignoraba los capítulos contiguos.
+- **Arreglo**:
+  - Motivos recurrentes (`services/atlas/motifs.py`): palabra en 2 o más poemas y 3 o más veces. Se proponen como símbolo sin confirmar, con método `estadistica` y el verso como cita.
+  - G² declarado de 3,84 en libros de menos de 400 unidades; la etiqueta de cada arista dice el umbral aplicado.
+  - Resonancias cuenta los capítulos contiguos cuando el libro tiene menos de 8.
+  - `/graph` y `/resonances` devuelven un diagnóstico con conteos, y la pantalla lo muestra cuando no hay nada que dibujar.
+- **Después del arreglo**: 5 motivos, 21 menciones, 5 nodos, 1 arista de coaparición (G² ≥ 3,84) y 12 arcos.
+- **Módulo poético**: no estaba roto, pero estaba fuera del Atlas.
+  - Hasta ahora solo vivía en el editor: la pestaña «Verso» de Revisión y el conteo en el margen (Ctrl+Shift+M).
+  - Ahora `GET /poetry` mide cada poema por regla (versos, estrofas, medida dominante, forma) y la portada lo muestra en «Métrica de los poemas».
+- **«Leer libro»**: es el botón de la cabecera y lanza el análisis; no enlaza al visor.
+- **Pruebas**:
+  - Nuevas: `backend/tests/test_atlas_poetry.py` (4; 3 fallaban sin el arreglo), más tests nuevos en `page.test.jsx` y `geometry.test.jsx`.
+  - pytest completo: 440 pasan y 6 se omiten.
+  - vitest: 301 de 302. El que falla es un test del taller (`workshop.test.jsx`) que agota 5 s bajo carga; aislado pasa 10 de 10, con y sin estos cambios.
+  - Build correcto.
+- **Commits**: `6ad9332` (backend) y `d4665b9` (frontend). Sin push y sin tocar Supabase.
