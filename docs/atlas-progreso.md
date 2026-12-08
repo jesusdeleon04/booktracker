@@ -167,3 +167,24 @@ Desviaciones:
   - vitest: 290 pasan. En la ejecución completa, con carga, un test de la sala de lectura agotó su tiempo; solo pasa 6 de 6.
   - Build de Vite correcto (`frontend/dist` actualizado).
 - Para cargar el código nuevo hay que reiniciar el servidor del 5000 (`npm run dev` en la raíz del repositorio).
+
+## Arreglos tras la primera prueba con textos reales (8 de diciembre de 2026)
+
+- **«Este libro no existe o no es tuyo» con contadores en 0.** Causa: el servidor del 5000 seguía en marcha con el código anterior al merge. Los procesos de Python eran anteriores al merge y la app no recarga sola (`FLASK_DEBUG` no está activo). Ese servidor ya servía el frontend nuevo desde `frontend/dist`, pero no tenía las rutas `/api/atlas`: respondía 404, y la pantalla traducía cualquier 404 como «no es tuyo». Arreglos:
+  - La pantalla distingue tres casos (`frontend/src/lib/atlas/status.js`): libro ajeno (404 con el Atlas presente), servidor sin reiniciar (tampoco conoce `/api/atlas/vocab`; lo dice y explica cómo reiniciar) y error de red o del servidor (con Reintentar).
+  - Un libro tuyo sin analizar se abre vacío e invita a analizar.
+  - El resumen del libro incluye `title`, `analyzed` y `lastRun`.
+  - Tests: `backend/tests/test_atlas_book_states.py` (libro antiguo sin índice, libro con índice, libro sin escritos, modo local y modo Supabase) y `frontend/src/lib/atlas/__tests__/page.test.jsx`.
+- **«Leer el libro» desaparece de la cabecera.** El único control es «Analizar el libro», con su progreso, sin enlace al visor; un test lo comprueba.
+- **Estética.** Se trasladó el boceto («Atlas narrativo, bocetos»):
+  - El cielo pintado en un canvas: degradado, nebulosas, Vía Láctea y estrellas con destellos. Tiene paralaje con el puntero, que se apaga con `prefers-reduced-motion`, grano `feTurbulence` y viñeta.
+  - El marco grabado, con graduaciones cada 12 y 60 px y arcos en las esquinas.
+  - La carta celeste, con anillo graduado, órbitas, heptágono, estrella interior, radios discontinuos, fórmulas en texto curvo y arcos orbitales. El tamaño de cada astro depende de su contenido; la categoría vacía se dibuja atenuada y con «aún sin … · añadir». Un arco ámbar marca los hallazgos pendientes.
+  - Las placas biseladas con trama y brillo, y los botones-chip.
+  - Las insignias de origen y la leyenda «ORIGEN», más el filtro de capas Todo / Lo mío / Solo generado.
+  - El grafo, con formas por tipo, colores por vínculo, «Porque» en las causas, elipses de gravedad con las citas en curva y panel lateral con método, origen y Aceptar / Descartar.
+  - La cronología con cartuchos según su origen y la contradicción explicada, Resonancias con degradado y la ficha en hoja con retrato grabado.
+  - La paleta es la del boceto, con un gris de texto secundario un poco más claro para cumplir el contraste AA. Instrument Sans hace de letra de interfaz en lugar de Figtree, para no añadir una dependencia.
+- Capturas de la revisión, hechas en un servidor aparte con una base temporal: `.claude/atlas-capturas/` (portada, relaciones y ficha a 1280 px; portada y hallazgos a 375 px).
+- Commits: `c59dd6a` y `c4fcd0e`.
+- Pruebas: pytest 436 pasan y 6 se omiten; vitest 298 de 298; build correcto.
