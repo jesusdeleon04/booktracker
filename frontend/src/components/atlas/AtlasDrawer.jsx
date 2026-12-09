@@ -98,7 +98,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
       </div>
       {!book && <p className="atlas-drawer-hint">Este escrito no está en ningún libro: el Atlas vive en los libros.</p>}
       {book && (
-        <CodeStrip book={book} writingId={writingId} selection={selection} code={code} onCode={setCode} cards={cards} beforeCode={beforeCode}
+        <CodeStrip book={book} writingId={writingId} selection={selection} code={code} onCode={setCode} cards={cards} beforeCode={beforeCode} anchored={anchored}
           onDone={(text) => { setMsg(text); setCode(null) }} />
       )}
       <p className="atlas-drawer-hint" role="status" aria-live="polite">{msg}</p>
@@ -164,13 +164,14 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
         {tab === 'citas' && (
           <>
             {anchored.length === 0 && <p className="atlas-drawer-hint">Aún no has anclado citas en este escrito. Selecciona un pasaje y márcalo.</p>}
-            {anchored.map((qt) => (
-              <article key={qt.id} className="atlas-drawer-item">
+            {byPassage(anchored).map((p) => (
+              <article key={`${p.start}-${p.end}`} className="atlas-drawer-item">
                 <div className="atlas-drawer-row">
-                  <span className="atlas-drawer-name">{qt.entity?.name || 'sin ficha'}</span>
-                  {qt.syncLabel && <span className="atlas-drawer-meta">{qt.syncLabel}</span>}
+                  {p.codes.map((qt) => (
+                    <span key={qt.id} className="atlas-drawer-code">{qt.entity?.name || 'sin ficha'}{qt.syncLabel ? ` · ${qt.syncLabel}` : ''}</span>
+                  ))}
                 </div>
-                <button type="button" className="atlas-drawer-quote is-link" onClick={() => onSelectRange?.(qt.start, qt.end)}>{qt.quote}</button>
+                <button type="button" className="atlas-drawer-quote is-link" onClick={() => onSelectRange?.(p.start, p.end)}>{p.quote}</button>
               </article>
             ))}
           </>
@@ -201,8 +202,19 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
   )
 }
 
+/** Anchored quotes of a writing grouped by passage: one passage, every code it carries. */
+export function byPassage(list) {
+  const out = []
+  for (const q of [...list].sort((a, b) => a.start - b.start || a.end - b.end)) {
+    const last = out[out.length - 1]
+    if (last && last.start === q.start && last.end === q.end) last.codes.push(q)
+    else out.push({ start: q.start, end: q.end, quote: q.quote, codes: [q] })
+  }
+  return out
+}
+
 /** The strip that codes the selected passage (Bloque A). Nothing shows without a selection. */
-export function CodeStrip({ book, writingId, selection, code, onCode, cards = [], beforeCode, onDone }) {
+export function CodeStrip({ book, writingId, selection, code, onCode, cards = [], beforeCode, onDone, anchored = [] }) {
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
   const [find, setFind] = useState('')
@@ -216,6 +228,8 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
   if (!selection?.text?.trim()) return <p className="atlas-drawer-hint">Selecciona un pasaje en la hoja para marcarlo (Alt+1…7).</p>
   if (selection.rich) return <p className="atlas-drawer-hint">La marca de pasajes funciona en la hoja de texto sin formato.</p>
   const anchor = { writingId, start: selection.start, end: selection.end, quote: selection.text }
+  // Bloque integral: the codes this passage already carries (same or overlapping passages: several codes on one passage)
+  const here = anchored.filter((q) => q.start < selection.end && selection.start < q.end)
   const matches = cards.filter((e) => !find.trim() || e.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 30)
   const run = async (fn, text) => {
     setBusy(true)
@@ -239,6 +253,11 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
   return (
     <section className="atlas-code" aria-label="Marcar la selección">
       <p className="atlas-drawer-quote">«{selection.text.length > 140 ? `${selection.text.slice(0, 139)}…` : selection.text}»</p>
+      {here.length > 0 && (
+        <p className="atlas-drawer-hint" aria-label="Códigos de este pasaje">
+          Este pasaje ya lleva: {here.map((q) => `${q.entity?.name || 'sin ficha'}${q.start === selection.start && q.end === selection.end ? '' : ' (solapado)'}`).join(', ')}. Puedes añadir más.
+        </p>
+      )}
       <div className="atlas-code-bar" role="group" aria-label="Marcar como">
         {CODES.map(([k, t, n]) => (
           <button key={k} type="button" aria-pressed={code === k} onClick={() => onCode(code === k ? null : k)} title={`Alt+${n}`}>{t}</button>

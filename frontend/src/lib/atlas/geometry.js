@@ -216,3 +216,46 @@ export function footprintSummary(counts) {
   }
   return { born: present[0] + 1, last: present[present.length - 1] + 1, chapters: present.length, returns, longestGap: gap }
 }
+
+/**
+ * Squarified treemap (Bruls, Huizing & van Wijk, 2000) of [{ key, value, ... }] in a w × h box, largest first.
+ * -> [{ ...item, x, y, w, h }]; items with value 0 are left out. Deterministic.
+ */
+export function squarify(items, w, h) {
+  const list = items.filter((x) => x.value > 0).sort((a, b) => b.value - a.value || String(a.key).localeCompare(String(b.key)))
+  const total = list.reduce((s, x) => s + x.value, 0)
+  if (!total || w <= 0 || h <= 0) return []
+  const scale = (w * h) / total
+  const out = []
+  let rect = { x: 0, y: 0, w, h }
+  let row = []
+  const worst = (r, side) => {
+    const s = r.reduce((a, x) => a + x.value * scale, 0)
+    const max = Math.max(...r.map((x) => x.value * scale))
+    const min = Math.min(...r.map((x) => x.value * scale))
+    return Math.max((side * side * max) / (s * s), (s * s) / (side * side * min))
+  }
+  const layout = (r) => {
+    const s = r.reduce((a, x) => a + x.value * scale, 0)
+    const horizontal = rect.w >= rect.h
+    const side = horizontal ? rect.h : rect.w
+    const thick = s / side
+    let at = 0
+    for (const x of r) {
+      const len = (x.value * scale) / thick
+      out.push(horizontal ? { ...x, x: rect.x, y: rect.y + at, w: thick, h: len } : { ...x, x: rect.x + at, y: rect.y, w: len, h: thick })
+      at += len
+    }
+    rect = horizontal ? { x: rect.x + thick, y: rect.y, w: rect.w - thick, h: rect.h } : { x: rect.x, y: rect.y + thick, w: rect.w, h: rect.h - thick }
+  }
+  for (const x of list) {
+    const side = Math.min(rect.w, rect.h)
+    if (!row.length || worst([...row, x], side) <= worst(row, side)) row.push(x)
+    else {
+      layout(row)
+      row = [x]
+    }
+  }
+  if (row.length) layout(row)
+  return out
+}

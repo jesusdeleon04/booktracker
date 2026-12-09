@@ -299,3 +299,20 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-cross-pct { font-size: 10px; color: var(--muted); }
 .atlas-cross-total { color: var(--amber-soft); font-weight: 700; }
 .atlas-quote select, .atlas-rel select { flex: 0 1 auto; width: auto; padding: 2px 6px; font-size: 11.5px; }
+
+/* Bloque integral · queries, weight map, groups */
+.atlas-query { display: grid; gap: 8px; }
+.atlas-query select, .atlas-group-select select { flex: 0 1 auto; width: auto; padding: 4px 8px; font-size: 12px; }
+.atlas-group-select { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0; }
+.atlas-group-edit { border: 1px dotted var(--line); border-radius: 4px; padding: 8px; margin: 8px 0; }
+.atlas-group-members { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 160px; overflow: auto; font-size: 12.5px; }
+.atlas-group-members label.atlas-check, .atlas-group-edit label.atlas-check { display: inline-flex; align-items: center; gap: 6px; }
+.atlas-treemap { max-height: 70vh; }
+.atlas-tm-cat { fill: rgba(236, 232, 220, 0.03); stroke: var(--line-strong); }
+.atlas-tm-cell { stroke: var(--ink); stroke-width: 2; cursor: pointer; }
+.atlas-tm-cell.is-m { fill: rgba(224, 178, 90, 0.42); }
+.atlas-tm-cell.is-g { fill: rgba(155, 140, 240, 0.32); }
+.atlas-tm-item:hover .atlas-tm-cell, .atlas-tm-item:focus .atlas-tm-cell { fill: rgba(224, 178, 90, 0.75); }
+.atlas-tm-label { font-family: var(--display); font-size: 13px; fill: var(--text); pointer-events: none; }
+.atlas-tm-value { font-family: var(--mono); font-size: 11px; fill: var(--amber-soft); }
+.atlas-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

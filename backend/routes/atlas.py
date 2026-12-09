@@ -534,3 +534,14 @@ def tag_relation(user, book, relation_id):
 
     store._get(store.MODELS["relation"], user, book, relation_id, "relation")
     return ok(atlas_coding.tag_relation(user, book, relation_id, _body().get("key")))
+
+
+# ── Bloque integral: logical queries over the coded book ──
+
+
+@bp.post(BASE + "/query")
+@_book_route
+def query(user, book):
+    from services import atlas_query
+
+    return ok(atlas_query.run(user, book, _body()))

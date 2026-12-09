@@ -352,17 +352,15 @@ def list_entities(user, book, args):
 
 
 def _presence(book, ids):
-    """«Aparece en N de M escritos»: mentions and writings per card, in two grouped queries (no query per card)."""
-    from atlas_models import AtlasMention, AtlasWritingState
+    """«Aparece en N de M escritos», Enraizamiento and Densidad per card (services/atlas_query.metrics): grouped queries,
+    no query per card, and the same count as Huella, Tabla and the weight map."""
+    from atlas_models import AtlasWritingState
+    from services import atlas_query
 
     of = AtlasWritingState.query.filter_by(book_id=book.id, in_book=True).count()
     out = {"_of": of}
-    if ids:
-        for eid, n, w in (db.session.query(AtlasMention.entity_id, db.func.count(), db.func.count(db.distinct(AtlasMention.writing_id)))
-                          .filter(AtlasMention.book_id == book.id, AtlasMention.entity_id.in_(ids)).group_by(AtlasMention.entity_id).all()):
-            out[eid] = {"mentions": n, "writings": w, "of": of}
+    out.update(atlas_query.metrics(book.id, ids, of))
     return out
-
 
 def get_entity(user, book, entity_id):
     return entity_dict(entity_row(user, book, entity_id))

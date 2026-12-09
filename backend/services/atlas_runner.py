@@ -378,11 +378,13 @@ def footprint(user_id, book_id):
     book = source.read_book(user_id, book_id, with_text=False)
     chapters = book["chapters"]
     col = {c["writing_id"]: i for i, c in enumerate(chapters)}
+    from services import atlas_query  # the one count of every view: mentions and anchored passages (a place counts once)
+
     counts = {}
-    for entity_id, writing_id, n in (db.session.query(AtlasMention.entity_id, AtlasMention.writing_id, db.func.count())
-                                     .filter(AtlasMention.book_id == book_id).group_by(AtlasMention.entity_id, AtlasMention.writing_id).all()):
-        if writing_id in col:
-            counts.setdefault(entity_id, [0] * len(chapters))[col[writing_id]] = n
+    for entity_id, per in atlas_query.places_by_writing(book_id).items():
+        for writing_id, n in per.items():
+            if writing_id in col:
+                counts.setdefault(entity_id, [0] * len(chapters))[col[writing_id]] = n
     entities = AtlasEntity.query.filter(AtlasEntity.book_id == book_id, AtlasEntity.id.in_(list(counts) or [0])).all()
     return {"chapters": [{"writingId": c["writing_id"], "itemId": c["item_id"], "title": c["title"], "index": c["index"],
                           "depth": c["depth"], "words": c["words"], "included": c["included"]} for c in chapters],

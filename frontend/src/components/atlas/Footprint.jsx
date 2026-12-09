@@ -5,6 +5,8 @@ import { footprintSummary } from '../../lib/atlas/geometry'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { kindLabel } from './Cards'
 import { OriginTag } from './Origin'
+import { GroupSelect, inGroup } from './Analysis'
+import { useAtlasConfig } from './Editing'
 
 /**
  * Huella por capítulo (Bloque 3, GET /footprint): one row per card, one cell per chapter in reading order, its shade the
@@ -15,13 +17,15 @@ export default function Footprint({ bookId, onOpen }) {
   const [data, setData] = useState(null)
   const [cat, setCat] = useState('')
   const rev = useAtlasRevision(bookId)
+  const cfg = useAtlasConfig(bookId)
+  const [group, setGroup] = useState('')
   useEffect(() => {
     atlasApi.footprint(bookId).then(setData).catch(() => setData({ chapters: [], entities: [] }))
   }, [bookId, rev])
   const rows = useMemo(() => {
     const kinds = CATEGORIES.find((c) => c.key === cat)?.kinds
-    return (data?.entities || []).filter((e) => !kinds || kinds.includes(e.kind)).slice(0, 80)
-  }, [data, cat])
+    return (data?.entities || []).filter((e) => (!kinds || kinds.includes(e.kind)) && inGroup(cfg, group, e.id)).slice(0, 80)
+  }, [data, cat, cfg, group])
   if (!data) return <p className="atlas-hint">Calculando…</p>
   const chapters = data.chapters || []
   const max = Math.max(1, ...rows.flatMap((e) => e.counts))
@@ -33,6 +37,7 @@ export default function Footprint({ bookId, onOpen }) {
           <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => setCat(c.key)}>{c.title}</button>
         ))}
       </div>
+      <GroupSelect cfg={cfg} value={group} onChange={setGroup} />
       {rows.length === 0 ? (
         <p className="atlas-empty">Ninguna ficha de este tipo aparece todavía en el texto. Pulsa «Leer libro» o crea la ficha: el Atlas la buscará en lo que ya escribiste.</p>
       ) : (

@@ -74,10 +74,13 @@ def test_the_cross_table_counts_mentions_and_anchored_quotes(c):
     anchor(c, book, faro["id"], ids[2], 0, 7)
     t = data(c.get(ANA, base(book) + "/table"))
     row = next(r for r in t["rows"] if r["id"] == faro["id"])
-    assert row["mentions"] == [1, 1, 1] and row["anchored"] == [0, 0, 1] and row["cells"] == [1, 1, 2] and row["total"] == 4
-    assert t["columnTotals"][2] >= 2 and [ch["number"] for ch in t["chapters"]] == [1, 2, 3] and "peso" in t["rule"]
+    # the passage anchored over the mention «faro» is the same place: it counts once (Bloque integral: one count for every view)
+    assert row["mentions"] == [1, 1, 1] and row["anchored"] == [0, 0, 1] and row["cells"] == [1, 1, 1] and row["total"] == 3
+    assert [ch["number"] for ch in t["chapters"]] == [1, 2, 3] and "peso" in t["rule"]
+    anchor(c, book, faro["id"], ids[2], TEXT[2].index("apagado"), len(TEXT[2]) - 1)            # a place of its own
+    assert next(r for r in data(c.get(ANA, base(book) + "/table"))["rows"] if r["id"] == faro["id"])["cells"] == [1, 1, 2]
     cell = data(c.get(ANA, f"{base(book)}/table/cell?entity={faro['id']}&writing={ids[2]}"))
-    assert len(cell["anchored"]) == 1 and cell["mentionCount"] == 1 and "faro" in cell["mentions"][0]["quote"]
+    assert len(cell["anchored"]) == 2 and cell["mentionCount"] == 1 and "faro" in cell["mentions"][0]["quote"]
 
 
 def test_the_books_own_types_map_to_the_base_and_can_be_undone(c):

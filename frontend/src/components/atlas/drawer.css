@@ -80,3 +80,4 @@
 .wk-atlas i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; opacity: 0.85; }
 .wk-atlas small { font-size: 10.5px; color: var(--text-2); }
 .wk-atlas-gone { color: var(--ember, #b3261e); }
+.atlas-drawer-code { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--amber); color: var(--amber-soft); border-radius: 3px; padding: 0 6px; }

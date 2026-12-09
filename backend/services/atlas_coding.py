@@ -90,12 +90,18 @@ def cross_table(user, book):
         if wid in col:
             rows.setdefault(eid, {"m": [0] * n, "q": [0] * n})["q"][col[wid]] = k
     ents = {e.id: e for e in AtlasEntity.query.filter(AtlasEntity.book_id == book.id, AtlasEntity.id.in_(list(rows) or [0])).all()}
+    from services import atlas_query
+
+    places = atlas_query.places_by_writing(book.id, list(rows))
     out = []
     for eid, r in rows.items():
         e = ents.get(eid)
         if e is None:
             continue
-        cells = [a + b for a, b in zip(r["m"], r["q"])]
+        cells = [0] * n  # the same count as the card, Huella and the weight map: a place counts once
+        for wid, k in places.get(eid, {}).items():
+            if wid in col:
+                cells[col[wid]] = k
         out.append({"id": e.id, "name": e.name, "kind": e.kind, "origin": e.origin, "mentions": r["m"], "anchored": r["q"],
                     "cells": cells, "total": sum(cells)})
     out.sort(key=lambda x: (-x["total"], x["name"]))
@@ -103,8 +109,9 @@ def cross_table(user, book):
     return {"chapters": [{"writingId": c["writing_id"], "title": c["title"], "index": c["index"], "number": i + 1}
                          for i, c in enumerate(chapters)],
             "rows": out, "columnTotals": totals, "total": sum(totals),
-            "rule": "Cada celda cuenta las veces que el texto nombra la ficha en ese capítulo (regla: nombre y otros nombres) más "
-                    "las citas que anclaste tú; el peso es la parte de la fila que cae en esa celda."}
+            "rule": "Cada celda cuenta los lugares de la ficha en ese capítulo: las veces que el texto la nombra (regla: nombre y "
+                    "otros nombres) y los pasajes que anclaste tú (uno anclado sobre una mención cuenta una vez); el peso es la "
+                    "parte de la fila que cae en esa celda. Es la misma cuenta de la ficha, la Huella y el Mapa de peso."}
 
 
 # ── the book's own menus ────────────────────────────────────────────────────
@@ -130,6 +137,7 @@ def _extra(sheet):
 def get_config(user, book):
     a = _extra(_sheet(user, book)).get("atlas") or {}
     return {"relationTypes": a.get("relationTypes", []), "stages": a.get("stages", []), "relationTags": a.get("relationTags", {}),
+            "groups": a.get("groups", []), "rules": a.get("rules", []),
             "base": {"relation_type": list(vocab.values("relation_type")), "stage": list(vocab.values("stage"))},
             "note": "Tus tipos y etapas se apoyan en uno de la lista base, que es el que usan el grafo, la cronología y la huella."}
 
@@ -176,6 +184,8 @@ def put_config(user, book, data):
         a["relationTypes"] = _clean_types(data["relationTypes"], "relation_type", ("directed",))
     if "stages" in data:
         a["stages"] = _clean_types(data["stages"], "stage", ())
+    if "groups" in data:
+        a["groups"] = _clean_groups(user, book, data["groups"])
     if "relationTags" in data:
         tags = data["relationTags"] or {}
         if not isinstance(tags, dict):
@@ -189,6 +199,33 @@ def put_config(user, book, data):
     store._log(user, book, "config", sheet.id, "update", {"atlas": before}, {"atlas": a})
     db.session.commit()
     return get_config(user, book)
+
+
+def _clean_groups(user, book, items):
+    """Groups / families of cards or of writings made by the author: a label, a type («fichas» or «escritos») and members of
+    this book. They filter queries, the network, the footprint, the table and the weight map; the base kinds stay."""
+    from models import Writing
+
+    if not isinstance(items, list) or len(items) > MAX_TYPES:
+        raise store.AtlasError(f"Caben hasta {MAX_TYPES} grupos.")
+    cards = {e.id for e in AtlasEntity.query.filter_by(book_id=book.id).all()}
+    writings = {w.id for w in Writing.query.filter_by(user_id=user.id, category_id=book.id).all()}
+    out, seen = [], set()
+    for it in items:
+        if not isinstance(it, dict):
+            raise store.AtlasError("Un grupo no es válido.")
+        label = store._text(it.get("label"), "el nombre del grupo", 40, required=True)
+        kind = it.get("type")
+        if kind not in ("fichas", "escritos"):
+            raise store.AtlasError(f"«{label}» tiene que ser un grupo de fichas o de escritos.")
+        k = _key(it.get("key"), label)
+        if k in seen:
+            raise store.AtlasError(f"Hay dos grupos con el mismo nombre: «{label}».")
+        seen.add(k)
+        pool = cards if kind == "fichas" else writings
+        members = [int(x) for x in (it.get("members") or []) if str(x).isdigit() and int(x) in pool]
+        out.append({"key": k, "label": label, "type": kind, "members": members, "hidden": bool(it.get("hidden"))})
+    return out
 
 
 def tag_relation(user, book, relation_id, key):

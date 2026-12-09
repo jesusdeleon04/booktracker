@@ -6,6 +6,7 @@ import { values } from '../../lib/atlas/vocab'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { kindLabel } from './Cards'
 import { BASE_REL, BASE_STAGE, useAtlasConfig } from './Editing'
+import { GroupSelect, inGroup } from './Analysis'
 import { OriginTag } from './Origin'
 
 const TARGET = { entity: 'la ficha', relation: 'una relación', order: 'un orden', evidence: 'una cita', alias: 'otro nombre', finding: 'un hallazgo', config: 'los menús del libro' }
@@ -104,9 +105,69 @@ export function Settings({ bookId }) {
       <p className="atlas-lead">Añade, renombra u oculta tus propios tipos de relación y etapas de trabajo. Cada uno se apoya en uno de la lista base, que es el que usan el grafo, la cronología, la huella y los hallazgos.</p>
       <TypeList title="Tipos de relación" items={cfg.relationTypes || []} base={values('relation_type')} baseLabels={BASE_REL} withDirection
         onSave={async (rows) => { await atlasApi.putConfig(bookId, { relationTypes: rows }); setMsg('Tipos de relación guardados.') }} />
+      <GroupsEditor bookId={bookId} cfg={cfg} onSaved={setMsg} />
       <TypeList title="Etapas de trabajo" items={cfg.stages || []} base={values('stage')} baseLabels={BASE_STAGE}
         onSave={async (rows) => { await atlasApi.putConfig(bookId, { stages: rows }); setMsg('Etapas guardadas.') }} />
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
+    </section>
+  )
+}
+
+/** Groups / families of cards or writings made by the author (filters for queries, network, footprint, table, weight). */
+function GroupsEditor({ bookId, cfg, onSaved }) {
+  const [rows, setRows] = useState(cfg.groups || [])
+  const [cards, setCards] = useState([])
+  const [writings, setWritings] = useState([])
+  const [err, setErr] = useState('')
+  useEffect(() => setRows(cfg.groups || []), [cfg.groups])
+  useEffect(() => {
+    atlasApi.entities?.(bookId)?.then((d) => setCards(d?.entities || [])).catch(() => {})
+    atlasApi.table?.(bookId)?.then((d) => setWritings(d?.chapters || [])).catch(() => {})
+  }, [bookId])
+  const set = (i, patch) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)))
+  return (
+    <section className="atlas-sheet" aria-label="Grupos">
+      <div className="atlas-sec" style={{ marginTop: 0 }}>Grupos y familias</div>
+      <p className="atlas-hint">Agrupa fichas (una trama, una familia, un bando) o escritos (una parte, una voz). Sirven de filtro en Consultas, Relaciones, Huella, Tabla y Peso.</p>
+      {rows.map((g, i) => {
+        const pool = g.type === 'escritos' ? writings.map((w) => ({ id: w.writingId, name: `${w.number}. ${w.title}` })) : cards
+        return (
+          <fieldset key={g.key || `n${i}`} className="atlas-group-edit">
+            <legend className="atlas-sr">Grupo {i + 1}</legend>
+            <div className="atlas-tl-form">
+              <label>Nombre <input value={g.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del grupo ${i + 1}`} /></label>
+              <label>De
+                <select value={g.type} onChange={(e) => set(i, { type: e.target.value, members: [] })} aria-label={`Tipo del grupo ${i + 1}`}>
+                  <option value="fichas">fichas</option><option value="escritos">escritos</option>
+                </select>
+              </label>
+              <label className="atlas-check"><input type="checkbox" checked={!!g.hidden} onChange={(e) => set(i, { hidden: e.target.checked })} /> ocultar</label>
+            </div>
+            <div className="atlas-group-members" role="group" aria-label={`Miembros de ${g.label || 'el grupo'}`}>
+              {pool.map((m) => (
+                <label key={m.id} className="atlas-check">
+                  <input type="checkbox" checked={(g.members || []).map(Number).includes(Number(m.id))}
+                    onChange={(e) => set(i, { members: e.target.checked ? [...(g.members || []), m.id] : (g.members || []).filter((x) => Number(x) !== Number(m.id)) })} />
+                  {m.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )
+      })}
+      <div className="atlas-actions">
+        <button type="button" className="atlas-btn is-sm" onClick={() => setRows((r) => [...r, { label: '', type: 'fichas', members: [] }])}>Añadir grupo</button>
+        <button type="button" className="atlas-btn is-primary is-sm" onClick={async () => {
+          try {
+            setErr('')
+            await atlasApi.putConfig(bookId, { groups: rows.filter((g) => g.label.trim()) })
+            onSaved?.('Grupos guardados.')
+          } catch (e) {
+            setErr(e?.message || 'No se pudo guardar.')
+          }
+        }}>Guardar grupos</button>
+      </div>
+      {err && <p className="atlas-hint" role="alert">{err}</p>}
     </section>
   )
 }
@@ -126,6 +187,8 @@ export function CrossTable({ bookId, onOpen }) {
   const [more, setMore] = useState(false)
   const [cell, setCell] = useState(null)
   const [detail, setDetail] = useState(null)
+  const cfg = useAtlasConfig(bookId)
+  const [group, setGroup] = useState('')
   useEffect(() => {
     atlasApi.table(bookId).then(setData).catch(() => setData({ chapters: [], rows: [], columnTotals: [] }))
   }, [bookId, rev])
@@ -135,10 +198,10 @@ export function CrossTable({ bookId, onOpen }) {
   }, [bookId, cell, rev])
   const rows = useMemo(() => {
     const kinds = CATEGORIES.find((c) => c.key === cat)?.kinds
-    const list = (data?.rows || []).filter((r) => !kinds || kinds.includes(r.kind))
+    const list = (data?.rows || []).filter((r) => (!kinds || kinds.includes(r.kind)) && inGroup(cfg, group, r.id))
     const by = sort === 'total' ? (r) => -r.total : sort === 'name' ? null : (r) => -(r.cells[Number(sort)] || 0)
     return by ? [...list].sort((a, b) => by(a) - by(b) || a.name.localeCompare(b.name)) : [...list].sort((a, b) => a.name.localeCompare(b.name))
-  }, [data, cat, sort])
+  }, [data, cat, sort, cfg, group])
   if (!data) return <p className="atlas-hint">Calculando…</p>
   const chapters = data.chapters || []
   const shown = more ? rows : rows.slice(0, LIMIT)
@@ -150,6 +213,7 @@ export function CrossTable({ bookId, onOpen }) {
           <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => setCat(c.key)}>{c.title}</button>
         ))}
       </div>
+      <GroupSelect cfg={cfg} value={group} onChange={setGroup} />
       {rows.length === 0 ? (
         <p className="atlas-empty">Ninguna ficha de este tipo aparece aún en el texto.</p>
       ) : (

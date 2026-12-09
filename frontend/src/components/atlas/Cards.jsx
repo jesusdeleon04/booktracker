@@ -150,6 +150,8 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
             </dd>
             {e.presence?.of ? (<><dt>Aparece</dt><dd>en {e.presence.writings} de {e.presence.of} escritos · {e.presence.mentions} {e.presence.mentions === 1 ? 'mención' : 'menciones'}</dd></>)
               : e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
+            {e.presence ? (<><dt>Enraizamiento</dt><dd title="lugares en el texto: menciones por regla y pasajes que anclaste">{e.presence.grounded ?? e.presence.mentions} · {e.presence.mentions} menciones, {e.presence.anchored || 0} citas ancladas</dd>
+              <dt>Densidad</dt><dd title="fichas distintas unidas por una relación tuya o confirmada">{e.presence.density ?? 0}{e.presence.densityAll > (e.presence.density || 0) ? ` (${e.presence.densityAll} con las propuestas)` : ''}</dd></>) : null}
             <dt>Versión</dt>
             <dd>{e.version}</dd>
           </dl>

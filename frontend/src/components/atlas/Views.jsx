@@ -4,6 +4,8 @@ import { useAtlasRevision } from '../../lib/atlas/revision'
 import { EntityList } from './Cards'
 import { Constellation, DualTimeline, ResonancePanel, Resonances } from './Drawings'
 import TimelineEditor from './TimelineEditor'
+import { GroupSelect, inGroup } from './Analysis'
+import { useAtlasConfig } from './Editing'
 import { OriginTag, inLayer } from './Origin'
 
 const PHONE = '(max-width: 640px)'
@@ -32,6 +34,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
   const [kinds, setKinds] = useState([])
   const [origin, setOrigin] = useState('')
   const [pick, setPick] = useState(null)
+  const cfg = useAtlasConfig(bookId)
+  const [group, setGroup] = useState('')
   const rev = useAtlasRevision(bookId) // { arc } | { chapter }
   const [detail, setDetail] = useState(null)
   const choose = (p) => {
@@ -76,7 +80,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     return (
       <section>
         {toggle}
-        <Constellation graph={data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
+        <GroupSelect cfg={cfg} value={group} onChange={setGroup} />
+        <Constellation graph={group ? { ...data, nodes: (data.nodes || []).filter((n) => inGroup(cfg, group, n.id)), edges: (data.edges || []).filter((x) => inGroup(cfg, group, x.source) && inGroup(cfg, group, x.target)) } : data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
           onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
           onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
       </section>

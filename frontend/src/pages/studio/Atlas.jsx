@@ -23,6 +23,8 @@ export const TABS = [
   ['resonancias', 'Resonancias'],
   ['huella', 'Huella'],
   ['tabla', 'Tabla'],
+  ['peso', 'Peso'],
+  ['consultas', 'Consultas'],
   ['hallazgos', 'Hallazgos'],
   ['huerfanos', 'Huérfanos'],
   ['historial', 'Historial'],
@@ -35,6 +37,8 @@ const HEADINGS = {
   resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
   huella: ['Huella', 'Dónde nace, vuelve y falta cada ficha'],
   tabla: ['Tabla', 'Fichas por capítulos: cuántas veces y cuánto pesa cada cruce'],
+  peso: ['Mapa de peso', 'Cada ficha por su enraizamiento en el texto o su densidad en la red'],
+  consultas: ['Consultas', 'Co-ocurrencia, proximidad, secuencia y ausencia, con sus pasajes'],
   historial: ['Historial', 'Cada cambio, y deshacer'],
   ajustes: ['Menús del libro', 'Tus tipos de relación y etapas de trabajo'],
   hallazgos: ['Hallazgos', 'Posibles contradicciones y pistas'],
@@ -248,9 +252,9 @@ export default function Atlas() {
                 setOrphans((l) => l.filter((x) => x.id !== o.id))
               }} />
             )}
-            {!current && !blocked && ['tabla', 'historial', 'ajustes'].includes(vista) && (
+            {!current && !blocked && ['tabla', 'peso', 'consultas', 'historial', 'ajustes'].includes(vista) && (
               <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
-                <Manage vista={vista} bookId={bookId} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onOpen={(e) => byId[e.id] && openCard(byId[e.id])} />
+                <Manage vista={vista} bookId={bookId} cards={entities} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onOpen={(e) => byId[e.id] && openCard(byId[e.id])} />
               </Suspense>
             )}
             {!current && !blocked && vista === 'huella' && (
