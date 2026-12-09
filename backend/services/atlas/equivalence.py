@@ -107,3 +107,31 @@ def causal_links(text, sentence_spans, hits):
             out.append((src, dst, rtype, text[m.start():m.end()], s, e))
             break  # one link per sentence: the first connector governs
     return out
+
+
+# Bloque C2 · a connector that opens a sentence links it to the previous one of the same paragraph («Perdió el tren. Por
+# eso llegó tarde.»): the last card of the first sentence → the first card of the second, at a declared distance of 1.
+OPENERS = [("por eso", "consecuencia"), ("por ello", "consecuencia"), ("por lo tanto", "consecuencia"), ("asi que", "consecuencia"),
+           ("de modo que", "consecuencia"), ("en consecuencia", "consecuencia"), ("de ahi que", "consecuencia"),
+           ("por esa razon", "consecuencia"), ("por culpa de eso", "consecuencia"), ("a raiz de eso", "consecuencia")]
+_OPENER_RE = re.compile(r"\W*(" + "|".join(re.escape(c) for c, _ in sorted(OPENERS, key=lambda x: -len(x[0]))) + r")(?!\w)")
+_OPENER = dict(OPENERS)
+
+
+def causal_links_across(text, sentence_spans, paragraph_spans, hits):
+    """[(source, target, type, connector, start of the first sentence, end of the second, distance)] between two sentences
+    in a row of one paragraph, when the second opens with a connector of consequence."""
+    folded = fold(text)
+    out = []
+    for (s1, e1), (s2, e2) in zip(sentence_spans, sentence_spans[1:]):
+        if not any(ps <= s1 and e2 <= pe for ps, pe in paragraph_spans):
+            continue
+        m = _OPENER_RE.match(folded, s2, e2)
+        if not m:
+            continue
+        before = [h for h in hits if h[0] >= s1 and h[1] <= e1]
+        after = [h for h in hits if h[0] >= m.end() and h[1] <= e2]
+        if not before or not after or before[-1][2] == after[0][2]:
+            continue
+        out.append((before[-1][2], after[0][2], _OPENER[m.group(1)], text[m.start(1):m.end(1)], s1, e2, 1))
+    return out

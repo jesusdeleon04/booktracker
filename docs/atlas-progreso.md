@@ -500,3 +500,37 @@ Antes, el botón del Atlas abría un solo panel flotante que tapaba la hoja. Aho
 - Resultados: vitest 359 de 359, pytest de atlas 168 correctos, build correcto.
 
 **Fuera:** los paneles no se pueden redimensionar arrastrando (miden 320 px). En los paneles solo están las cuatro pestañas de la máquina (Capítulo, Fichas, Citas y Notas); Buzón y Consultas siguen en la página del Atlas. Esc sigue cerrando el panel principal.
+
+## Bloque C (C1–C3, C8, C10) — primera parte, solo motor (9 de diciembre de 2026)
+
+**Hecho en el motor y en la API, con pruebas:**
+
+- **C1:**
+  - Subtipos de parentesco sobre la base `parentesco`: progenitor/a, hijo/a, hermano/a, pareja (casados, separados, viudo/a) y tutor/a, más los del autor con su sentido. Viven en los menús (`relationTags`), cada uno con dirección, simetría e inversa; la inversa no se guarda como otra fila.
+  - Lectura por reglas del texto, como propuestas con cita: «X, hijo de Y», «X es la hermana de Y», «X, viuda de Y», «X se casó con Y», y el posesivo «su madre, Y» como heurística.
+  - Reglas que dan hallazgos: ciclo genealógico, parentescos incompatibles, más de dos progenitores, parejas solapadas, hermanos implícitos, progenitor implícito y edad mínima entre progenitor e hijo/a.
+  - Parentescos derivados, calculados al pedirlos y nunca guardados.
+  - Generaciones para el árbol.
+  - `services/atlas/kinship.py` (puro) y `services/atlas_kin.py`; rutas `/kin`, `/kin/derived/<id>` y `/why/<id>`.
+- **C2:**
+  - Conectores entre dos frases seguidas del mismo párrafo («Por eso…»), a distancia 1.
+  - Cada causa propuesta guarda su cita.
+  - Validación: ciclos causales (salvo bucle marcado en `causalLoops`), efecto antes que su causa según la cronología, y hechos clave sin causa o sin consecuencia.
+  - «¿Por qué?» distingue lo explícito de lo inferido (cadena con su confianza) y da raíces, sumideros y el camino más largo (`services/atlas_causal.py`).
+- **C3:**
+  - Marcas nuevas: edades, estaciones, días de la semana, duraciones (que entran en la red temporal), «hacía X que», ciclos y disyunciones.
+  - Las disyunciones se listan y dejan un aviso; no se calculan.
+  - Restricciones derivadas, no guardadas y con su origen: por causa, por parentesco y por edades.
+  - Se propone un bucle intencional cuando una contradicción cae sobre escenas que el texto repite.
+  - Los hitos sin ancla dicen qué dato los colocaría.
+- **C8:** una forma cercana a una ficha tuya (artículo, plural o género en un sustantivo común) da el hallazgo «vincular_a_ficha» en vez de crear una ficha duplicada.
+- **C10:** las pruebas de los hallazgos nuevos llevan los tres tipos de base: `texto` (la cita), `premisa` (con su origen) y `regla` (la regla y su confianza).
+
+**Pruebas:** `tests/test_atlas_bloquec.py` (11), todas nuevas y dependientes del bloque. Incluye el barrido de soberanía. pytest de atlas: 179 correctas.
+
+**Pendiente:**
+
+- Pantallas: Linaje y árbol, «¿Por qué?», origen de las restricciones en la cronología e insignias C10 en la bandeja.
+- Mini-corpus con precisión y cobertura.
+- Cuenta del cajón de la máquina, que aún muestra menciones y no lugares.
+- Vitest y revisión en pantalla.

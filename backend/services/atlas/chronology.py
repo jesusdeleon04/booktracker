@@ -33,9 +33,9 @@ from .timeline import _negative_cycle
 
 INF = float("inf")
 Z = "__origen__"
-SOURCE_PRIORITY = {"hipotesis": 0, "regla": 1, "motor": 2, "autor": 9}
-DISJUNCTION_NOTE = ("Solo se representan las relaciones convexas (antes, simultáneo, durante, solapa). "
-                    "Las disyunciones —«antes o después», «nunca a la vez»— no se pueden expresar así y no se calculan.")
+SOURCE_PRIORITY = {"hipotesis": 0, "derivada": 1, "regla": 1, "motor": 2, "autor": 9}
+DISJUNCTION_NOTE = ("Solo se calculan las relaciones convexas (antes, simultáneo, durante, solapa). Las disyunciones —«antes o después», "
+                    "«nunca a la vez»— no caben en una sola restricción: se listan aparte, con su frase, y no se calculan.")
 UNITS = {"dia": 1, "dias": 1, "semana": 7, "semanas": 7, "mes": 30, "meses": 30, "año": 365, "años": 365, "ano": 365, "anos": 365}
 NUMBERS = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
            "nueve": 9, "diez": 10, "once": 11, "doce": 12, "quince": 15, "veinte": 20, "treinta": 30, "cien": 100,
@@ -46,6 +46,19 @@ _SAME = re.compile(r"(?<!\w)(?:mientras tanto|al mismo tiempo|a la misma hora|en
                    r"ese mismo dia)(?!\w)")
 _NEXT_DAY = re.compile(r"(?<!\w)(?:al|el) dia siguiente(?!\w)|(?<!\w)a la mañana siguiente(?!\w)")
 _YEAR = re.compile(r"(?<!\w)en (?:el (?:año|ano) )?(?P<y>1[0-9]{3}|2[0-9]{3})(?!\w)")
+_NUM = r"(?P<n>\d+|" + "|".join(NUMBERS) + r")"
+# Bloque C3 · more marks, by rule (all on the folded sentence)
+_AGE = re.compile(r"(?<!\w)(?:tenia|tiene|cumplio|cumplia|cumple|a los|con)\s+" + _NUM + r"\s+(?:años|anos)(?!\w)")
+_SEASON = re.compile(r"(?<!\w)(?P<s>primavera|verano|otoño|otono|invierno)(?!\w)")
+_WEEKDAY = re.compile(r"(?<!\w)(?P<d>lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?!\w)")
+DURATION_UNITS = {**UNITS, "invierno": 365, "inviernos": 365, "verano": 365, "veranos": 365, "primavera": 365, "primaveras": 365,
+                  "otoño": 365, "otoños": 365, "noche": 1, "noches": 1, "hora": 0, "horas": 0}
+_DURATION = re.compile(r"(?<!\w)durante\s+" + _NUM + r"\s+(?P<u>" + "|".join(sorted(DURATION_UNITS, key=len, reverse=True)) + r")(?!\w)")
+_SINCE = re.compile(r"(?<!\w)hacia\s+(?:" + _NUM + r"\s+)?(?P<u>dias?|semanas?|mes(?:es)?|años?|anos?)\s+que(?!\w)")
+_CYCLE = re.compile(r"(?<!\w)(?:cada|todos los|todas las|como cada)\s+(?:año|ano|primavera|verano|otoño|otono|invierno|mes|semana|"
+                    r"dia|noche|domingo|lunes|martes|miercoles|jueves|viernes|sabado|años|anos|inviernos|veranos|primaveras|otoños)(?!\w)")
+_REPEAT = re.compile(r"(?<!\w)(?:otra vez|de nuevo|una vez mas|volvio a|como siempre|como cada)(?!\w)")
+_DISJUNCTION = re.compile(r"(?<!\w)(?:antes o despues|despues o antes|nunca al mismo tiempo|no a la vez|nunca a la vez)(?!\w)")
 _FLASHBACK = re.compile(r"(?<!\w)(?:recordo|recordaba|recuerda|evoco|evocaba|tiempo atras|años atras|anos atras|"
                         r"habia[n]? (?:sido|estado|\w+(?:ado|ido|to|so|cho)))(?!\w)")
 
@@ -56,7 +69,8 @@ def time_expressions(sentence):
     -> {'after': (lo, hi) | None, 'before': (lo, hi) | None, 'flashback': bool, 'same': bool (simultaneous),
         'match': text, 'span': (start, end) of the match in the sentence | None, 'year': 'AAAA' | None}"""
     f = fold(sentence)
-    out = {"after": None, "before": None, "flashback": False, "same": False, "match": "", "span": None, "year": None}
+    out = {"after": None, "before": None, "flashback": False, "same": False, "match": "", "span": None, "year": None,
+           "age": None, "season": None, "weekday": None, "duration": None, "cycle": None, "repeat": False, "disjunction": None}
 
     def mark(m):
         out["match"], out["span"] = sentence[m.start():m.end()], (m.start(), m.end())
@@ -86,6 +100,42 @@ def time_expressions(sentence):
     if m and not (out["after"] or out["before"]):
         out["same"] = True
         mark(m)
+    m = _SINCE.search(f)  # «hacía tres años que…»: the state began that long before the narrative present
+    if m and not (out["after"] or out["before"]):
+        u = UNITS[m.group("u")]
+        n = m.group("n")
+        days = (int(n) if n and n.isdigit() else NUMBERS.get(n, 1)) * u if n else u
+        out["before"] = (max(1, int(days * 0.9)), int(days * 1.1) + 1) if n else (u, None)
+        out["flashback"] = True
+        mark(m)
+    m = _DURATION.search(f)
+    if m:
+        n = m.group("n")
+        n = int(n) if n.isdigit() else NUMBERS[n]
+        days = n * DURATION_UNITS[m.group("u")]
+        out["duration"] = (max(0, int(days * 0.9)), int(days * 1.1) + 1) if days else (0, 1)
+        if not out["match"]:
+            mark(m)
+    m = _AGE.search(f)
+    if m:
+        n = m.group("n")
+        out["age"] = int(n) if n.isdigit() else NUMBERS[n]
+        out["age_at"] = m.start()
+        if not out["match"]:
+            mark(m)
+    for rx, field, g in ((_SEASON, "season", "s"), (_WEEKDAY, "weekday", "d")):
+        m = rx.search(f)
+        if m:
+            out[field] = m.group(g).replace("otono", "otoño")
+    m = _CYCLE.search(f)
+    if m:
+        out["cycle"] = sentence[m.start():m.end()]
+        if not out["match"]:
+            mark(m)
+    out["repeat"] = bool(_REPEAT.search(f)) or bool(out["cycle"])
+    m = _DISJUNCTION.search(f)
+    if m:
+        out["disjunction"] = sentence[m.start():m.end()]
     fb = _FLASHBACK.search(f)
     if fb:
         out["flashback"] = True
@@ -172,6 +222,13 @@ def solve(milestones, constraints, hypothesis=True):
             _encode(net, i, c)
     for m in milestones:  # every milestone is an interval
         net.add(f"int{m['id']}", _s(m["id"]), _e(m["id"]), 0, None)
+        if m.get("duration"):  # Bloque C3: «durante tres inviernos» → the milestone lasts that long (by rule)
+            lo, hi = m["duration"]
+            k = f"dur{m['id']}"
+            by_cid[k] = {"id": k, "a": m["id"], "b": m["id"], "rel": "dura", "source": "regla", "state": "activa", "origen": "por marca del texto",
+                         "desc": f"«{m['name']}» dura entre {lo} y {hi} días («{m.get('duration_match', '')}»)", "quote": m.get("text_date_quote", "")}
+            cons.append(by_cid[k])
+            net.add(k, _s(m["id"]), _e(m["id"]), lo, hi)
         for field, src in (("date", "autor"), ("text_date", "regla")):
             if not m.get(field):
                 continue

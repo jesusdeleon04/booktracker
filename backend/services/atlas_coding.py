@@ -134,9 +134,48 @@ def _extra(sheet):
     return data if isinstance(data, dict) else {}
 
 
+def read_atlas(user_id, book_id):
+    """The book's Atlas menus by ids (for the engine): {} when there is no sheet yet."""
+    sheet = StudioBook.query.filter_by(user_id=user_id, category_id=book_id).first()
+    return dict(_extra(sheet).get("atlas") or {})
+
+
+def write_engine_tags(user_id, book_id, tags):
+    """Bloque C: the subtype of the engine's own proposals (kinship, causes) in relationTags. Never the author's: a tag
+    already there for a relation the author touched stays. Tags of relations that no longer exist go away."""
+    sheet = StudioBook.query.filter_by(user_id=user_id, category_id=book_id).first()
+    if sheet is None:
+        from models import StudioCategory
+
+        cat = db.session.get(StudioCategory, book_id)
+        sheet = StudioBook(user_id=user_id, category_id=book_id, title=getattr(cat, "name", "") or "")
+        db.session.add(sheet)
+        db.session.flush()
+    extra = _extra(sheet)
+    a = dict(extra.get("atlas") or {})
+    cur = dict(a.get("relationTags") or {})
+    alive = {str(r.id): r for r in AtlasRelation.query.filter_by(book_id=book_id).all()}
+    out = {k: v for k, v in cur.items() if k in alive}
+    for rid, key in tags.items():
+        r = alive.get(str(rid))
+        if r is None:
+            continue
+        if str(rid) in out and (r.origin != "generated_unconfirmed" or r.locked or (r.author_fields or [])):
+            continue
+        out[str(rid)] = key
+    if out != cur:
+        a["relationTags"] = out
+        extra["atlas"] = a
+        sheet.extra = json.dumps(extra, ensure_ascii=False)
+    return out
+
+
 def get_config(user, book):
     a = _extra(_sheet(user, book)).get("atlas") or {}
+    from services import atlas_kin
+
     return {"relationTypes": a.get("relationTypes", []), "stages": a.get("stages", []), "relationTags": a.get("relationTags", {}),
+            "builtinTypes": atlas_kin.BUILTIN_TYPES, "causalLoops": a.get("causalLoops", {}),
             "groups": a.get("groups", []), "rules": a.get("rules", []),
             "base": {"relation_type": list(vocab.values("relation_type")), "stage": list(vocab.values("stage"))},
             "note": "Tus tipos y etapas se apoyan en uno de la lista base, que es el que usan el grafo, la cronología y la huella."}
@@ -169,8 +208,18 @@ def _clean_types(items, base_field, keep):
         seen.add(k)
         row = {"key": k, "label": label, "base": b, "hidden": bool(it.get("hidden"))}
         for extra in keep:
-            if extra in it:
-                row[extra] = bool(it[extra]) if extra == "directed" else it[extra]
+            if extra not in it:
+                continue
+            if extra in ("directed", "symmetric"):
+                row[extra] = bool(it[extra])
+            elif extra == "role":  # Bloque C: what a kinship / cause type means for the rules
+                from services import atlas_kin
+
+                if it[extra] not in atlas_kin.ROLES:
+                    raise store.AtlasError(f"«{label}»: el sentido debe ser uno de {', '.join(atlas_kin.ROLES)}.")
+                row[extra] = it[extra]
+            else:
+                row[extra] = store._text(it[extra], "la inversa", 40) or ""
         out.append(row)
     return out
 
@@ -181,7 +230,7 @@ def put_config(user, book, data):
     before = extra.get("atlas") or {}
     a = dict(before)
     if "relationTypes" in data:
-        a["relationTypes"] = _clean_types(data["relationTypes"], "relation_type", ("directed",))
+        a["relationTypes"] = _clean_types(data["relationTypes"], "relation_type", ("directed", "symmetric", "inverseLabel", "role"))
     if "stages" in data:
         a["stages"] = _clean_types(data["stages"], "stage", ())
     if "groups" in data:
@@ -190,11 +239,18 @@ def put_config(user, book, data):
         from services import atlas_continuity
 
         a["rules"] = atlas_continuity.clean_rules(user, book, data["rules"])
+    if "causalLoops" in data:  # Bloque C2: causal links the author marks as one intentional loop
+        loops = data["causalLoops"] or {}
+        if not isinstance(loops, dict):
+            raise store.AtlasError("Los bucles no son válidos.")
+        a["causalLoops"] = {str(k): store._text(v, "el nombre del bucle", 40) for k, v in loops.items() if str(k).isdigit() and v}
     if "relationTags" in data:
         tags = data["relationTags"] or {}
         if not isinstance(tags, dict):
             raise store.AtlasError("Las etiquetas de relación no son válidas.")
-        mine = {t["key"] for t in a.get("relationTypes", [])}
+        from services import atlas_kin
+
+        mine = {t["key"] for t in a.get("relationTypes", [])} | set(atlas_kin.BUILTIN_KEYS)
         ids = {str(r.id) for r in AtlasRelation.query.filter(AtlasRelation.book_id == book.id,
                                                               AtlasRelation.id.in_([int(k) for k in tags if str(k).isdigit()] or [0])).all()}
         a["relationTags"] = {str(k): v for k, v in tags.items() if str(k) in ids and v in mine}

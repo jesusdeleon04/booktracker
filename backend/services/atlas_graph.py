@@ -99,7 +99,9 @@ def analyze_graph(user_id, book_id, run_id=None):
             levels[name] += list(units.values()) + [set()] * max(0, len(spans) - len(units))
         if not ch["poem"]:
             for src, dst, rtype, conn, s, e in equivalence.causal_links(ch["text"], seg["sentences"], hits):
-                causal.append((src, dst, rtype, conn, _ev(ch, s, e)))
+                causal.append((src, dst, rtype, conn, _ev(ch, s, e), 0))
+            for src, dst, rtype, conn, s, e, dist in equivalence.causal_links_across(ch["text"], seg["sentences"], seg["paragraphs"], hits):
+                causal.append((src, dst, rtype, conn, _ev(ch, s, e), dist))  # Bloque C2: between two sentences in a row
             if hits:
                 if matcher is None:
                     forms = [(e.name, e.id, None) for e in entities.values()]
@@ -141,6 +143,7 @@ def analyze_graph(user_id, book_id, run_id=None):
     stats["coaparece"] = len(kept)
 
     causa_findings = []
+    causal_quotes = []
     seen_causal = set()
     weight = {eid: sum(row) for eid, row in _counts(chapters, by_writing).items()}
 
@@ -148,16 +151,18 @@ def analyze_graph(user_id, book_id, run_id=None):
         e = entities[eid]
         return weight.get(eid, 0) < TRIVIAL_WEIGHT or (e.origin == "generated_unconfirmed" and e.kind in ("simbolo", "tema", "sin_asignar"))
 
-    for src, dst, rtype, conn, ev in causal:
+    for src, dst, rtype, conn, ev, dist in causal:
         if (src, dst, rtype) in seen_causal or src not in entities or dst not in entities:
             continue
         seen_causal.add((src, dst, rtype))
-        row = _engine_relation(user_id, book_id, src, dst, rtype, "heuristica", 1.0, conn, run_id, existing)
+        label = conn if not dist else f"{conn} (entre frases seguidas)"
+        row = _engine_relation(user_id, book_id, src, dst, rtype, "heuristica", 1.0 if not dist else 0.8, label, run_id, existing)
         if row is not None:
             kept.add((src, dst, rtype))
+            causal_quotes.append((row, ev))
         trivial = light(src) or light(dst)
         causa_findings.append({"code": "posible_causa", "severity": "dato" if trivial else "sugerencia", "method": "heuristica", "area": "relaciones",
-                               "message": f"Por «{conn}»: «{entities[src].name}» → «{entities[dst].name}» ({rtype})."
+                               "message": f"Por «{conn}»{' (entre dos frases seguidas del párrafo)' if dist else ''}: «{entities[src].name}» → «{entities[dst].name}» ({rtype})."
                                           + (f" Conector suelto entre fichas de poco peso (menos de {TRIVIAL_WEIGHT} lugares o propuesta sin confirmar): va al final." if trivial else ""),
                                "entity_ids": [src, dst], "evidence": [ev],
                                "fingerprint": reconcile.fingerprint("posible_causa", src, dst, rtype)})
@@ -166,6 +171,7 @@ def analyze_graph(user_id, book_id, run_id=None):
         if atlas_store.engine_may_delete(row) and not (row.author_fields or []):
             db.session.delete(row)
     db.session.flush()
+    _quote_engine_relations(user_id, book_id, causal_quotes)
 
     # ── possible aliases (never merged on their own) ──
     alias_findings = []
@@ -230,6 +236,23 @@ def analyze_graph(user_id, book_id, run_id=None):
     reconcile.sync_findings(user_id, book_id, FINDING_CODES, alias_findings + rel_findings + causa_findings + other, run_id)
     del col_of
     return stats
+
+
+def _quote_engine_relations(user_id, book_id, pairs):
+    """Bloque C2: the sentence a causal proposal comes from, as an `atlas_evidence` quote of the relation (unconfirmed),
+    so every step of «¿Por qué?» shows its passage. Only the engine's own quote is refreshed."""
+    from atlas_models import AtlasEvidence
+
+    for row, ev in pairs:
+        old = AtlasEvidence.query.filter_by(book_id=book_id, relation_id=row.id).all()
+        if any(o.origin != "generated_unconfirmed" for o in old) or any(o.quote == ev["quote"] for o in old):
+            continue
+        for o in old:
+            db.session.delete(o)
+        db.session.add(AtlasEvidence(user_id=user_id, book_id=book_id, relation_id=row.id, writing_id=ev["writingId"],
+                                     writing_version=ev["version"], start_pos=ev["start"], end_pos=ev["end"], quote=ev["quote"][:300],
+                                     origin="generated_unconfirmed", sync_state="ok"))
+    db.session.flush()
 
 
 def T_span(text, s, e):

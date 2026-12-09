@@ -1045,11 +1045,14 @@ ACCEPT = {
     "posible_causa": ("Confirmar la causa", "La relación causal propuesta queda confirmada por ti."),
     "vinculo_nuevo": ("Crear el vínculo", "Se crea la relación entre las dos fichas, confirmada por ti."),
     "semilla_mencionada": ("Activar la semilla", "La semilla pasa a ficha activa."),
+    "vincular_a_ficha": ("Vincular", "La forma pasa a ser otro nombre de tu ficha y el Atlas la busca en el texto. Se puede deshacer."),
+    "hermanos_implicitos": ("Hacerlos hermanos", "Se crea la relación «hermano/a de» entre los dos, confirmada por ti. Se puede deshacer."),
     "posible_misma_entidad": ("Vincular", "La figura sin nombre pasa a ser otro nombre de la ficha y el Atlas la busca en el texto. Se puede deshacer."),
 }
 SEEN = ("Dar por visto", "Sin consecuencia automática: el aviso sale de la bandeja.")
 SEVERITY_RANK = {"error": 0, "aviso": 1, "sugerencia": 2, "dato": 3}
-CODE_RANK = {"contradiccion_temporal": 0, "continuidad": 0, "posible_misma_entidad": 1, "posible_alias": 1, "semilla_mencionada": 2,
+CODE_RANK = {"contradiccion_temporal": 0, "continuidad": 0, "ciclo_genealogico": 0, "causal_ciclo": 0, "efecto_antes_que_causa": 0,
+             "parentesco_incompatible": 0, "edad_progenitor": 0, "vincular_a_ficha": 1, "posible_misma_entidad": 1, "posible_alias": 1, "semilla_mencionada": 2,
              "vinculo_nuevo": 3, "posible_relacion": 3, "desaparece": 4, "lugar_sin_base": 4, "posible_causa": 6}
 
 
@@ -1105,6 +1108,21 @@ def _accept_consequence(user, book, f, data):
         m = re.search(r"\((causa|consecuencia|motivo)\)\.?$", f.message or "")
         conn = re.search(r"«([^»]+)»", f.message or "")
         return _accept_relation(user, book, f, ids, m.group(1) if m else "causa", conn.group(1) if conn else quote, f.method)
+    if f.code == "vincular_a_ficha" and ids:
+        form = next((ev.get("forma") for ev in (f.evidence or []) if (ev or {}).get("forma")), None)
+        if not form:
+            return {"done": "Dado por visto."}
+        e = entity_row(user, book, ids[0])
+        add_alias(user, book, e.id, {"form": form})
+        from services import atlas_scan
+
+        atlas_scan.after_change(user.id, book.id, [e.id])
+        return {"done": f"«{form}» es ahora otro nombre de «{e.name}»; el Atlas la busca en el texto.", "entityId": e.id}
+    if f.code == "hermanos_implicitos" and len(ids) >= 2:
+        from services import atlas_kin
+
+        r = atlas_kin.create_kin(user, book, {"sourceId": ids[0], "targetId": ids[1], "key": "hermano"})
+        return {"done": "Relación «hermano/a de» creada.", "relationId": r["id"]}
     if f.code == "posible_misma_entidad" and ids:
         role = next((ev.get("rol") for ev in (f.evidence or []) if (ev or {}).get("rol")), None)
         if not role:

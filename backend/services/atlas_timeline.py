@@ -32,7 +32,12 @@ from services.atlas import text as T
 MAX_PER_CHAPTER = 3
 MAX_MILESTONES = 80
 MAX_ANCHOR_GAP = 1  # «al día siguiente» / «mientras tanto» anchor only to a milestone in the same or the previous chapter
-RULE_TEXT = "frase con una marca de tiempo («al día siguiente», «tres meses después», «años antes», «en 1312», «mientras tanto»)"
+RULE_TEXT = ("frase con una marca de tiempo («al día siguiente», «tres meses después», «años antes», «en 1312», «mientras tanto», "
+             "«tenía doce años», «durante tres inviernos», «hacía dos años que», «cada primavera»)")
+ORIGIN = {"autor": "decisión tuya", "motor": "propuesta del Atlas", "regla": "por marca del texto", "hipotesis": "hipótesis: la historia sigue al relato"}
+BIRTH = __import__("re").compile(r"^(?:nacimiento de|nace|nacio|el nacimiento de)\s+(.+)$")
+FIX = ("Lo colocaría un hito anterior en el mismo capítulo o en el anterior, una fecha tuya (AAAA, AAAA-MM o AAAA-MM-DD) "
+       "o fijar su posición en el relato.")
 REL_WORDS = {"antes": "ocurre antes que", "simultaneo": "ocurre a la vez que", "durante": "ocurre durante", "solapa": "se solapa con",
              "incomparable": "no tiene orden con"}
 
@@ -59,7 +64,11 @@ def detect_milestones(chapters):
                 break
             sentence = text[s:e]
             expr = chronology.time_expressions(sentence)
-            if not (expr["after"] or expr["before"] or expr["year"] or expr["same"]) or not expr["span"]:
+            if expr["disjunction"] and not expr["span"]:
+                d = chronology._DISJUNCTION.search(chronology.fold(sentence))
+                expr["span"] = (d.start(), d.end()) if d else None
+            if not (expr["after"] or expr["before"] or expr["year"] or expr["same"] or expr["age"] or expr["duration"] or expr["cycle"]
+                    or expr["disjunction"]) or not expr["span"]:
                 continue
             a, b = expr["span"]
             mark = sentence[a:b].strip()
@@ -180,6 +189,9 @@ def _milestones(user_id, book_id, book):
         expr = chronology.time_expressions(sentence) if sentence else {"after": None, "before": None, "flashback": False, "same": False,
                                                                        "year": None, "match": "", "span": None}
         milestones.append({"id": h.id, "name": h.name, "position": pos, "pinned": _number(attrs.get("relato")),
+                           "duration": expr.get("duration"), "duration_match": expr.get("match", ""),
+                           "marks": {k: expr.get(k) for k in ("age", "season", "weekday", "cycle") if expr.get(k)},
+                           "nace": attrs.get("nace"),
                            "date": attrs.get("fecha") if isinstance(attrs.get("fecha"), (str, int)) else None,
                            "text_date": expr.get("year"), "text_date_quote": sentence[:T.QUOTE_MAX],
                            "flashback": expr["flashback"], "_expr": expr, "_evidence": ev, "_span": span, "origin": h.origin,
@@ -191,7 +203,82 @@ def _is_engine_order(o):
     return o.origin == "generated_unconfirmed" and not o.locked and o.method in ("regla", "heuristica")
 
 
-def gather(user_id, book_id, book=None):
+def derived_constraints(user_id, book_id, milestones, with_causes=True):
+    """Bloque C3: constraints the chronology takes from C1 and C2, computed each time (never stored, never fixed on their
+    own: source «derivada», which gives way before the author's), each with its origin:
+    * por causa — a causal link between two milestones: the cause before its effect;
+    * por parentesco — a progenitor's birth before the child's (milestones «Nacimiento de X», or attrs.nace = the card);
+    * por edades — two milestones naming the same one character with ages (12 and 15 years): the gap between them."""
+    from services import atlas_kin
+
+    out = []
+    ids = {m["id"]: m for m in milestones}
+    if with_causes:
+        from services import atlas_causal
+
+        for ed in atlas_causal.links(user_id, book_id):
+            if ed["a"] in ids and ed["b"] in ids and ed["a"] != ed["b"]:
+                q = (ed["quotes"] or [{}])[0].get("quote", "")
+                out.append({"id": f"dc{ed['id']}", "a": ed["a"], "b": ed["b"], "rel": "antes", "min_gap": None, "max_gap": None, "source": "derivada",
+                            "method": "regla", "origen": "por causa", "relationId": ed["id"], "quote": q,
+                            "desc": f"por causa: «{ids[ed['a']]['name']}» lleva a «{ids[ed['b']]['name']}», así que ocurre antes"})
+    people = {e.id: e for e in AtlasEntity.query.filter_by(book_id=book_id, kind="personaje").all()}
+    birth = {}
+    for m in milestones:
+        if isinstance(m.get("nace"), int) and m["nace"] in people:
+            birth[m["nace"]] = m
+            continue
+        b = BIRTH.match(T.fold_key(m["name"]))
+        if b:
+            who = next((p for p in people.values() if T.fold_key(p.name) == b.group(1)), None)
+            if who is not None:
+                birth[who.id] = m
+    if len(birth) >= 2:
+        from services.atlas import kinship
+
+        parent_of = kinship.normalize(atlas_kin.edges(user_id, book_id))[0]
+        for child, ps in parent_of.items():
+            for p, ed in ps.items():
+                if child in birth and p in birth:
+                    q = (ed["quotes"] or [{}])[0].get("quote", "")
+                    out.append({"id": f"dk{ed['id']}", "a": birth[p]["id"], "b": birth[child]["id"], "rel": "antes", "min_gap": 1, "max_gap": None,
+                                "source": "derivada", "method": "regla", "origen": "por parentesco", "relationId": ed["id"], "quote": q,
+                                "desc": f"por parentesco: «{people[p].name}» es progenitor/a de «{people[child].name}», así que nace antes"})
+    aged = [m for m in milestones if (m.get("marks") or {}).get("age") and m.get("_span") and m.get("_evidence")]
+    if len(aged) >= 2:
+        who = _age_owner(book_id, aged, people)
+        for i, x in enumerate(aged):
+            for y in aged[i + 1:]:
+                wx, wy = who.get(x["id"], []), who.get(y["id"], [])
+                if len(wx) == 1 and wx == wy and x["marks"]["age"] != y["marks"]["age"]:
+                    a, b = (x, y) if x["marks"]["age"] < y["marks"]["age"] else (y, x)
+                    years = b["marks"]["age"] - a["marks"]["age"]
+                    name = people[wx[0]].name if wx[0] in people else "?"
+                    out.append({"id": f"da{a['id']}-{b['id']}", "a": a["id"], "b": b["id"], "rel": "antes", "min_gap": max(1, (years - 1) * 365),
+                                "max_gap": (years + 1) * 365, "source": "derivada", "method": "regla", "origen": "por edades",
+                                "quote": (b.get("_evidence") or {}).get("quote", ""),
+                                "desc": f"por edades: «{name}» tiene {a['marks']['age']} años en «{a['name']}» y {b['marks']['age']} en «{b['name']}»"})
+    return out
+
+
+def _age_owner(book_id, milestones, people):
+    """Whose age a mark gives: the character named last before the mark in its sentence (rule; no pronouns)."""
+    out = {}
+    writings = {m["_span"][0] for m in milestones}
+    by = {}
+    for x in AtlasMention.query.filter(AtlasMention.book_id == book_id, AtlasMention.writing_id.in_(list(writings) or [0]),
+                                       AtlasMention.entity_id.in_(list(people) or [0])).all():
+        by.setdefault(x.writing_id, []).append((x.start_pos, x.entity_id))
+    for m in milestones:
+        wid, s, _e = m["_span"]
+        mark = s + (m["_expr"].get("age_at") or 0)
+        before = sorted((p, eid) for p, eid in by.get(wid, []) if s <= p < mark)
+        if before:
+            out[m["id"]] = [before[-1][1]]
+    return out
+
+
+def gather(user_id, book_id, book=None, with_causes=True):
     book = book or source.read_book(user_id, book_id, with_text=True)
     milestones = _milestones(user_id, book_id, book)
     names = {m["id"]: m["name"] for m in milestones}
@@ -202,11 +289,18 @@ def gather(user_id, book_id, book=None):
         desc = f"«{names.get(o.a_id, '?')}» {REL_WORDS.get(o.rel, o.rel)} «{names.get(o.b_id, '?')}»"
         constraints.append({"id": f"o{o.id}", "orderId": o.id, "a": o.a_id, "b": o.b_id, "rel": o.rel, "min_gap": o.min_gap,
                             "max_gap": o.max_gap, "cycle_group": o.cycle_group, "source": "autor" if mine else "motor",
-                            "origin": o.origin, "method": o.method, "quote": (o.note or "")[:T.QUOTE_MAX], "desc": desc})
+                            "origin": o.origin, "method": o.method, "quote": (o.note or "")[:T.QUOTE_MAX], "desc": desc,
+                            "origen": ORIGIN["regla"] if _is_engine_order(o) else ORIGIN["autor"] if mine else ORIGIN["motor"]})
     for c in rule_constraints(milestones):
         if (c["a"], c["b"]) in covered or reconcile.dismissed(book_id, reconcile.fingerprint("order", c["rel"], c["a"], c["b"])):
             continue  # stored (or dismissed): the stored row speaks for it
         constraints.append(c)
+    for c in derived_constraints(user_id, book_id, milestones, with_causes):
+        if (c["a"], c["b"]) in covered:
+            continue  # the author (or a stored rule) already says how these two stand
+        constraints.append(c)
+    for c in constraints:
+        c.setdefault("origen", ORIGIN.get(c.get("source"), ""))
     return milestones, constraints
 
 
@@ -317,9 +411,9 @@ def _lanes(book_id, milestones):
     return who, [{"id": i, "name": people[i].name, "origin": people[i].origin} for i in used]
 
 
-def timeline_payload(user_id, book_id):
+def timeline_payload(user_id, book_id, with_causes=True):
     book = source.read_book(user_id, book_id, with_text=True)
-    milestones, constraints = gather(user_id, book_id, book)
+    milestones, constraints = gather(user_id, book_id, book, with_causes)
     result = chronology.solve(milestones, constraints)
     info = {m["id"]: m for m in milestones}
     for item in result["narrative"]:
@@ -329,10 +423,18 @@ def timeline_payload(user_id, book_id):
         item["method"] = m["method"]
         item["date"] = m["date"]
         item["textDate"] = m["text_date"]
+        item["marks"] = m.get("marks") or {}
+        if m.get("duration"):
+            item["duration"] = list(m["duration"])
     for c in result["constraints"]:
-        c.setdefault("method", "regla" if c.get("source") in ("regla", "hipotesis") else None)
+        c.setdefault("method", "regla" if c.get("source") in ("regla", "hipotesis", "derivada") else None)
+        c.setdefault("origen", ORIGIN.get(c.get("source"), ""))
+        c["basis"] = "tuya" if c.get("source") == "autor" else "regla"  # C10: the quote is shown apart, as «dato del texto»
+    result["disjunctions"] = [{"id": m["id"], "name": m["name"], "match": m["_expr"]["disjunction"], "quote": (m["_evidence"] or {}).get("quote", ""),
+                               "note": "restricción disyuntiva: no cabe en una sola restricción convexa; se avisa y no se calcula"}
+                              for m in milestones if m["_expr"].get("disjunction")]
     who, people = _lanes(book_id, milestones)
-    result["unanchored"] = rule_anchors(milestones)[1]
+    result["unanchored"] = [{**u, "fix": FIX} for u in rule_anchors(milestones)[1]]
     prose = [c for c in book["chapters"] if not c.get("poem")]
     result["lanes"] = {"who": who, "people": people}
     result["diagnostic"] = {
@@ -361,8 +463,37 @@ def analyze_timeline(user_id, book_id, run_id=None):
                                       else "Una deducción choca con tus datos y se apartó: ") + lines + ".",
                           "entity_ids": [], "evidence": [{"quote": c["quote"]} for c in k["constraints"] if c.get("quote")],
                           "fingerprint": reconcile.fingerprint("contradiccion_temporal", *ids)})
-    reconcile.sync_findings(user_id, book_id, ["contradiccion_temporal"], proposals, run_id)
+    info = {m["id"]: m for m in result["narrative"]}
+    by_id = {str(c["id"]): c for c in result["constraints"]}
+    for k in result["contradictions"]:  # Bloque C3: a contradiction among repeated scenes may be a loop on purpose
+        ids = sorted({x for c in k["constraints"] for x in (by_id.get(str(c["id"]), {}).get("a"), by_id.get(str(c["id"]), {}).get("b")) if x})
+        rep = [i for i in ids if (info.get(i, {}).get("marks") or {}).get("cycle") or _repeats(i, book)]
+        if rep:
+            quotes = [{"kind": "texto", "quote": (info[i].get("evidence") or {}).get("quote", "")} for i in rep if (info[i].get("evidence") or {}).get("quote")]
+            if quotes:
+                proposals.append({"code": "posible_bucle", "severity": "sugerencia", "method": "heuristica", "area": "cronologia",
+                                  "message": "Esta contradicción cae sobre escenas que el texto repite (" + ", ".join(f"«{info[i]['name']}»" for i in rep)
+                                             + "). ¿Es un ciclo a propósito? Si lo es, pon a sus órdenes el mismo grupo de ciclo.",
+                                  "entity_ids": rep, "evidence": quotes + [{"kind": "regla", "rule": "contradicción + marca de repetición («cada primavera», «de nuevo», «otra vez»)",
+                                                                           "method": "heuristica", "confidence": 0.5}],
+                                  "fingerprint": reconcile.fingerprint("posible_bucle", *ids)})
+    for d in result["disjunctions"]:
+        if d["quote"]:
+            proposals.append({"code": "disyuncion_temporal", "severity": "dato", "method": "regla", "area": "cronologia",
+                              "message": f"«{d['name']}» dice «{d['match']}»: una disyunción. La cronología no la calcula (no cabe en una restricción convexa); "
+                                         "ordénalo tú si lo sabes.",
+                              "entity_ids": [d["id"]], "evidence": [{"kind": "texto", "quote": d["quote"]},
+                                                                    {"kind": "regla", "rule": "«antes o después», «nunca a la vez»: restricción disyuntiva", "method": "regla", "confidence": 0.9}],
+                              "fingerprint": reconcile.fingerprint("disyuncion_temporal", d["id"])})
+    reconcile.sync_findings(user_id, book_id, ["contradiccion_temporal", "posible_bucle", "disyuncion_temporal"], proposals, run_id)
     return {"contradicciones": len(proposals), "bucles": len(result["loops"]), "hitos": hitos, "orden": order}
+
+
+def _repeats(milestone_id, book):
+    """Does the sentence of this milestone say it happens again («de nuevo», «otra vez», «cada primavera»)?"""
+    e = db.session.get(AtlasEntity, milestone_id)
+    q = ((e.attrs or {}).get("primera") or {}).get("quote", "") if e is not None else ""
+    return bool(q) and chronology.time_expressions(q)["repeat"]
 
 
 # ── placing a milestone by hand (Bloque 3) ──────────────────────────────────

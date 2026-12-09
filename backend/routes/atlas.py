@@ -554,3 +554,54 @@ def continuity(user, book):
     from services import atlas_continuity
 
     return ok({"results": atlas_continuity.check(user, book)})
+
+
+# ── Bloque C: lineage, «¿Por qué?» ──────────────────────────────────────────
+
+
+@bp.get(BASE + "/kin")
+@_book_route
+def kin_tree(user, book):
+    from services import atlas_kin
+
+    return ok(atlas_kin.tree_payload(user, book, request.args.get("group")))
+
+
+@bp.post(BASE + "/kin")
+@_book_route
+def kin_create(user, book):
+    from services import atlas_kin
+
+    return ok(atlas_kin.create_kin(user, book, _body()), 201)
+
+
+@bp.patch(BASE + "/kin/<int:relation_id>")
+@_book_route
+def kin_type(user, book, relation_id):
+    from services import atlas_kin
+
+    return ok(atlas_kin.set_kin_type(user, book, relation_id, _body()))
+
+
+@bp.get(BASE + "/kin/derived/<int:entity_id>")
+@_book_route
+def kin_derived(user, book, entity_id):
+    from services import atlas_kin
+
+    return ok(atlas_kin.derived_payload(user, book, entity_id))
+
+
+@bp.get(BASE + "/why/<int:entity_id>")
+@_book_route
+def why(user, book, entity_id):
+    from services import atlas_causal
+
+    return ok(atlas_causal.why_payload(user, book, entity_id))
+
+
+@bp.post(BASE + "/why/loop")
+@_book_route
+def why_loop(user, book):
+    from services import atlas_causal
+
+    return ok(atlas_causal.set_loop(user, book, _body()))

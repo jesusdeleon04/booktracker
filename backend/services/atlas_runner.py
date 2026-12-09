@@ -168,13 +168,14 @@ def _candidates(run, deadline):
                      "writings": len(v[8:9] and v[8]), "of": prose,
                      "tipo": kinds.classify(v[0], v[6] if len(v) > 6 else {}, v[7] if len(v) > 7 else {})}
                  for k, v in scope["cand"].items() if v[1] >= MIN_CANDIDATE_COUNT}
-        scope["stats"]["names"] = reconcile.propose_entities(run.user_id, run.book_id, cands, run.id)
+        linked = []  # Bloque C8: near forms of the author's cards become «vincular» findings, not new cards
+        scope["stats"]["names"] = reconcile.propose_entities(run.user_id, run.book_id, cands, run.id, linked)
         if poems:  # verse has few names: recurring images are its signal (services/atlas/motifs.py)
             from services.atlas import motifs
 
             texts = [{"writing_id": wid, "text": source.chapter_text(run.user_id, wid) or ""} for wid in all_ids if wid in poems]
             found = motifs.recurring_motifs(texts, reconcile.known_keys(run.book_id, skip_proposals=False) - reconcile.motif_keys(run.book_id))
-            scope["stats"]["motivos"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id)
+            scope["stats"]["motivos"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id, linked)
         prose_ids = [wid for wid in all_ids if wid not in poems]
         if prose_ids:  # Bloque 3: recurring motifs and lexicon themes in prose (services/atlas/prose.py)
             from services.atlas import motifs as M
@@ -185,8 +186,12 @@ def _candidates(run, deadline):
             banned = {w for k in names for w in k.split()}
             if not poems:  # a mixed book keeps the poems' motifs (the same reconciler would withdraw one set for the other)
                 found = prose.prose_motifs(texts, banned | M.EXTRA_STOP)
-                scope["stats"]["motivos_prosa"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id)
-            scope["stats"]["temas"] = reconcile.propose_themes(run.user_id, run.book_id, prose.lexicon_themes(texts), run.id)
+                scope["stats"]["motivos_prosa"] = reconcile.propose_motifs(run.user_id, run.book_id, found, run.id, linked)
+            scope["stats"]["temas"] = reconcile.propose_themes(run.user_id, run.book_id, prose.lexicon_themes(texts), run.id, linked)
+        uniq = {}
+        for f in linked:
+            uniq.setdefault(f["fingerprint"], f)
+        reconcile.sync_findings(run.user_id, run.book_id, ["vincular_a_ficha"], list(uniq.values()), run.id)
         scope["cand"] = {}
         forms_hash = _forms_hash(_forms(run.book_id))
         if forms_hash != scope["forms"]:  # new names: every writing has to be read for them
@@ -274,6 +279,9 @@ def _graph(run):
 
     scope = json.loads(json.dumps(run.scope))
     scope["stats"]["grafo"] = atlas_graph.analyze_graph(run.user_id, run.book_id, run.id)
+    from services import atlas_kin  # Bloque C1: kinship the text states and the rules of lineage
+
+    scope["stats"]["parentesco"] = atlas_kin.analyze(run.user_id, run.book_id, run.id)
     run.scope = scope
     run.progress = 0.97
     run.stage = "timeline"
@@ -285,6 +293,9 @@ def _timeline(run):
 
     scope = json.loads(json.dumps(run.scope))
     scope["stats"]["cronologia"] = atlas_timeline.analyze_timeline(run.user_id, run.book_id, run.id)
+    from services import atlas_causal  # Bloque C2: the causal graph validated (after the chronology: effect before cause)
+
+    scope["stats"]["causas"] = atlas_causal.analyze(run.user_id, run.book_id, run.id)
     run.scope = scope
     run.progress = 0.98
     run.stage = "findings"
