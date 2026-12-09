@@ -1,0 +1,66 @@
+{
+ "corpus": {
+  "parentesco": 14,
+  "causa": 8,
+  "tiempo": 12
+ },
+ "methods": {
+  "parentesco": {
+   "label": "la lectura de parentescos",
+   "tp": 9,
+   "fp": 0,
+   "fn": 2,
+   "precision": 1.0,
+   "recall": 0.818
+  },
+  "parentesco_regla": {
+   "label": "parentescos por regla",
+   "tp": 7,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": null
+  },
+  "parentesco_heuristica": {
+   "label": "parentescos por heurística (posesivo, «mujer de»)",
+   "tp": 2,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": null
+  },
+  "causa": {
+   "label": "la lectura de causas",
+   "tp": 4,
+   "fp": 3,
+   "fn": 2,
+   "precision": 0.571,
+   "recall": 0.667
+  },
+  "causa_frase": {
+   "label": "conector dentro de una frase",
+   "tp": 3,
+   "fp": 1,
+   "fn": 0,
+   "precision": 0.75,
+   "recall": null
+  },
+  "causa_contiguas": {
+   "label": "conector entre frases seguidas",
+   "tp": 1,
+   "fp": 2,
+   "fn": 0,
+   "precision": 0.333,
+   "recall": null
+  },
+  "tiempo": {
+   "label": "la lectura de marcas de tiempo",
+   "tp": 12,
+   "fp": 1,
+   "fn": 1,
+   "precision": 0.923,
+   "recall": 0.923
+  }
+ },
+ "note": "Corpus sintético etiquetado a mano (services/atlas/corpus.py). Por método, la precisión cuenta las propuestas; la cobertura, solo en el total (las etiquetas no dicen qué regla debía encontrar cada caso)."
+}

@@ -605,3 +605,16 @@ def why_loop(user, book):
     from services import atlas_causal
 
     return ok(atlas_causal.set_loop(user, book, _body()))
+
+
+@bp.get("/api/atlas/corpus")
+def corpus_measures():
+    """Bloque C: precision and recall of the rules on the labelled test corpus (services/atlas/corpus_c.json)."""
+    import json
+    import os
+
+    from services.atlas import corpus
+
+    path = os.path.join(os.path.dirname(corpus.__file__), "corpus_c.json")
+    with open(path, encoding="utf-8") as f:
+        return ok(json.load(f))

@@ -249,3 +249,36 @@ def test_sovereignty_sweep_over_every_new_finding(app, c):
     assert d["stored"] is False
     with app.app_context():
         assert not AtlasRelation.query.filter(AtlasRelation.book_id == book, AtlasRelation.label.like("%tío%")).count()
+
+
+# ── the labelled corpus: measured, kept in docs and shown in the Atlas ───────
+
+
+def test_the_corpus_measures_are_current_and_served(c):
+    import json
+
+    from services.atlas import corpus
+
+    path = os.path.join(os.path.dirname(corpus.__file__), "corpus_c.json")
+    with open(path, encoding="utf-8") as f:
+        kept = json.load(f)
+    now = corpus.evaluate()
+    assert now == kept, "corpus_c.json no está al día: vuelve a generarlo"
+    m = now["methods"]
+    assert m["parentesco"]["precision"] >= 0.9 and m["parentesco"]["fn"] >= 1   # the cases it is known to miss stay missed
+    assert m["tiempo"]["recall"] >= 0.8 and m["causa"]["fp"] >= 1                 # and the ones that fool it are counted
+    assert data(c.get(ANA, "/api/atlas/corpus")) == kept
+
+
+def test_the_drawer_of_the_writing_machine_counts_like_every_other_view(c):
+    book, ids = book_of(c, "Cajon", [("Uno", "Lena volvió. Lena calló. La niña cantaba."), ("Dos", "Lena.")])
+    lena = ent(c, book, "Lena")
+    data(c.post(ANA, f"{base(book)}/entities/{lena['id']}/evidence", json={"writingId": ids[0], "start": 26, "end": 33}), 201)  # «La niña»
+    data(c.post(ANA, f"{base(book)}/entities/{lena['id']}/evidence", json={"writingId": ids[0], "start": 0, "end": 4}), 201)    # over a mention
+    drawer = data(c.get(ANA, f"/api/atlas/writings/{ids[0]}/drawer", query_string={"book": book}))
+    row = next(e for e in drawer["entities"] if e["id"] == lena["id"])
+    table = next(r for r in data(c.get(ANA, base(book) + "/table"))["rows"] if r["id"] == lena["id"])
+    foot = next(r for r in data(c.get(ANA, base(book) + "/footprint"))["entities"] if r["id"] == lena["id"])
+    card = next(e for e in data(c.get(ANA, base(book) + "/entities"))["entities"] if e["id"] == lena["id"])
+    assert row["count"] == table["cells"][0] == foot["counts"][0] == 3 and row["mentions"] == 2
+    assert card["presence"]["grounded"] == table["total"] == foot["total"] == 4

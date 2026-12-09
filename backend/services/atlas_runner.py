@@ -417,6 +417,17 @@ def drawer(user_id, book_id, writing_id):
     for m in rows:
         d = by_entity.setdefault(m.entity_id, {"count": 0, "first": {"start": m.start_pos, "end": m.end_pos, "quote": m.quote}})
         d["count"] += 1
+    # Bloque C8: the one count of every view (mentions + passages the author anchored, a place counted once)
+    from atlas_models import AtlasEvidence
+    from services import atlas_query
+
+    for ev in (AtlasEvidence.query.filter(AtlasEvidence.book_id == book_id, AtlasEvidence.writing_id == writing_id,
+                                          AtlasEvidence.entity_id.isnot(None)).order_by(AtlasEvidence.start_pos).all()):
+        by_entity.setdefault(ev.entity_id, {"count": 0, "first": {"start": ev.start_pos, "end": ev.end_pos, "quote": ev.quote}})
+    places = atlas_query.places_by_writing(book_id, list(by_entity))
+    for eid, d in by_entity.items():
+        d["mentions"] = d["count"]
+        d["count"] = places.get(eid, {}).get(writing_id, d["count"])
     ents = {e.id: e for e in AtlasEntity.query.filter(AtlasEntity.id.in_(list(by_entity) or [0])).all()}
     seeds = AtlasEntity.query.filter_by(book_id=book_id, stage="semilla").order_by(AtlasEntity.name).all()
     from services.atlas import vocab
