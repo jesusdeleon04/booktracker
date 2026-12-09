@@ -38,6 +38,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       setMsg(text)
       setEditing(null)
       setSure(null)
+      setPlacing(null)
       onChanged?.()
     } catch (err) {
       setMsg(err?.message || 'No se pudo.')
@@ -48,7 +49,19 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
 
   return (
     <section className="atlas-sheet atlas-tl-editor" aria-label="Hitos y órdenes">
-      <div className="atlas-sec" style={{ marginTop: 0 }}>Hitos en el orden del relato</div>
+      {told.length > 0 && (
+        <div id="atlas-order-control">
+          <div className="atlas-sec" style={{ marginTop: 0 }}>Ordenar o colocar</div>
+          <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Un solo control para los dos órdenes: el del relato (cómo lo cuenta el libro) y el de la historia (cuándo ocurre). Lo que fijas aquí es tuyo.</p>
+          <OrderControl key={placing ? `${placing.preset ?? ''}-${placing.editing?.orderId ?? ''}-${placing.at ?? ''}` : 'base'} told={told} name={name}
+            preset={placing?.preset} editing={placing?.editing}
+            onCancel={placing ? () => setPlacing(null) : undefined}
+            onPlace={(id, body) => run(() => atlasApi.place(bookId, id, body), body.axis === 'relato' ? 'Colocado en el relato: posición fijada por ti.' : 'Orden de la historia fijado por ti.')}
+            onOrder={(body) => run(() => atlasApi.createOrder(bookId, body), 'Orden fijado.')}
+            onUpdate={(orderId, body) => run(() => atlasApi.updateOrder(bookId, orderId, body), 'Orden cambiado: ahora es tuyo.')} />
+        </div>
+      )}
+      <div className="atlas-sec">Hitos en el orden del relato</div>
       {told.length === 0 && <p className="atlas-hint">Sin hitos todavía.</p>}
       <ol className="atlas-tl-list">
         {told.map((m, i) => {
@@ -68,10 +81,6 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                 {m.duration && <span className="atlas-method">dura {m.duration[0]}–{m.duration[1]} días</span>}
               </div>
               {m.evidence?.quote && <blockquote className="atlas-quote is-small">«{m.evidence.quote}»</blockquote>}
-              {placing === m.id && (
-                <PlaceForm milestone={m} told={told} name={name} onPlace={(body) => run(() => atlasApi.place(bookId, m.id, body),
-                  body.axis === 'relato' ? 'Colocado en el relato: posición fijada por ti.' : 'Orden de la historia fijado por ti.')} />
-              )}
               {open ? (
                 <form className="atlas-tl-form" onSubmit={(ev) => {
                   ev.preventDefault()
@@ -100,7 +109,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                     </>
                   )}
                   <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(m.id)}>Editar</button>
-                  <button type="button" className="atlas-btn is-sm" aria-expanded={placing === m.id} onClick={() => setPlacing(placing === m.id ? null : m.id)}>Colocar</button>
+                  <button type="button" className="atlas-btn is-sm" onClick={() => { setPlacing({ preset: m.id, at: Date.now() }); document.getElementById('atlas-order-control')?.scrollIntoView?.({ block: 'nearest' }) }}>Colocar</button>
                   {sure === `h${m.id}` ? (
                     <button type="button" className="atlas-btn is-sm is-danger" onClick={() => run(() => atlasApi.deleteEntity(bookId, m.id), 'Hito borrado. Puedes deshacerlo desde el historial.')}>Sí, borrar</button>
                   ) : (
@@ -147,7 +156,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           </ul>
         </div>
       )}
-      <div className="atlas-sec">Órdenes de la historia</div>
+      <div className="atlas-sec">Lo que ordena la historia</div>
       <CorpusScore corpus={corpus} method="tiempo" />
       {stored.length === 0 && onTheFly.length === 0 && <p className="atlas-hint">Ningún orden guardado todavía.</p>}
       <ul className="atlas-tl-list">
@@ -163,9 +172,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
             </div>
             {c.quote && <blockquote className="atlas-quote is-small">«{c.quote}»</blockquote>}
             <div className="atlas-actions" style={{ marginTop: 4 }}>
-              <select aria-label="Cambiar la relación" value={c.rel} onChange={(ev) => run(() => atlasApi.updateOrder(bookId, c.orderId, { rel: ev.target.value }), 'Orden cambiado: ahora es tuyo.')}>
-                {values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}
-              </select>
+              <button type="button" className="atlas-btn is-sm" aria-label={`Editar el orden «${name(c.a)}» – «${name(c.b)}»`} onClick={() => { setPlacing({ editing: c, at: Date.now() }); document.getElementById('atlas-order-control')?.scrollIntoView?.({ block: 'nearest' }) }}>Editar</button>
               {c.origin === 'generated_unconfirmed' && (
                 <>
                   <button type="button" className="atlas-btn is-primary is-sm" onClick={() => run(() => atlasApi.act(bookId, 'order', c.orderId, 'accept'), 'Orden confirmado.')}>Confirmar</button>
@@ -185,21 +192,6 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           </li>
         ))}
       </ul>
-      {told.length >= 2 && (
-        <form className="atlas-tl-form" aria-label="Nuevo orden" onSubmit={(ev) => {
-          ev.preventDefault()
-          const f = ev.currentTarget
-          run(() => atlasApi.createOrder(bookId, { aId: Number(field(f, 'a')), bId: Number(field(f, 'b')), rel: field(f, 'rel'), minGap: num(field(f, 'min')), maxGap: num(field(f, 'max')), cycleGroup: field(f, 'ciclo') || null }), 'Orden fijado.')
-        }}>
-          <select name="a" aria-label="Primer hito" defaultValue={told[0].id}>{told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}</select>
-          <select name="rel" aria-label="Relación temporal" defaultValue="antes">{values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}</select>
-          <select name="b" aria-label="Segundo hito" defaultValue={told[1].id}>{told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}</select>
-          <label>Días, mínimo <input name="min" type="number" min="0" /></label>
-          <label>máximo <input name="max" type="number" min="0" /></label>
-          <label>Ciclo <input name="ciclo" placeholder="opcional" maxLength={40} /></label>
-          <button type="submit" className="atlas-btn is-sm">Fijar orden</button>
-        </form>
-      )}
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
     </section>
   )
@@ -207,38 +199,78 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
 
 const WHERE = {
   relato: [['inicio', 'al inicio'], ['final', 'al final'], ['antes', 'antes de…'], ['despues', 'después de…'], ['posicion', 'en la posición…']],
-  historia: [['inicio', 'al inicio'], ['final', 'al final'], ['antes', 'antes de…'], ['despues', 'después de…'], ['a_la_vez', 'a la vez que…']],
+  historia: [['inicio', 'al inicio'], ['final', 'al final'], ['antes', 'antes de…'], ['despues', 'después de…'], ['a_la_vez', 'a la vez que…'],
+    ['relacion', 'con una relación precisa (días, ciclo)…']],
 }
 
-/** Put a milestone in its place: in the telling (a position the author fixes) or in the story (the author's own order). */
-export function PlaceForm({ milestone, told, name, onPlace }) {
-  const [axis, setAxis] = useState('relato')
-  const [where, setWhere] = useState('inicio')
-  const others = told.filter((x) => x.id !== milestone.id)
-  const needsRef = ['antes', 'despues', 'a_la_vez'].includes(where)
+/**
+ * Ajuste 3 · the one control to order a milestone, in the telling (the book's order: a position the author fixes) or in
+ * the story (the order of time: the author's own order rows). Placing at the start, the end, before, after, with, at
+ * position N, or with a precise relation (days, a cycle); and editing a stored order. Nothing else orders milestones.
+ */
+export function OrderControl({ told, name, preset = null, editing = null, onPlace, onOrder, onUpdate, onCancel }) {
+  const [axis, setAxis] = useState(editing ? 'historia' : 'relato')
+  const [where, setWhere] = useState(editing ? 'relacion' : 'inicio')
+  const [who, setWho] = useState(String(editing?.a ?? preset ?? told[0]?.id ?? ''))
+  const others = told.filter((x) => String(x.id) !== who)
+  const needsRef = ['antes', 'despues', 'a_la_vez', 'relacion'].includes(where)
+  const label = told.find((x) => String(x.id) === who)?.name || ''
+  const lo = editing?.min_gap ?? editing?.minGap
+  const hi = editing?.max_gap ?? editing?.maxGap
+  const pickAxis = (a) => {
+    setAxis(a)
+    setWhere('inicio')
+  }
   return (
-    <form className="atlas-tl-form" aria-label={`Colocar ${milestone.name}`} onSubmit={(ev) => {
+    <form className="atlas-tl-form atlas-order-control" aria-label={editing ? `Editar orden de ${label}` : `Colocar ${label}`} onSubmit={(ev) => {
       ev.preventDefault()
-      const f = ev.currentTarget
+      const f = ev.currentTarget.elements
+      const id = Number(who)
+      const ref = needsRef ? Number(f.namedItem('ref').value) : null
+      if (where === 'relacion') {
+        const num = (k) => (f.namedItem(k).value === '' ? null : Number(f.namedItem(k).value))
+        const body = { aId: id, bId: ref, rel: f.namedItem('rel').value, minGap: num('min'), maxGap: num('max'), cycleGroup: f.namedItem('ciclo').value.trim() || null }
+        return editing ? onUpdate?.(editing.orderId, body) : onOrder?.(body)
+      }
       const body = { axis, where }
-      if (needsRef) body.ref = Number(f.elements.namedItem('ref').value)
-      if (where === 'posicion') body.n = Number(f.elements.namedItem('n').value)
-      onPlace(body)
+      if (needsRef) body.ref = ref
+      if (where === 'posicion') body.n = Number(f.namedItem('n').value)
+      onPlace?.(id, body)
     }}>
-      <select aria-label="En qué orden" value={axis} onChange={(e) => { setAxis(e.target.value); setWhere('inicio') }}>
-        <option value="relato">En el relato (orden del libro)</option>
-        <option value="historia">En la historia (orden del tiempo)</option>
+      {!editing && (
+        <div className="atlas-seg" role="group" aria-label="Qué orden">
+          <button type="button" aria-pressed={axis === 'relato'} onClick={() => pickAxis('relato')}>Relato · orden del libro</button>
+          <button type="button" aria-pressed={axis === 'historia'} onClick={() => pickAxis('historia')}>Historia · orden del tiempo</button>
+        </div>
+      )}
+      <select aria-label="Hito" value={who} onChange={(e) => setWho(e.target.value)}>
+        {told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}
       </select>
-      <select aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
-        {WHERE[axis].map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-      </select>
+      {!editing && (
+        <select aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
+          {WHERE[axis].map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+        </select>
+      )}
+      {where === 'relacion' && (
+        <select name="rel" aria-label="Relación temporal" defaultValue={editing?.rel || 'antes'}>
+          {values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}
+        </select>
+      )}
       {needsRef && (
-        <select name="ref" aria-label="Respecto a qué hito" defaultValue={others[0]?.id}>
+        <select name="ref" aria-label="Respecto a qué hito" defaultValue={editing?.b ?? others[0]?.id}>
           {others.map((x) => <option key={x.id} value={x.id}>{name(x.id)}</option>)}
         </select>
       )}
       {where === 'posicion' && <label>Posición <input name="n" type="number" min="1" max={told.length} defaultValue="1" /></label>}
-      <button type="submit" className="atlas-btn is-primary is-sm">Colocar</button>
+      {where === 'relacion' && (
+        <>
+          <label>Días, mínimo <input name="min" type="number" min="0" defaultValue={lo ?? ''} /></label>
+          <label>máximo <input name="max" type="number" min="0" defaultValue={hi ?? ''} /></label>
+          <label>Ciclo <input name="ciclo" placeholder="opcional" maxLength={40} defaultValue={editing?.cycle_group || ''} /></label>
+        </>
+      )}
+      <button type="submit" className="atlas-btn is-primary is-sm">{editing ? 'Guardar orden' : where === 'relacion' ? 'Fijar orden' : 'Colocar'}</button>
+      {(editing || onCancel) && <button type="button" className="atlas-btn is-sm" onClick={onCancel}>Cancelar</button>}
     </form>
   )
 }

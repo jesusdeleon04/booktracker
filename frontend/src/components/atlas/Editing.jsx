@@ -3,6 +3,8 @@ import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
 import { values } from '../../lib/atlas/vocab'
 import { OriginTag } from './Origin'
+import CardSelect from './CardSelect'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 /**
  * Bloque A · editing by hand, everywhere: the book's own menus (relation types and work stages mapped to the base
@@ -74,20 +76,16 @@ export function RelationForm({ bookId, cards = [], cfg, source = null, onDone })
       {source != null ? (
         <input type="hidden" name="source" value={source} />
       ) : (
-        <label>Origen
-          <select name="source" defaultValue={cards[0]?.id}>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
+        <span className="atlas-label">Origen
+          <CardSelect cards={cards} kinds={contextKinds('relaciones')} name="source" defaultValue={cards[0]?.id} label="Origen" />
+        </span>
       )}
       <label>Tipo
         <select name="type" defaultValue="afecto">{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
       </label>
-      <label>Destino
-        <select name="target" defaultValue={cards.find((c) => c.id !== source)?.id}>
-          {cards.filter((c) => c.id !== source).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <span className="atlas-label">Destino
+        <CardSelect cards={cards} kinds={contextKinds('relaciones')} name="target" exclude={source != null ? [source] : []} defaultValue={cards.find((c) => c.id !== source)?.id} label="Destino" />
+      </span>
       <label>Signo
         <select name="sign" defaultValue="0"><option value="1">a favor (+)</option><option value="0">neutro</option><option value="-1">en contra (−)</option></select>
       </label>
@@ -156,12 +154,9 @@ export function MergePanel({ bookId, keep, cards = [], onDone }) {
   }, [bookId, other])
   return (
     <div className="atlas-merge">
-      <label>Unir con
-        <select value={other} onChange={(e) => setOther(e.target.value)} aria-label="Ficha que se une a esta">
-          <option value="">Elige otra ficha…</option>
-          {cards.filter((c) => c.id !== keep.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <span className="atlas-label">Unir con
+        <CardSelect cards={cards} kinds={contextKinds('fusionar', keep)} exclude={[keep.id]} value={other} onChange={setOther} label="Ficha que se une a esta" placeholder="Elige otra ficha…" />
+      </span>
       {preview && (
         <div className="atlas-diagnostic" role="status">
           <p style={{ margin: 0 }}>Se queda «{keep.name}». De «{preview.e.name}» pasan aquí:</p>

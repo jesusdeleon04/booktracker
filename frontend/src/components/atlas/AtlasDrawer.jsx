@@ -8,6 +8,8 @@ import QuickNote, { shortNote } from './QuickNote'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { scanSummary } from '../../lib/atlas/scan'
 import './drawer.css'
+import CardSelect from './CardSelect'
+import { KIND_FIELDS, contextKinds, kindPayload } from '../../lib/atlas/kinds'
 
 const TABS = [
   ['capitulo', 'Capítulo'],
@@ -227,20 +229,20 @@ export function byPassage(list) {
 export function CodeStrip({ book, writingId, selection, code, onCode, cards = [], beforeCode, onDone, anchored = [] }) {
   const [name, setName] = useState('')
   const [target, setTarget] = useState('')
-  const [find, setFind] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [extra, setExtra] = useState({})
   useEffect(() => {
     setName((selection?.text || '').trim().slice(0, 120))
     setTarget('')
     setErr('')
+    setExtra({})
   }, [selection?.text, code])
   if (!selection?.text?.trim()) return <p className="atlas-drawer-hint">Selecciona un pasaje en la hoja para marcarlo (Alt+1…7).</p>
   if (selection.rich) return <p className="atlas-drawer-hint">La marca de pasajes funciona en la hoja de texto sin formato.</p>
   const anchor = { writingId, start: selection.start, end: selection.end, quote: selection.text }
   // Bloque integral: the codes this passage already carries (same or overlapping passages: several codes on one passage)
   const here = anchored.filter((q) => q.start < selection.end && selection.start < q.end)
-  const matches = cards.filter((e) => !find.trim() || e.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 30)
   const run = async (fn, text) => {
     setBusy(true)
     setErr('')
@@ -254,10 +256,10 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
       setBusy(false)
     }
   }
-  const create = (kind) => run(async () => {
-    const e = await atlasApi.createEntity(book, { name: name.trim(), kind })
-    await atlasApi.addEvidence(book, 'entities', e.id, anchor)
-  }, `«${name.trim()}» creada como ${CODES.find((c) => c[0] === kind)?.[1].toLowerCase()} y anclada a este pasaje.`)
+  const create = (kind, withQuote = true) => run(async () => {
+    const e = await atlasApi.createEntity(book, { name: name.trim(), kind, ...kindPayload(kind, extra) })
+    if (withQuote) await atlasApi.addEvidence(book, 'entities', e.id, anchor)
+  }, `«${name.trim()}» creada como ${CODES.find((c) => c[0] === kind)?.[1].toLowerCase()}${withQuote ? ' y anclada a este pasaje' : ', sin cita: añádelas cuando quieras'}.`)
   const quoteFor = (id) => run(() => atlasApi.addEvidence(book, 'entities', id, anchor), `Cita anclada a «${cards.find((c) => c.id === Number(id))?.name}».`)
   const aliasFor = (id) => run(() => atlasApi.addAlias(book, id, selection.text.trim()), `«${selection.text.trim()}» es ahora otro nombre de «${cards.find((c) => c.id === Number(id))?.name}».`)
   return (
@@ -278,16 +280,26 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
           {code !== 'cita' && (
             <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(code) }}>
               <label>Nueva ficha <input className="atlas-drawer-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Nombre de la ficha nueva" /></label>
+              {(KIND_FIELDS[code] || []).filter((f) => !f.card).map((f) => (
+                <label key={f.key}>{f.label}
+                  {f.area ? (
+                    <textarea className="atlas-drawer-field" rows={2} value={extra[f.key] || ''} placeholder={f.hint} maxLength={4000}
+                      onChange={(e) => setExtra((x) => ({ ...x, [f.key]: e.target.value }))} />
+                  ) : (
+                    <input className="atlas-drawer-field" type={f.number ? 'number' : 'text'} value={extra[f.key] || ''} placeholder={f.hint} maxLength={300}
+                      onChange={(e) => setExtra((x) => ({ ...x, [f.key]: e.target.value }))} />
+                  )}
+                </label>
+              ))}
               <button type="submit" className="atlas-drawer-btn is-primary" disabled={busy || !name.trim()}>Crear y anclar</button>
+              {code === 'simbolo' && (
+                <button type="button" className="atlas-drawer-btn" disabled={busy || !name.trim()} onClick={() => create(code, false)}>Crear sin cita</button>
+              )}
             </form>
           )}
           <div className="atlas-code-assign">
             <span className="atlas-drawer-sec">{code === 'cita' ? 'Anclar a una ficha' : 'O asignar a una ficha que existe'}</span>
-            <input className="atlas-drawer-field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Buscar ficha…" aria-label="Buscar la ficha" />
-            <select className="atlas-drawer-field" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Ficha">
-              <option value="">Elige una ficha…</option>
-              {matches.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-            </select>
+            <CardSelect cards={cards} kinds={contextKinds(`codigo:${code}`)} value={target} onChange={setTarget} label="Ficha" search className="atlas-drawer-field" />
             <div className="atlas-drawer-row">
               <button type="button" className="atlas-drawer-btn" disabled={busy || !target} onClick={() => quoteFor(target)}>Como cita</button>
               <button type="button" className="atlas-drawer-btn" disabled={busy || !target || selection.text.length > 200} onClick={() => aliasFor(target)}>Como otro nombre</button>

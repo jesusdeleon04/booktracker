@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
 import { Basis, BasisLegend, CorpusScore, useCorpus } from './Basis'
+import CardSelect from './CardSelect'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 const pct = (x) => `${Math.round((x || 0) * 100)} %`
 
@@ -50,13 +52,10 @@ export default function Why({ bookId, cards = [] }) {
       <p className="atlas-lead">Elige un hecho o una ficha: hacia atrás, sus causas; hacia delante, sus consecuencias. Cada paso dice si viene de un conector del texto, de tu decisión o de una cadena calculada.</p>
       <BasisLegend />
       <CorpusScore corpus={corpus} method="causa" />
-      <label className="atlas-group-select">
+      <span className="atlas-group-select">
         <span className="atlas-eyebrow">Ficha o hecho</span>
-        <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Ficha o hecho">
-          <option value="">elige…</option>
-          {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+        <CardSelect cards={cards} kinds={contextKinds('porque')} value={id} onChange={setId} label="Ficha o hecho" placeholder="elige…" />
+      </span>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
       {data && data.edges.length === 0 && <p className="atlas-empty">Ninguna causa ni consecuencia de «{data.entity.name}» en el Atlas.</p>}
       {data && data.edges.length > 0 && (

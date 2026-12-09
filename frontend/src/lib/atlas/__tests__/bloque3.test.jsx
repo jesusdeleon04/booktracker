@@ -20,7 +20,7 @@ import { footprintSummary, visibleLabels } from '../geometry'
 import { scanSummary } from '../scan'
 import { FindingsTray } from '../../../components/atlas/Trays'
 import Footprint from '../../../components/atlas/Footprint'
-import TimelineEditor, { PlaceForm } from '../../../components/atlas/TimelineEditor'
+import TimelineEditor, { OrderControl } from '../../../components/atlas/TimelineEditor'
 
 afterEach(cleanup)
 
@@ -77,16 +77,16 @@ describe('colocar un hito', () => {
   const told = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }]
   it('en el relato o en la historia, respecto a otro hito o en una posición', () => {
     const onPlace = vi.fn()
-    render(<PlaceForm milestone={told[2]} told={told} name={(id) => told.find((x) => x.id === id).name} onPlace={onPlace} />)
+    render(<OrderControl preset={3} told={told} name={(id) => told.find((x) => x.id === id).name} onPlace={onPlace} />)
     fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'posicion' } })
     fireEvent.change(screen.getByLabelText('Posición'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Colocar' }))
-    expect(onPlace).toHaveBeenLastCalledWith({ axis: 'relato', where: 'posicion', n: 2 })
-    fireEvent.change(screen.getByLabelText('En qué orden'), { target: { value: 'historia' } })
+    expect(onPlace).toHaveBeenLastCalledWith(3, { axis: 'relato', where: 'posicion', n: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Historia · orden del tiempo' }))
     fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'antes' } })
     fireEvent.change(screen.getByLabelText('Respecto a qué hito'), { target: { value: '2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Colocar' }))
-    expect(onPlace).toHaveBeenLastCalledWith({ axis: 'historia', where: 'antes', ref: 2 })
+    expect(onPlace).toHaveBeenLastCalledWith(3, { axis: 'historia', where: 'antes', ref: 2 })
   })
   it('el editor avisa de las marcas sin ancla y coloca con la API', () => {
     const tl = { narrative: told.map((m, i) => ({ ...m, position: i, origin: 'author_written' })), constraints: [],

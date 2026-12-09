@@ -5,6 +5,8 @@ import { GroupSelect } from './Analysis'
 import { Basis, BasisLegend, CorpusScore, originBasis, useCorpus } from './Basis'
 import { useAtlasConfig } from './Editing'
 import { OriginTag } from './Origin'
+import CardSelect from './CardSelect'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 /**
  * Bloque C1 · Linaje: the family tree by generations (longest path progenitor → child; partners and siblings on the same
@@ -142,9 +144,9 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
           if (body.sourceId === body.targetId) return setMsg('Elige dos personas distintas.')
           run(() => atlasApi.kinCreate(bookId, body), 'Parentesco creado: es tuyo.')
         }}>
-          <select name="a" aria-label="Persona" defaultValue={people[0].id}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <CardSelect cards={cards} kinds={contextKinds('linaje')} name="a" label="Persona" defaultValue={people[0].id} />
           <select name="key" aria-label="Es…" defaultValue="progenitor">{kinTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
-          <select name="b" aria-label="De quién" defaultValue={people[1].id}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <CardSelect cards={cards} kinds={contextKinds('linaje')} name="b" label="De quién" defaultValue={people[1].id} />
           <label>Nota <input name="note" maxLength={200} placeholder="opcional" /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Añadir parentesco</button>
         </form>

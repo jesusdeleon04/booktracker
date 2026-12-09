@@ -321,6 +321,9 @@ def _findings(run):
 
     scope = json.loads(json.dumps(run.scope))
     scope.setdefault("stats", {})["roles"] = atlas_roles.analyze_roles(run.user_id, run.book_id, run.id)
+    from services import atlas_symbols  # Refinamiento: a hypothesis by template of what each symbol does, with its passages
+
+    scope["stats"]["simbolos"] = atlas_symbols.analyze(run.user_id, run.book_id, run.id)
     from services import atlas_continuity  # Parte 2.1: the author's continuity rules, contrasted again with the text
     from models import StudioCategory
 

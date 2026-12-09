@@ -5,6 +5,8 @@ import { useAtlasRevision } from '../../lib/atlas/revision'
 import { kindLabel } from './Cards'
 import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
+import CardSelect from './CardSelect'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 export const RULE_KINDS = [
   ['debe_aparecer', 'debe aparecer', 'en cada capítulo del tramo'],
@@ -108,22 +110,18 @@ export function RuleForm({ rule, cards, onSave, onCancel }) {
         from: num('from'), to: num('to'), note: f.namedItem('note').value.trim(),
       })
     }}>
-      <label>Ficha
-        <select name="subject" defaultValue={rule.subject ?? cards[0]?.id}>
-          {cards.map((c) => <option key={c.id} value={c.id}>{c.name} · {kindLabel(c.kind)}</option>)}
-        </select>
-      </label>
+      <span className="atlas-label">Ficha
+        <CardSelect cards={cards} kinds={contextKinds('continuidad')} name="subject" defaultValue={rule.subject ?? cards[0]?.id} label="Ficha" />
+      </span>
       <label>Condición
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Condición">
           {RULE_KINDS.map(([k, t, hint]) => <option key={k} value={k}>{t} ({hint})</option>)}
         </select>
       </label>
       {['exclusion', 'junto_a'].includes(kind) && (
-        <label>Otra ficha
-          <select name="other" defaultValue={rule.other ?? cards[1]?.id}>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
+        <span className="atlas-label">Otra ficha
+          <CardSelect cards={cards} kinds={contextKinds('continuidad')} name="other" defaultValue={rule.other ?? cards[1]?.id} label="Otra ficha" />
+        </span>
       )}
       {kind === 'estado' && <label>Palabras <input name="words" defaultValue={(rule.words || []).join(', ')} placeholder="leer, leyó, leía" /></label>}
       <label>Desde el capítulo <input name="from" type="number" min="1" defaultValue={rule.from ?? ''} placeholder="el primero" /></label>

@@ -7,6 +7,8 @@ import { CATEGORIES } from '../../lib/atlas/sky'
 import { kindLabel } from './Cards'
 import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
+import CardSelect from './CardSelect'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 /** The author's groups of one type, for a filter select. */
 export function GroupSelect({ cfg, type = 'fichas', value, onChange, label = 'Grupo' }) {
@@ -57,11 +59,9 @@ export function QueryBuilder({ bookId, cards = [] }) {
     ...(cfg.groups || []).filter((g) => g.type === 'fichas' && !g.hidden).map((g) => ({ value: `g:${g.key}`, label: `grupo · ${g.label}` })),
     ...cards.map((c) => ({ value: String(c.id), label: `${c.name} · ${kindLabel(c.kind)}` })),
   ]
+  const groupOptions = operands.filter((o) => o.value.startsWith('g:')).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
   const pick = (value, set, aria) => (
-    <select value={value} onChange={(e) => set(e.target.value)} aria-label={aria}>
-      <option value="">elige…</option>
-      {operands.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <CardSelect cards={cards} kinds={contextKinds('consultas')} value={value} onChange={set} label={aria} placeholder="elige…" extra={groupOptions} />
   )
   const id = (v) => (v.startsWith('g:') ? v : Number(v))
   const run = async (ev) => {

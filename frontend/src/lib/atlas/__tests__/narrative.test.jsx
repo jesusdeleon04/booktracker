@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Bloque 2: proposals that say why, a chronology that can be edited (and says what it measured), Resonancias that name
 // their chapters and explain an arc.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../supabase', () => ({ supabase: null }))
@@ -112,13 +112,18 @@ describe('cronología viva', () => {
     expect(screen.getByText('cap. 2 · La Red')).toBeTruthy()
     expect(screen.getAllByText(/«Tres meses después, Sienne Vael cruzó el puerto\.»/).length).toBe(2)
     expect(screen.getByText(/entre 81 y 100 días/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Cambiar la relación'), { target: { value: 'simultaneo' } })
-    expect(atlasApi.updateOrder).toHaveBeenCalledWith(3, 5, { rel: 'simultaneo' })
+    fireEvent.click(screen.getByRole('button', { name: /^Editar el orden/ }))  // Ajuste 3: the stored order goes to the one control
+    const edit = screen.getByRole('form', { name: /^Editar orden de/ })
+    fireEvent.change(within(edit).getByLabelText('Relación temporal'), { target: { value: 'simultaneo' } })
+    fireEvent.click(within(edit).getByRole('button', { name: 'Guardar orden' }))
+    expect(atlasApi.updateOrder).toHaveBeenCalledWith(3, 5, { aId: 1, bId: 2, rel: 'simultaneo', minGap: 81, maxGap: 100, cycleGroup: null })
     fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar' })[0])
     expect(atlasApi.act).toHaveBeenCalledWith(3, 'entities', 1, 'accept')
     fireEvent.change(screen.getByPlaceholderText('Lo que ocurre'), { target: { value: 'La fundación' } })
     fireEvent.click(screen.getByRole('button', { name: 'Añadir hito' }))
     expect(atlasApi.createEntity).toHaveBeenCalledWith(3, { name: 'La fundación', kind: 'hito', attrs: {} })
+    fireEvent.click(await screen.findByRole('button', { name: 'Historia · orden del tiempo' }))
+    fireEvent.change(screen.getByLabelText('Dónde'), { target: { value: 'relacion' } })
     fireEvent.click(screen.getByRole('button', { name: 'Fijar orden' }))
     expect(atlasApi.createOrder).toHaveBeenCalledWith(3, { aId: 1, bId: 2, rel: 'antes', minGap: null, maxGap: null, cycleGroup: null })
   })

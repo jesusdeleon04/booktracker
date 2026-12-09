@@ -346,3 +346,21 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-why-step { display: block; }
 .atlas-why-pick { margin-right: 6px; }
 .atlas-why-rule { display: block; color: var(--muted); font-size: 11.5px; }
+
+/* Ajuste 1 · the one selector of an existing card: search, the select, and which kinds it shows (with «Mostrar todas») */
+.atlas-cardselect { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; }
+.atlas-cardselect select, .atlas-cardselect input { max-width: 100%; min-width: 0; }
+.atlas-cardselect-kinds { display: inline-flex; gap: 6px; align-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.atlas-cardselect-all { font: inherit; color: var(--amber-soft); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.atlas-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Ajuste 2 · each kind's own fields, and a suggested reading kept apart from the author's */
+.atlas-kindfields { display: grid; gap: 8px; margin: 8px 0; }
+.atlas-kindfield label { display: grid; gap: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.atlas-kindfield textarea, .atlas-kindfield input { width: 100%; }
+.atlas-suggested { border: 1px dashed var(--violet); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
+.atlas-suggested p { margin: 4px 0; }
+/* Ajuste 3 · the one order control: it wraps on a phone */
+.atlas-order-control { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.atlas-order-control select { max-width: 100%; }
+.atlas-order-control .atlas-seg { display: flex; flex-wrap: wrap; max-width: 100%; }
+.atlas-order-control .atlas-seg button { white-space: normal; flex: 1 1 auto; }

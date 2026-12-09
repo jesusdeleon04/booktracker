@@ -1045,6 +1045,8 @@ ACCEPT = {
     "posible_causa": ("Confirmar la causa", "La relación causal propuesta queda confirmada por ti."),
     "vinculo_nuevo": ("Crear el vínculo", "Se crea la relación entre las dos fichas, confirmada por ti."),
     "semilla_mencionada": ("Activar la semilla", "La semilla pasa a ficha activa."),
+    "hipotesis_simbolo": ("Aceptar", "La ficha queda confirmada y la lectura por plantilla se guarda como sugerencia generada (no como tu texto). "
+                                     "Tu significado lo escribes tú en la ficha. Se puede deshacer."),
     "vincular_a_ficha": ("Vincular", "La forma pasa a ser otro nombre de tu ficha y el Atlas la busca en el texto. Se puede deshacer."),
     "hermanos_implicitos": ("Hacerlos hermanos", "Se crea la relación «hermano/a de» entre los dos, confirmada por ti. Se puede deshacer."),
     "posible_misma_entidad": ("Vincular", "La figura sin nombre pasa a ser otro nombre de la ficha y el Atlas la busca en el texto. Se puede deshacer."),
@@ -1108,6 +1110,21 @@ def _accept_consequence(user, book, f, data):
         m = re.search(r"\((causa|consecuencia|motivo)\)\.?$", f.message or "")
         conn = re.search(r"«([^»]+)»", f.message or "")
         return _accept_relation(user, book, f, ids, m.group(1) if m else "causa", conn.group(1) if conn else quote, f.method)
+    if f.code == "hipotesis_simbolo" and ids:
+        e = entity_row(user, book, ids[0])
+        rule = next((ev for ev in (f.evidence or []) if (ev or {}).get("kind") == "regla"), {})
+        if e.origin == "generated_unconfirmed":
+            accept(user, book, "entity", e.id)
+        attrs = dict(e.attrs or {})
+        attrs["significadoSugerido"] = {"texto": rule.get("lectura", ""), "origin": "generated_unconfirmed", "method": "estadistica",
+                                        "confidence": rule.get("confidence"), "datos": rule.get("datos", {}),
+                                        "citas": [ev.get("quote") for ev in (f.evidence or []) if (ev or {}).get("kind") == "texto"]}
+        before = {"attrs": e.attrs or {}, "_meta": _meta(e)}
+        e.attrs = attrs  # the suggestion is kept apart from the author's own fields: attrs stays the engine's to refresh
+        e.updated_at = _now()
+        _log(user, book, "entity", e.id, "update", before, {"attrs": attrs, "_meta": _meta(e)})
+        db.session.commit()
+        return {"done": f"«{e.name}» confirmada; su lectura por plantilla queda como sugerencia.", "entityId": e.id}
     if f.code == "vincular_a_ficha" and ids:
         form = next((ev.get("forma") for ev in (f.evidence or []) if (ev or {}).get("forma")), None)
         if not form:

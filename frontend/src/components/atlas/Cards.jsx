@@ -6,6 +6,9 @@ import { Method, OriginTag, SyncTag } from './Origin'
 import { ProposalNote } from './Proposal'
 import { BASE_STAGE, MergePanel, RelationForm, RelationRow, useAtlasConfig } from './Editing'
 import { NoteMedia } from './QuickNote'
+import CardSelect from './CardSelect'
+import KindFields from './KindFields'
+import { contextKinds } from '../../lib/atlas/kinds'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 export const kindLabel = (k) => KIND[k] || k
@@ -184,7 +187,8 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
             </button>
           </div>
           <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
-          <div className="atlas-sec">Notas del autor</div>
+          <KindFields entity={e} cards={cards} onSave={async (body) => done(await atlasApi.updateEntity(bookId, e.id, body), 'Guardado: ahora es tuyo.')} />
+          <div className="atlas-sec">{e.kind === 'nota' ? 'Texto de la nota' : 'Notas del autor'}</div>
           <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={Math.min(16, Math.max(4, Math.ceil(notes.length / 60)))} maxLength={20000} style={{ width: '100%' }} />
           <NoteMedia items={e.attrs?.adjuntos} />
           <div className="atlas-sec">Otros nombres</div>
@@ -233,14 +237,11 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
               <small>
                 <OriginTag row={q} /> <SyncTag row={q} />
                 {cards.length > 1 && (
-                  <select aria-label="Pasar la cita a otra ficha" value="" onChange={async (ev) => {
-                    if (!ev.target.value) return
-                    await atlasApi.moveEvidence(bookId, q.id, Number(ev.target.value))
+                  <CardSelect cards={cards} kinds={contextKinds('mover_cita', e)} exclude={[e.id]} value="" label="Pasar la cita a otra ficha" placeholder="Pasar a otra ficha…" onChange={async (v) => {
+                    if (!v) return
+                    await atlasApi.moveEvidence(bookId, q.id, Number(v))
                     setMsg('Cita pasada a otra ficha. Puedes deshacerlo en Historial.')
-                  }}>
-                    <option value="">Pasar a…</option>
-                    {cards.filter((c) => c.id !== e.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                  }} />
                 )}
                 <button type="button" className="atlas-btn is-sm" onClick={async () => { await atlasApi.unlinkEvidence(bookId, q.id); setMsg('Cita quitada. Puedes deshacerlo en Historial.') }}>Quitar</button>
               </small>

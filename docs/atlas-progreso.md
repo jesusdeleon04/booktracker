@@ -597,3 +597,82 @@ Todas fallaban sin el cambio:
 
 - C4 (estados y atributos por sujeto), C5 (lugares), C6 (pronombres y epítetos), C7 (corpus grande con medidas por género) y C9 (diferencias entre tramos). Los datos de C1–C3 quedan listos para ellos: subtipos por clave, premisas con id de relación y restricciones derivadas con origen.
 - Mejorar la lectura de causas entre frases (ignorar verbos de habla, exigir la misma frase sujeto).
+
+## Refinamiento: ajustes 1, 2 y 3 (9 de diciembre de 2026)
+
+Los ajustes 4 («Añadir parte» como escrito) y 5 (nombre del libro en la portada) los lleva otro hilo; aquí no se tocan.
+
+### 1. Filtro por tipo en los selectores de ficha
+
+Un único selector, `components/atlas/CardSelect.jsx`, se usa en todos los sitios donde se elige una ficha que ya existe:
+
+- la tira de marcar de la máquina;
+- fusionar;
+- origen y destino de una relación;
+- pasar una cita a otra ficha;
+- Linaje, «¿Por qué?», Continuidad y Consultas.
+
+Primero muestra las fichas del tipo que pide ese lugar y lo dice («solo símbolo»). Tiene un botón «Mostrar todas (N más)» y un buscador, que busca también en los otros nombres.
+
+El mapa contexto → tipos está en `lib/atlas/kinds.js` y usa los tipos base:
+
+| Lugar | Tipos que muestra primero |
+|---|---|
+| Tira de marcar | el código activo: Personaje → personajes; Hito → hitos; Lugar → lugares; Tema → temas, ideas y conceptos; Símbolo → símbolos; Nota → notas, ideas y sin asignar; Cita anclada → todos |
+| Fusionar | el tipo de la ficha que queda |
+| Pasar una cita | el tipo de la ficha de la que sale |
+| Linaje | personajes |
+| Relaciones, «¿Por qué?», Continuidad y Consultas | todos (Consultas, además, con los grupos) |
+
+Los tipos propios del autor son tipos de relación y etapas: se apoyan en un tipo base y no cambian qué tipo puede tener una ficha.
+
+### 2. Cada tipo con sus campos, y una hipótesis de significado para los símbolos
+
+**Campos de cada tipo** (`KIND_FIELDS`, guardados en `attrs` o en `notes`; sin migración):
+
+| Tipo | Campos |
+|---|---|
+| Símbolo | significado / lectura simbólica |
+| Personaje | rol en la historia |
+| Lugar | descripción breve y «está dentro de» |
+| Hito | fecha y posición en el relato |
+| Tema, idea y concepto | formulación |
+| Nota | texto |
+
+Salen al crear la ficha desde la tira y en la ficha (`KindFields.jsx`). Un símbolo se puede crear sin cita («Crear sin cita») y las citas se suman después con «Como cita».
+
+**Hipótesis de significado** (`services/atlas_symbols.py`, hallazgo `hipotesis_simbolo`, método estadística, sin confirmar):
+
+- Es una plantilla fija rellenada con datos medidos:
+  - lugares y escritos (la cuenta única);
+  - las fichas del mismo párrafo (en 2 o más párrafos y en el 30 % o más de los suyos);
+  - las palabras que se repiten en sus frases (2 o más veces, sin palabras vacías ni nombres);
+  - los estados del léxico declarado.
+- Va con citas literales, la regla y su confianza.
+- Sin 3 lugares en 2 escritos, o si nada se repite, no se propone nada.
+- Al aceptarla, la ficha queda confirmada y la lectura se guarda como sugerencia generada (`attrs.significadoSugerido`), aparte del significado del autor (`attrs.significado`).
+- Un símbolo con significado escrito por el autor ya no recibe hipótesis.
+
+### 3. Un solo control de orden en Cronología
+
+`OrderControl` sustituye a:
+
+- el formulario «Colocar» de cada hito;
+- el formulario «Nuevo orden»;
+- el selector «Cambiar la relación» de cada orden guardado.
+
+Tiene un conmutador «Relato · orden del libro» | «Historia · orden del tiempo». Coloca al inicio, al final, antes, después, a la vez o en la posición N. En la historia, además, crea una relación precisa (días, ciclo).
+
+El botón «Colocar» de cada hito y el botón «Editar el orden» de cada orden guardado abren ese mismo control. Confirmar, descartar y borrar siguen en cada fila. A 375 px los campos del control pasan a la línea siguiente.
+
+### Pruebas
+
+Todas fallan sin el cambio:
+
+- `tests/test_atlas_refinamiento.py` (4): la plantilla con sus datos y citas literales; silencio sin base; aceptar como sugerencia sin tocar el significado del autor; lo descartado no vuelve.
+- `lib/atlas/__tests__/refinamiento.test.jsx` (8): el filtro en la tira, el mapa de contextos, ningún selector fuera del componente único, los campos por tipo, la lectura sugerida aparte y el control único.
+- Se adaptaron al control único `bloque3.test.jsx` y `narrative.test.jsx`.
+
+### Fuera
+
+Los ajustes 4 y 5, el buzón (que conserva su formulario libre) y el filtro por tipo en las vistas que ya filtraban por categoría (Fichas, Huella).
