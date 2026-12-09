@@ -319,3 +319,30 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-rule.is-off { opacity: 0.6; }
 .atlas-signals { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); }
 .atlas-signals b { color: var(--amber-soft); font-family: var(--mono); margin-right: 6px; }
+
+/* Bloque C10 · the three kinds of basis, the same everywhere: the text (amber, a quote), a rule or inference (violet,
+   dashed: not a fact until decided), the author's decision (chalk, solid). Shape and words differ, not only the colour. */
+.atlas-basis { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid; border-radius: 2px; padding: 0 6px; white-space: nowrap; vertical-align: middle; }
+.atlas-basis.is-texto { color: var(--amber-soft); border-color: var(--amber); }
+.atlas-basis.is-texto::before { content: '«»'; letter-spacing: 0; }
+.atlas-basis.is-regla { color: var(--violet); border-style: dashed; }
+.atlas-basis.is-regla::before { content: '∴'; }
+.atlas-basis.is-tuya { color: var(--text); border-color: var(--text); background: rgba(236, 232, 220, 0.08); }
+.atlas-basis.is-tuya::before { content: '✓'; }
+.atlas-evidence { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.atlas-evidence small, .atlas-derived small, .atlas-kin-list small { color: var(--muted); }
+.atlas-evidence-quote, .atlas-kin-quote q { font-family: var(--mono); font-style: italic; font-size: 12.5px; }
+.atlas-kin-quote { margin: 3px 0 0; font-size: 12.5px; }
+.atlas-origen { font-family: var(--mono); font-size: 11px; color: var(--amber-soft); }
+.atlas-corpus { font-family: var(--mono); font-size: 11.5px; }
+.atlas-tree { display: grid; gap: 14px; margin: 10px 0; }
+.atlas-tree-row { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.atlas-tree-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-tree-person { display: grid; text-align: left; gap: 2px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 6px 10px; background: transparent; color: var(--text); min-width: 120px; }
+.atlas-tree-person[aria-pressed='true'] { border-color: var(--amber); background: rgba(224, 178, 90, 0.1); }
+.atlas-tree-person small { color: var(--muted); font-size: 11.5px; }
+.atlas-tree-list, .atlas-kin-list, .atlas-derived, .atlas-why { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 10px; }
+.atlas-kin-tie, .atlas-why-step { border-top: 1px solid var(--line); padding-top: 6px; }
+.atlas-why-step { display: block; }
+.atlas-why-pick { margin-right: 6px; }
+.atlas-why-rule { display: block; color: var(--muted); font-size: 11.5px; }

@@ -1,3 +1,4 @@
+import { BasisLegend, EvidenceList } from './Basis'
 import { useMemo, useState } from 'react'
 import { label, values } from '../../lib/atlas/vocab'
 import { Method } from './Origin'
@@ -31,6 +32,8 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
   return (
     <section aria-label="Bandeja de hallazgos">
       <p className="atlas-lead">Son pistas calculadas con reglas, conteos y heurísticas en tu equipo. El Atlas no entiende tu texto: nada cambia hasta que decides.</p>
+      <BasisLegend />
+      <p className="atlas-hint">Lo que aceptas o descartas queda en Historial y se puede deshacer allí.</p>
       <p className="atlas-hint">Orden: primero los avisos y sugerencias (tus reglas, contradicciones, posibles alias o figuras), luego los datos; los conectores sueltos entre fichas de poco peso van al final.</p>
       <div className="atlas-fcount">
         <span><b>{pending}</b>pendientes</span>
@@ -52,9 +55,7 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
             {f.status === 'pospuesto' && <span className="atlas-method">pospuesto</span>}
           </div>
           <h4>{f.message}</h4>
-          {(f.evidence || []).filter((q) => q.quote).map((q, i) => (
-            <div key={i} className="ev2">«{q.quote}»</div>
-          ))}
+          <EvidenceList evidence={f.evidence} />
           {f.evidence?.[0]?.senales?.length > 0 && (
             <ul className="atlas-signals" aria-label="Desglose de señales">
               {f.evidence[0].senales.map((s, i) => <li key={i}><b>+{s.points}</b> {s.detail}</li>)}

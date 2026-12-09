@@ -55,7 +55,15 @@ const raw = {
   updateRelation: (b, id, body) => api.patch(`${B(b)}/relations/${id}`, body),
   deleteRelation: (b, id) => api.del(`${B(b)}/relations/${id}`),
   query: (b, body) => api.post(`${B(b)}/query`, body),
-  continuity: (b) => api.get(`${B(b)}/continuity`), // a read, though it goes by POST: it does not bump the revision
+  continuity: (b) => api.get(`${B(b)}/continuity`),
+  // Bloque C: lineage and «¿Por qué?»
+  kin: (b, params) => api.get(`${B(b)}/kin`, params),
+  kinCreate: (b, body) => api.post(`${B(b)}/kin`, body),
+  kinType: (b, id, key) => api.patch(`${B(b)}/kin/${id}`, { key }),
+  kinDerived: (b, id) => api.get(`${B(b)}/kin/derived/${id}`),
+  why: (b, id) => api.get(`${B(b)}/why/${id}`),
+  whyLoop: (b, relationIds, group) => api.post(`${B(b)}/why/loop`, { relationIds, group }),
+  corpus: () => api.get('/atlas/corpus'), // a read, though it goes by POST: it does not bump the revision
   pulse: (b) => api.get(B(b)), // the summary, never shared: to notice a reading finished elsewhere (the background thread)
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
 }
@@ -64,9 +72,9 @@ const raw = {
 // make at the same time share one request.
 const CHANGES = ['createEntity', 'updateEntity', 'deleteEntity', 'act', 'addAlias', 'removeAlias', 'merge', 'inbox', 'createRelation',
   'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo', 'addEvidence', 'moveEvidence',
-  'unlinkEvidence', 'putConfig', 'tagRelation', 'updateRelation', 'deleteRelation']
+  'unlinkEvidence', 'putConfig', 'tagRelation', 'updateRelation', 'deleteRelation', 'kinCreate', 'kinType', 'whyLoop']
 const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes',
-  'writingQuotes', 'table', 'cell', 'config', 'changes', 'continuity']
+  'writingQuotes', 'table', 'cell', 'config', 'changes', 'continuity', 'kin', 'kinDerived', 'why']
 
 export const atlasApi = { ...raw }
 for (const name of CHANGES) {

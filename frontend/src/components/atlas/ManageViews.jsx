@@ -1,10 +1,14 @@
 import { QueryBuilder, WeightMap } from './Analysis'
 import Continuity from './Continuity'
+import Lineage from './Lineage'
+import Why from './Why'
 import { CrossTable, History, Settings } from './Manage'
 
 /** Bloque A · the Atlas views for managing the book's data: the cross table, the history and the book's own menus. */
 export default function ManageViews({ vista, bookId, names, onOpen, cards = [] }) {
   const phone = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches
+  if (vista === 'linaje') return <Lineage bookId={bookId} cards={cards} phone={phone} />
+  if (vista === 'porque') return <Why bookId={bookId} cards={cards} />
   if (vista === 'continuidad') return <Continuity bookId={bookId} cards={cards} />
   if (vista === 'consultas') return <QueryBuilder bookId={bookId} cards={cards} />
   if (vista === 'peso') return <WeightMap bookId={bookId} cards={cards} onOpen={onOpen} phone={phone} />

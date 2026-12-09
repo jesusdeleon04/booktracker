@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { scanSummary } from '../../lib/atlas/scan'
 import { values } from '../../lib/atlas/vocab'
+import { Basis, CorpusScore, useCorpus } from './Basis'
 import { Method, OriginTag } from './Origin'
 
+const MARKS = { age: 'edad', season: 'estación', weekday: 'día', cycle: 'ciclo' }
 export const REL_TEXT = { antes: 'ocurre antes que', simultaneo: 'ocurre a la vez que', durante: 'ocurre durante', solapa: 'se solapa con', incomparable: 'no tiene orden con' }
 const gapText = (c) => {
   const lo = c.min_gap ?? c.minGap
@@ -28,7 +30,8 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
   const told = timeline?.narrative || []
   const name = (id) => byId[id]?.name || told.find((m) => m.id === id)?.name || `#${id}`
   const stored = (timeline?.constraints || []).filter((c) => c.orderId)
-  const onTheFly = (timeline?.constraints || []).filter((c) => !c.orderId && c.source === 'regla')
+  const onTheFly = (timeline?.constraints || []).filter((c) => !c.orderId && ['regla', 'derivada'].includes(c.source))
+  const corpus = useCorpus()
   const run = async (fn, text) => {
     try {
       await fn()
@@ -61,6 +64,8 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                 {m.evidence?.chapter && <span className="atlas-hint" style={{ margin: 0 }}>cap. {m.evidence.chapterIndex + 1} · {m.evidence.chapter}</span>}
                 {(m.date || m.textDate) && <span className="atlas-method">{m.date ? `fecha ${m.date}` : `en el texto: ${m.textDate}`}</span>}
                 {m.flashback && <span className="atlas-method">analepsis</span>}
+                {Object.entries(m.marks || {}).map(([k, v]) => <span key={k} className="atlas-method">{MARKS[k]} {k === 'age' ? `${v} años` : v}</span>)}
+                {m.duration && <span className="atlas-method">dura {m.duration[0]}–{m.duration[1]} días</span>}
               </div>
               {m.evidence?.quote && <blockquote className="atlas-quote is-small">«{m.evidence.quote}»</blockquote>}
               {placing === m.id && (
@@ -112,7 +117,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           <p style={{ margin: 0 }}>Marcas de tiempo sin ancla: el Atlas no inventa a qué escena se refieren.</p>
           <ul>
             {timeline.unanchored.map((u) => (
-              <li key={u.id}>«{u.match}» en «{u.name}»: {u.reason}. Colócalo tú con «Colocar».</li>
+              <li key={u.id}>«{u.match}» en «{u.name}»: {u.reason}. {u.fix || 'Colócalo tú con «Colocar».'}</li>
             ))}
           </ul>
         </div>
@@ -132,13 +137,26 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
         <button type="submit" className="atlas-btn is-sm">Añadir hito</button>
       </form>
 
+      {(timeline?.disjunctions || []).length > 0 && (
+        <div className="atlas-diagnostic" role="status" aria-label="Disyunciones">
+          <p style={{ margin: 0 }}>El texto dice «antes o después»: una restricción disyuntiva. La cronología no la calcula; ordénalo tú si lo sabes.</p>
+          <ul>
+            {timeline.disjunctions.map((d) => (
+              <li key={d.id}>«{d.name}» <Basis kind="texto" /> <q>{d.quote}</q></li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="atlas-sec">Órdenes de la historia</div>
+      <CorpusScore corpus={corpus} method="tiempo" />
       {stored.length === 0 && onTheFly.length === 0 && <p className="atlas-hint">Ningún orden guardado todavía.</p>}
       <ul className="atlas-tl-list">
         {stored.map((c) => (
           <li key={c.id}>
             <div className="atlas-tl-row">
               <span>«{name(c.a)}» <em>{REL_TEXT[c.rel] || c.rel}</em> «{name(c.b)}»{gapText(c)}{c.cycle_group ? ` · ciclo «${c.cycle_group}»` : ''}</span>
+              <Basis kind={c.basis || (c.source === 'autor' ? 'tuya' : 'regla')} />
+              {c.origen && <span className="atlas-origen">{c.origen}</span>}
               <OriginTag row={c} />
               {c.method && <Method value={c.method} />}
               {c.state && c.state !== 'activa' && <span className="atlas-method">{c.state === 'apartada' ? 'apartada: choca con lo tuyo' : c.state.replace('_', ' ')}</span>}
@@ -160,8 +178,10 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
         ))}
         {onTheFly.map((c) => (
           <li key={c.id}>
-            <div className="atlas-tl-row"><span>{c.desc}</span><Method value={c.method || 'regla'} /><span className="atlas-method">calculado al vuelo</span></div>
-            {c.quote && <blockquote className="atlas-quote is-small">«{c.quote}»</blockquote>}
+            <div className="atlas-tl-row"><span>{c.desc}</span><Basis kind="regla" />{c.origen && <span className="atlas-origen">{c.origen}</span>}<Method value={c.method || 'regla'} />
+              <span className="atlas-method">{c.source === 'derivada' ? 'derivada: no se guarda ni se fija sola' : 'calculado al vuelo'}</span>
+              {c.state && c.state !== 'activa' && <span className="atlas-method">{c.state === 'apartada' ? 'apartada: choca con lo tuyo' : c.state.replace('_', ' ')}</span>}</div>
+            {c.quote && <p className="atlas-kin-quote"><Basis kind="texto" /> <q>{c.quote}</q></p>}
           </li>
         ))}
       </ul>

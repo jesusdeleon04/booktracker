@@ -130,7 +130,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
               <article key={e.id} className="atlas-drawer-item">
                 <div className="atlas-drawer-row">
                   <button type="button" className="atlas-drawer-name" onClick={() => onSelectRange?.(e.first.start, e.first.end)}>{e.name}</button>
-                  <span className="atlas-drawer-meta">{e.count}×</span>
+                  <span className="atlas-drawer-meta" title="lugares en este capítulo: menciones y citas que anclaste (la misma cuenta de la ficha, la Huella y la Tabla)">{e.count}×</span>
                   <OriginTag row={e} />
                 </div>
                 {e.first?.quote && <p className="atlas-drawer-quote">{e.first.quote}</p>}
@@ -158,7 +158,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
               <article key={e.id} className="atlas-drawer-item">
                 <div className="atlas-drawer-row">
                   <button type="button" className="atlas-drawer-name" onClick={() => loadQuotes(e.id)} aria-expanded={open === e.id}>{e.name}</button>
-                  <span className="atlas-drawer-meta">{e.presence?.mentions ?? 0}×</span>
+                  <span className="atlas-drawer-meta" title="lugares en el libro: menciones y citas que anclaste">{e.presence?.grounded ?? e.presence?.mentions ?? 0}×</span>
                   <OriginTag row={e} />
                 </div>
                 {open === e.id && (quotes[e.id] || []).slice(0, 8).map((qt, i) => (

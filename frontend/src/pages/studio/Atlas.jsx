@@ -20,6 +20,8 @@ export const TABS = [
   ['fichas', 'Fichas'],
   ['constelacion', 'Relaciones'],
   ['cronologia', 'Cronología'],
+  ['linaje', 'Linaje'],
+  ['porque', '¿Por qué?'],
   ['resonancias', 'Resonancias'],
   ['huella', 'Huella'],
   ['tabla', 'Tabla'],
@@ -35,6 +37,8 @@ const HEADINGS = {
   fichas: ['Fichas', 'Personajes, lugares, temas, notas y símbolos'],
   constelacion: ['Relaciones', 'Personajes, acontecimientos, conceptos e ideas'],
   cronologia: ['Cronología', 'El orden del relato y el de la historia'],
+  linaje: ['Linaje', 'Parentescos por generaciones, con su base'],
+  porque: ['¿Por qué?', 'Causas hacia atrás y consecuencias hacia delante'],
   resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
   huella: ['Huella', 'Dónde nace, vuelve y falta cada ficha'],
   tabla: ['Tabla', 'Fichas por capítulos: cuántas veces y cuánto pesa cada cruce'],
@@ -254,7 +258,7 @@ export default function Atlas() {
                 setOrphans((l) => l.filter((x) => x.id !== o.id))
               }} />
             )}
-            {!current && !blocked && ['tabla', 'peso', 'consultas', 'continuidad', 'historial', 'ajustes'].includes(vista) && (
+            {!current && !blocked && ['tabla', 'peso', 'consultas', 'continuidad', 'linaje', 'porque', 'historial', 'ajustes'].includes(vista) && (
               <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
                 <Manage vista={vista} bookId={bookId} cards={entities} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onOpen={(e) => byId[e.id] && openCard(byId[e.id])} />
               </Suspense>
