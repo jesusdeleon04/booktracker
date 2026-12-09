@@ -22,6 +22,7 @@ from services.atlas import equivalence, network, reconcile, source
 from services.atlas import text as T
 
 G2_SHORT = 3.84  # p < 0.05, one degree of freedom
+TRIVIAL_WEIGHT = 3  # Parte 2.3: a causal connector between cards with fewer places than this is a loose one
 NL = chr(10)
 FINDING_CODES = ["posible_alias", "posible_relacion", "posible_causa", "desaparece", "lugar_sin_base"]
 ENGINE_RELATION_TYPES = ("coaparece", "causa", "consecuencia", "motivo")
@@ -141,6 +142,12 @@ def analyze_graph(user_id, book_id, run_id=None):
 
     causa_findings = []
     seen_causal = set()
+    weight = {eid: sum(row) for eid, row in _counts(chapters, by_writing).items()}
+
+    def light(eid):  # Parte 2.3: a card of little weight — few places, or an unconfirmed motif / unassigned proposal
+        e = entities[eid]
+        return weight.get(eid, 0) < TRIVIAL_WEIGHT or (e.origin == "generated_unconfirmed" and e.kind in ("simbolo", "tema", "sin_asignar"))
+
     for src, dst, rtype, conn, ev in causal:
         if (src, dst, rtype) in seen_causal or src not in entities or dst not in entities:
             continue
@@ -148,8 +155,10 @@ def analyze_graph(user_id, book_id, run_id=None):
         row = _engine_relation(user_id, book_id, src, dst, rtype, "heuristica", 1.0, conn, run_id, existing)
         if row is not None:
             kept.add((src, dst, rtype))
-        causa_findings.append({"code": "posible_causa", "severity": "sugerencia", "method": "heuristica", "area": "relaciones",
-                               "message": f"Por «{conn}»: «{entities[src].name}» → «{entities[dst].name}» ({rtype}).",
+        trivial = light(src) or light(dst)
+        causa_findings.append({"code": "posible_causa", "severity": "dato" if trivial else "sugerencia", "method": "heuristica", "area": "relaciones",
+                               "message": f"Por «{conn}»: «{entities[src].name}» → «{entities[dst].name}» ({rtype})."
+                                          + (f" Conector suelto entre fichas de poco peso (menos de {TRIVIAL_WEIGHT} lugares o propuesta sin confirmar): va al final." if trivial else ""),
                                "entity_ids": [src, dst], "evidence": [ev],
                                "fingerprint": reconcile.fingerprint("posible_causa", src, dst, rtype)})
     stats["causales"] = len(seen_causal)

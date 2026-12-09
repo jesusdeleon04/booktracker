@@ -60,11 +60,18 @@ def find_roles(writings):
             if not agent:
                 continue
             d = seen.setdefault(key, {"display": f"{art} {noun.lower()}", "noun": fold(noun), "article": art, "agent": 0, "speech": 0,
-                                      "units": set(), "chapters": set(), "quotes": [], "first": None})
+                                      "units": set(), "chapters": set(), "quotes": [], "first": None, "context": Counter(),
+                                      "states": Counter()})
             d["agent"] += 1
             d["speech"] += speech
-            para = text.rfind("\n", 0, m.start())
-            d["units"].add((w["writing_id"], para))
+            para = text.rfind(chr(10), 0, m.start())
+            end = text.find(chr(10), m.end())
+            end = len(text) if end < 0 else end
+            d["units"].add((w["writing_id"], para + 1))
+            near = _TOKEN.findall(text[max(0, m.start() - 80):m.end() + 80])
+            d["context"].update(fold(t) for t in near if len(t) > 3 and fold(t) not in CLITICS and fold(t) != fold(noun))
+            for st, _w in states_in(text[para + 1:end]):
+                d["states"][st] += 1
             d["chapters"].add(w["chapter"])
             if len(d["quotes"]) < 3:
                 d["quotes"].append({"writingId": w["writing_id"], "start": m.start(), "end": m.end(), "quote": quote_around(text, m.start(), m.end())})
@@ -75,28 +82,53 @@ def find_roles(writings):
         if ok and len(d["units"]) >= ROLE_MIN_UNITS:
             rule = (f"«{d['display']}» actúa {d['agent']} veces como sujeto" + (f" ({d['speech']} junto a un verbo de habla)" if d["speech"] else "")
                     + f" en {len(d['units'])} párrafos de {len(d['chapters'])} capítulo{'s' if len(d['chapters']) != 1 else ''}")
-            out[key] = {**{k: v for k, v in d.items() if k not in ("units", "chapters")}, "units": len(d["units"]),
-                        "chapters": sorted(d["chapters"]), "person": person, "rule": rule}
+            out[key] = {**{k: v for k, v in d.items() if k not in ("units", "chapters", "context", "states")}, "units": len(d["units"]),
+                        "unitKeys": sorted(d["units"]), "chapters": sorted(d["chapters"]), "person": person, "rule": rule,
+                        "context": dict(d["context"].most_common(40)), "states": dict(d["states"])}
     return out
 
 
-def candidates(role, cards, limit=3):
-    """cards: [{'id', 'name', 'kind', 'stage', 'notes'}] of the author with no mention yet -> [{'id', 'name', 'score', 'signals'}]."""
+def candidates(role, cards, limit=3, together=None):
+    """cards: [{'id', 'name', 'kind', 'stage', 'notes', 'related': set of card ids}] of the author with no mention yet.
+    together: {card id: paragraphs shared with the role} — cards named in the same paragraphs as the role.
+    -> [{'id', 'name', 'score', 'signals': [text], 'breakdown': [{'signal', 'points', 'detail'}]}] ordered, never asserted.
+
+    Signals and points (declared): notes say the role's noun (+3); notes share words with the role's surroundings (+1 each,
+    up to +2); the role is named with a card the author related to the candidate (+2 each, up to +4); the notes name a
+    state the role goes through — sueño, recuerdo… (+1); the article agrees with the name's ending (+1); a character or a
+    seed (+1); a frequent figure, 5 or more acts (+1). A candidate needs 2 points; the article disagreeing removes it."""
+    together = together or {}
     out = []
     for c in cards:
-        signals = []
+        b = []
         notes = fold(c.get("notes") or "")
-        if role["noun"] in notes.split() or role["noun"] in notes:
-            signals.append(("notas", 3, f"tus notas de «{c['name']}» dicen «{role['noun']}»"))
+        words = set(_TOKEN.findall(notes))
+        if role["noun"] in words or role["noun"] in notes:
+            b.append(("notas", 3, f"tus notas de «{c['name']}» dicen «{role['noun']}»"))
+        shared = [w for w in role.get("context", {}) if w in words and w != role["noun"]][:2]
+        if shared:
+            b.append(("contexto", len(shared), f"tus notas y los pasajes de «{role['display']}» comparten {', '.join(f'«{w}»' for w in shared)}"))
+        rel = [x for x in (c.get("related") or ()) if together.get(x)]
+        if rel:
+            names = c.get("relatedNames", {})
+            b.append(("compañía", min(4, 2 * len(rel)), f"«{role['display']}» aparece con {', '.join(f'«{names.get(x, x)}»' for x in rel[:2])}, "
+                                                         f"a quien relacionaste con «{c['name']}»"))
+        st = [k for k in role.get("states", {}) if any(fold(v) in notes for v in STATES[k])]
+        if st:
+            b.append(("estado", 1, f"tus notas y la figura comparten estado: {', '.join(st)}"))
         name = fold(c["name"]).split()[-1] if c["name"].strip() else ""
-        fem = name.endswith("a")
-        if (role["article"] == "la") == fem:
-            signals.append(("genero", 1, f"«{role['article']}» concuerda con «{c['name']}»"))
+        agree = (role["article"] == "la") == name.endswith("a")
+        if agree:
+            b.append(("genero", 1, f"«{role['article']}» concuerda con «{c['name']}»"))
         if c.get("kind") == "personaje" or c.get("stage") == "semilla":
-            signals.append(("tipo", 1, "es un personaje o una semilla" if c.get("kind") == "personaje" else "es una semilla"))
-        score = sum(s for _k, s, _t in signals)
-        if score >= 2:
-            out.append({"id": c["id"], "name": c["name"], "score": score, "signals": [t for _k, _s, t in signals]})
+            b.append(("tipo", 1, "es un personaje o una semilla" if c.get("kind") == "personaje" else "es una semilla"))
+        if role.get("agent", 0) >= 5:
+            b.append(("frecuencia", 1, f"figura frecuente: {role['agent']} acciones"))
+        score = sum(p for _k, p, _t in b)
+        strong = any(k in ("notas", "compañía", "contexto") for k, _p, _t in b)
+        if score >= 2 and (agree or strong):
+            out.append({"id": c["id"], "name": c["name"], "score": score, "signals": [t for _k, _p, t in b],
+                        "breakdown": [{"signal": k, "points": p, "detail": t} for k, p, t in b]})
     out.sort(key=lambda x: (-x["score"], x["name"]))
     return out[:limit]
 

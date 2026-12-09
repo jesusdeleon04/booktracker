@@ -419,3 +419,54 @@ Desviaciones:
   - No hay menú contextual del botón derecho: la tira está en el panel.
   - Las citas ancladas no se marcan en la hoja.
   - Reordenar los tipos propios no tiene interfaz de arrastrar.
+
+## Bloque integral: esquema de codificación, consultas, grupos, métricas y mapa de peso; y Parte 2 (9 de diciembre de 2026)
+
+**Esquema de la codificación:** `docs/atlas-codificacion.md`, comprobado contra el código.
+
+**Parte 1** (commit `aac9a25`):
+
+- **Varios códigos sobre un pasaje y pasajes solapados.** Ya existían: cada cita es una fila de `atlas_evidence` y un memo es una nota anclada.
+  - Nuevo: al seleccionar un pasaje, la máquina muestra los códigos que ya lleva.
+  - Nuevo: la pestaña Citas agrupa los códigos por pasaje.
+- **Una sola cuenta de lugares por ficha** (`atlas_query.places_by_writing`): menciones más citas ancladas; una cita sobre una mención cuenta una vez. La usan la ficha, la Huella, la Tabla y el Peso.
+  - Enraizamiento = lugares.
+  - Densidad = fichas distintas unidas por relaciones tuyas o confirmadas; aparte, el mismo número contando también las propuestas.
+- **Consultas deterministas** (`POST /query`), todas con pasajes, fuerza con su fórmula y método:
+  - CO-OCURRE, con el coeficiente c;
+  - PROXIMIDAD, a N palabras o menos;
+  - SECUENCIA;
+  - AUSENCIA;
+  - Y/O/NO.
+  - Operandos: fichas o grupos. Ámbito: párrafo, escena o capítulo. Se puede filtrar por un grupo de escritos.
+- **Grupos y familias** de fichas o escritos, guardados en `studio_books.extra` (sin migración). Filtran en Consultas, Relaciones, Huella, Tabla y Peso.
+- **Mapa de peso** (treemap) por categoría, según enraizamiento o densidad, con nombre y valor en cada rectángulo; en el móvil es una lista.
+
+**Parte 2:**
+
+1. **Reglas de continuidad** (`services/atlas_continuity.py`, pestaña Continuidad).
+   - Tipos: `debe_aparecer`, `no_debe_aparecer`, `solo_en`, `exclusion`, `junto_a`, `estado` (con palabras), con tramo de capítulos y nota.
+   - El contraste es por regla: coincidencias, posibles tensiones con su pasaje y ausencias prolongadas (2 o más capítulos seguidos).
+   - Las tensiones y ausencias llegan a Hallazgos como `continuidad`.
+   - Editar, desactivar o borrar una regla retira sus hallazgos; lo descartado no vuelve.
+   - Las reglas son del autor: quedan en el historial y se pueden deshacer.
+2. **Fichas mudas y figuras sin nombre**, con puntos declarados:
+   - las notas dicen la palabra (+3);
+   - contexto compartido con las notas (hasta +2);
+   - la figura aparece con alguien a quien relacionaste con la ficha (hasta +4);
+   - estado compartido (+1), género (+1), tipo (+1) y frecuencia (+1).
+   Si el género no concuerda, solo cuentan las señales fuertes. Hallazgos muestra el desglose de puntos.
+3. **Coherencia:**
+   - Las cuentas coinciden en todas las vistas y con todas las variantes: mayúsculas, acentos, plurales, otros nombres y citas ancladas.
+   - Los hallazgos se ordenan por gravedad y utilidad.
+   - Un conector causal entre fichas de poco peso (menos de 3 lugares, o propuestas de motivo o sin asignar) baja a «dato», lo dice y va al final.
+   - La cronología no duplica ni pisa hitos tras codificar y releer.
+
+**Pruebas:**
+
+- Parte 1: `test_atlas_integral.py` (4) e `integral.test.jsx` (7).
+- Parte 2: `test_atlas_continuidad.py` (2), `test_atlas_parte2.py` (4) y `parte2.test.jsx` (3).
+- Antes del cambio fallaban 4 de 6 de Parte 2 en pytest. Las 2 que ya pasaban (todas las variantes con la misma cuenta, cronología limpia) protegen lo de Parte 1 y el bloque 5.
+- pytest completo: 495 pasan y 6 se omiten. vitest: 351 de 351. Build correcto.
+
+**Fuera:** los pronombres; reglas sobre relaciones (no solo sobre fichas); orden personalizado de los hallazgos.

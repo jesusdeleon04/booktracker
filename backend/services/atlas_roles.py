@@ -34,18 +34,42 @@ def analyze_roles(user_id, book_id, run_id=None):
     silent = [{"id": e.id, "name": e.name, "kind": e.kind, "stage": e.stage, "notes": e.notes or ""} for e in rows
               if e.origin != "generated_unconfirmed" and not counts.get(e.id) and (e.kind in ("personaje", "sin_asignar") or e.stage == "semilla")
               and len(e.name) <= 60]
+    # Parte 2.2: the author's relations of each silent card, and which cards share paragraphs with each role
+    from atlas_models import AtlasRelation
+
+    names_by_id = {e.id: e.name for e in rows}
+    related = {}
+    for r in AtlasRelation.query.filter(AtlasRelation.book_id == book_id, AtlasRelation.origin != "generated_unconfirmed").all():
+        related.setdefault(r.source_id, set()).add(r.target_id)
+        related.setdefault(r.target_id, set()).add(r.source_id)
+    for card in silent:
+        card["related"] = related.get(card["id"], set())
+        card["relatedNames"] = {x: names_by_id.get(x, "?") for x in card["related"]}
+    by_writing = {}
+    for m in AtlasMention.query.filter_by(book_id=book_id).all():
+        by_writing.setdefault(m.writing_id, []).append((m.start_pos, m.entity_id))
+    texts = {w["writing_id"]: w["text"] for w in writings}
     open_props = {T.fold_key(e.name): e for e in rows if is_role_proposal(e)}
     proposals, created, kept = [], [], set()
     for key, r in found.items():
         if T.fold_key(r["display"]) in names:
             continue  # already a name or another name of a card
-        cands = roles.candidates(r, silent)
+        together = {}
+        for wid, start in r["unitKeys"]:
+            text = texts.get(wid, "")
+            end = text.find(chr(10), start)
+            end = len(text) if end < 0 else end
+            for pos, eid in by_writing.get(wid, ()):
+                if start <= pos < end:
+                    together[eid] = together.get(eid, 0) + 1
+        cands = roles.candidates(r, silent, together=together)
         for c in cands:
             ev = [dict(q) for q in r["quotes"]]
             ev[0]["rol"] = r["display"]
+            ev[0]["senales"] = c["breakdown"]  # the weighted breakdown, shown with the finding
             proposals.append({"code": CODE, "severity": "sugerencia", "method": "heuristica", "area": "fichas",
                               "message": f"{r['rule'][0].upper()}{r['rule'][1:]}, y «{c['name']}» aún no aparece escrito. ¿Son la misma "
-                                         f"figura? Señales: {'; '.join(c['signals'])}.",
+                                         f"figura? Señales ({c['score']} puntos): {'; '.join(c['signals'])}.",
                               "entity_ids": [c["id"]], "evidence": ev, "fingerprint": reconcile.fingerprint(CODE, key, c["id"])})
         if cands:
             continue

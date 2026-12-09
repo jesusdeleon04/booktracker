@@ -310,6 +310,12 @@ def _findings(run):
 
     scope = json.loads(json.dumps(run.scope))
     scope.setdefault("stats", {})["roles"] = atlas_roles.analyze_roles(run.user_id, run.book_id, run.id)
+    from services import atlas_continuity  # Parte 2.1: the author's continuity rules, contrasted again with the text
+    from models import StudioCategory
+
+    owner, book = db.session.get(User, run.user_id), db.session.get(StudioCategory, run.book_id)
+    if owner is not None and book is not None:
+        scope["stats"]["continuidad"] = atlas_continuity.sync(owner, book, run.id)
     run.scope = scope
     run.stage = "done"
 

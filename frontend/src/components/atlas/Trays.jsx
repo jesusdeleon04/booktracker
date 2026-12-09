@@ -31,6 +31,7 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
   return (
     <section aria-label="Bandeja de hallazgos">
       <p className="atlas-lead">Son pistas calculadas con reglas, conteos y heurísticas en tu equipo. El Atlas no entiende tu texto: nada cambia hasta que decides.</p>
+      <p className="atlas-hint">Orden: primero los avisos y sugerencias (tus reglas, contradicciones, posibles alias o figuras), luego los datos; los conectores sueltos entre fichas de poco peso van al final.</p>
       <div className="atlas-fcount">
         <span><b>{pending}</b>pendientes</span>
         <span><b>{later}</b>pospuestos</span>
@@ -54,6 +55,11 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
           {(f.evidence || []).filter((q) => q.quote).map((q, i) => (
             <div key={i} className="ev2">«{q.quote}»</div>
           ))}
+          {f.evidence?.[0]?.senales?.length > 0 && (
+            <ul className="atlas-signals" aria-label="Desglose de señales">
+              {f.evidence[0].senales.map((s, i) => <li key={i}><b>+{s.points}</b> {s.detail}</li>)}
+            </ul>
+          )}
           {f.acceptEffect && <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Al pulsar «{f.acceptLabel}»: {f.acceptEffect}</p>}
           <div className="atlas-actions" style={{ marginTop: 0 }}>
             {LINKS.includes(f.code) && (

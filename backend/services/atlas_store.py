@@ -898,6 +898,9 @@ def undo_change(user, book, change_id):
         sheet.extra = json.dumps(extra, ensure_ascii=False)
         _log(user, book, "config", c.target_id, "undo", None, {"undo_of": c.id})
         db.session.commit()
+        from services import atlas_continuity
+
+        atlas_continuity.sync(user, book)
         return {"undone": c.id, "item": None}
     model = MODELS.get(c.target)
     if model is None:
@@ -1045,6 +1048,9 @@ ACCEPT = {
     "posible_misma_entidad": ("Vincular", "La figura sin nombre pasa a ser otro nombre de la ficha y el Atlas la busca en el texto. Se puede deshacer."),
 }
 SEEN = ("Dar por visto", "Sin consecuencia automática: el aviso sale de la bandeja.")
+SEVERITY_RANK = {"error": 0, "aviso": 1, "sugerencia": 2, "dato": 3}
+CODE_RANK = {"contradiccion_temporal": 0, "continuidad": 0, "posible_misma_entidad": 1, "posible_alias": 1, "semilla_mencionada": 2,
+             "vinculo_nuevo": 3, "posible_relacion": 3, "desaparece": 4, "lugar_sin_base": 4, "posible_causa": 6}
 
 
 def finding_dict(f):
@@ -1127,7 +1133,11 @@ def list_findings(user, book, args):
         q = q.filter_by(status=_choice(status, "finding_status", "el estado"))
     if args.get("code"):
         q = q.filter_by(code=args.get("code"))
-    return [finding_dict(f) for f in q.order_by(AtlasFinding.id).all()]
+    # Parte 2.3: the most useful first — by severity, then by kind of finding (author's rules and contradictions before
+    # proposals, loose connectors last), then by how many quotes back it, then oldest first
+    rows = q.order_by(AtlasFinding.id).all()
+    return [finding_dict(f) for f in sorted(rows, key=lambda f: (SEVERITY_RANK.get(f.severity, 9), CODE_RANK.get(f.code, 5),
+                                                                 -len(f.evidence or []), f.id))]
 
 
 def finding_action(user, book, finding_id, action, data=None):

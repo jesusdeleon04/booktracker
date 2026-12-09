@@ -54,7 +54,8 @@ const raw = {
   tagRelation: (b, id, key) => api.post(`${B(b)}/relations/${id}/tag`, { key }),
   updateRelation: (b, id, body) => api.patch(`${B(b)}/relations/${id}`, body),
   deleteRelation: (b, id) => api.del(`${B(b)}/relations/${id}`),
-  query: (b, body) => api.post(`${B(b)}/query`, body), // a read, though it goes by POST: it does not bump the revision
+  query: (b, body) => api.post(`${B(b)}/query`, body),
+  continuity: (b) => api.get(`${B(b)}/continuity`), // a read, though it goes by POST: it does not bump the revision
   pulse: (b) => api.get(B(b)), // the summary, never shared: to notice a reading finished elsewhere (the background thread)
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
 }
@@ -65,7 +66,7 @@ const CHANGES = ['createEntity', 'updateEntity', 'deleteEntity', 'act', 'addAlia
   'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo', 'addEvidence', 'moveEvidence',
   'unlinkEvidence', 'putConfig', 'tagRelation', 'updateRelation', 'deleteRelation']
 const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes',
-  'writingQuotes', 'table', 'cell', 'config', 'changes']
+  'writingQuotes', 'table', 'cell', 'config', 'changes', 'continuity']
 
 export const atlasApi = { ...raw }
 for (const name of CHANGES) {

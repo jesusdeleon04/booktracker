@@ -316,3 +316,6 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-tm-label { font-family: var(--display); font-size: 13px; fill: var(--text); pointer-events: none; }
 .atlas-tm-value { font-family: var(--mono); font-size: 11px; fill: var(--amber-soft); }
 .atlas-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.atlas-rule.is-off { opacity: 0.6; }
+.atlas-signals { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: 12.5px; color: var(--muted); }
+.atlas-signals b { color: var(--amber-soft); font-family: var(--mono); margin-right: 6px; }

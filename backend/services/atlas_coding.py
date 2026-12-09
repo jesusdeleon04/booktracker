@@ -186,6 +186,10 @@ def put_config(user, book, data):
         a["stages"] = _clean_types(data["stages"], "stage", ())
     if "groups" in data:
         a["groups"] = _clean_groups(user, book, data["groups"])
+    if "rules" in data:  # Parte 2.1: the author's continuity rules (services/atlas_continuity.py)
+        from services import atlas_continuity
+
+        a["rules"] = atlas_continuity.clean_rules(user, book, data["rules"])
     if "relationTags" in data:
         tags = data["relationTags"] or {}
         if not isinstance(tags, dict):
@@ -198,6 +202,10 @@ def put_config(user, book, data):
     sheet.extra = json.dumps(extra, ensure_ascii=False)
     store._log(user, book, "config", sheet.id, "update", {"atlas": before}, {"atlas": a})
     db.session.commit()
+    if "rules" in data or (before.get("rules") != a.get("rules")):
+        from services import atlas_continuity
+
+        atlas_continuity.sync(user, book)  # a rule edited or deleted withdraws the findings it generated
     return get_config(user, book)
 
 

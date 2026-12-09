@@ -545,3 +545,12 @@ def query(user, book):
     from services import atlas_query
 
     return ok(atlas_query.run(user, book, _body()))
+
+
+@bp.get(BASE + "/continuity")
+@_book_route
+def continuity(user, book):
+    """Parte 2.1: each active rule contrasted with the text (coincidences, tensions, prolonged absences)."""
+    from services import atlas_continuity
+
+    return ok({"results": atlas_continuity.check(user, book)})
