@@ -470,3 +470,33 @@ Desviaciones:
 - pytest completo: 495 pasan y 6 se omiten. vitest: 351 de 351. Build correcto.
 
 **Fuera:** los pronombres; reglas sobre relaciones (no solo sobre fichas); orden personalizado de los hallazgos.
+
+## Ajuste: el Atlas en dos bandas junto a la hoja (9 de diciembre de 2026)
+
+Antes, el botón del Atlas abría un solo panel flotante que tapaba la hoja. Ahora:
+
+- **En pantallas anchas (1100 px o más)** el Atlas se acomoda en tres columnas: panel izquierdo, hoja y panel derecho.
+  - La hoja se estrecha y queda centrada en el espacio libre, sin que ningún panel la tape. A 1280 px, con los dos paneles abiertos, la hoja ocupa de 352 a 918 px y los paneles de 16 a 336 y de 934 a 1254.
+  - La transición es suave y se desactiva si el sistema pide reducir el movimiento.
+  - La hoja conserva su aspecto: solo cambian sus márgenes y su ancho.
+- **Paneles:**
+  - Cada panel tiene sus propias pestañas: Capítulo, Fichas, Citas y Notas.
+  - Un botón abre el otro lado («Abrir a la izquierda» / «Abrir a la derecha») y la X cierra cada panel por separado.
+  - El botón del Atlas o Ctrl+Mayús+A abre la última combinación usada; la primera vez, un panel a la derecha.
+  - Los lados abiertos y sus pestañas se recuerdan en este navegador (`bt.atlas.sides`).
+- **Marcar pasajes:** solo el panel principal (el derecho si está abierto) lleva la tira para marcar y los atajos Alt+1…7 y Esc, así que un pasaje se marca una sola vez. Pulsar en un panel no le quita a la hoja el foco ni la selección.
+- **Pantallas estrechas (menos de 1100 px):** un solo panel encima de la hoja, como antes, y la hoja intacta. A 375 px se conserva el cajón inferior.
+- **Modo enfoque:** al entrar no aparece ningún panel. Ctrl+Mayús+A los abre ahí si el autor lo pide, y al salir el diseño vuelve a como estaba.
+
+**Archivos:**
+
+- nuevo: `lib/atlas/sides.js`;
+- cambiados: `components/atlas/AtlasDrawer.jsx` (lado, pestaña controlada, panel principal), `components/atlas/drawer.css` (paneles acoplados y transición de la hoja), `pages/studio/Editor.jsx`.
+
+**Pruebas:**
+
+- Nueva: `bandas.test.jsx` (8). Falla antes del cambio porque `sides.js` no existía.
+- Ajustada: la comprobación de código de `bloqueA.test.jsx`.
+- Resultados: vitest 359 de 359, pytest de atlas 168 correctos, build correcto.
+
+**Fuera:** los paneles no se pueden redimensionar arrastrando (miden 320 px). En los paneles solo están las cuatro pestañas de la máquina (Capítulo, Fichas, Citas y Notas); Buzón y Consultas siguen en la página del Atlas. Esc sigue cerrando el panel principal.

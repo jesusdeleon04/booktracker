@@ -35,8 +35,13 @@ export const CODES = [
  * a new card or milestone (name filled in, editable) anchored to that passage, or a quote / another name for a card that
  * exists. The manuscript is never changed: what is coded is an anchor, the author's, in the history and undoable.
  */
-export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange, onJump, highlight, onHighlight, selection = null, beforeCode }) {
-  const [tab, setTab] = useState('capitulo')
+export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange, onJump, highlight, onHighlight, selection = null, beforeCode,
+  side = 'right', tab: tabProp, onTab, primary = true, docked = false, onOpenOther = null }) {
+  // Two panels can be open at once (one per band beside the sheet): each keeps its own tab; only the primary one carries
+  // the coding strip and the keys (Alt+1…7, Escape), so a selection is coded once.
+  const [ownTab, setOwnTab] = useState('capitulo')
+  const tab = tabProp || ownTab
+  const setTab = (k) => (onTab ? onTab(k) : setOwnTab(k))
   const [data, setData] = useState(null)
   const [cards, setCards] = useState([])
   const [anchored, setAnchored] = useState([])
@@ -62,6 +67,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
     setQuotes({})
   }, [book, writingId, rev])
   useEffect(() => {
+    if (!primary) return undefined
     const onKey = (e) => {
       if (e.key === 'Escape') return code ? setCode(null) : onClose()
       if (e.altKey && selection?.text && /^[1-7]$/.test(e.key)) { // Alt+1…7: code the selection
@@ -71,7 +77,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, selection, code])
+  }, [onClose, selection, code, primary])
   useEffect(() => setCode(null), [selection?.start, selection?.end])
   const loadQuotes = async (id) => {
     setOpen(open === id ? null : id)
@@ -90,14 +96,18 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
   }, [cards, cat, q])
   const notes = cards.filter((e) => ['nota', 'idea', 'sin_asignar'].includes(e.kind) && e.origin !== 'generated_unconfirmed')
   return (
-    <aside className="atlas-drawer" aria-label="Atlas de este libro">
+    <aside className={`atlas-drawer${docked ? ` is-docked is-${side}` : ''}`} aria-label={docked ? `Atlas · panel ${side === 'left' ? 'izquierdo' : 'derecho'}` : 'Atlas de este libro'}
+      data-side={side} onMouseDown={(e) => { if (!e.target.closest('input, textarea, select')) e.preventDefault() }}>
       <div className="atlas-drawer-head">
         <h2>Atlas</h2>
         {book && <Link className="atlas-drawer-link" to={`/estudio/libro/${book}/atlas`}>Abrir el Atlas</Link>}
-        <button type="button" className="atlas-drawer-x" onClick={onClose} aria-label="Cerrar el Atlas"><X size={16} /></button>
+        {onOpenOther && (
+          <button type="button" className="atlas-drawer-btn" onClick={onOpenOther}>{side === 'left' ? 'Abrir a la derecha' : 'Abrir a la izquierda'}</button>
+        )}
+        <button type="button" className="atlas-drawer-x" onClick={onClose} aria-label={docked ? `Cerrar el panel ${side === 'left' ? 'izquierdo' : 'derecho'}` : 'Cerrar el Atlas'}><X size={16} /></button>
       </div>
       {!book && <p className="atlas-drawer-hint">Este escrito no está en ningún libro: el Atlas vive en los libros.</p>}
-      {book && (
+      {book && primary && (
         <CodeStrip book={book} writingId={writingId} selection={selection} code={code} onCode={setCode} cards={cards} beforeCode={beforeCode} anchored={anchored}
           onDone={(text) => { setMsg(text); setCode(null) }} />
       )}

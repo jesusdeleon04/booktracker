@@ -92,8 +92,10 @@ describe('la máquina de escribir intacta', () => {
   it('el Atlas no se abre solo (tampoco en modo enfoque) ni escucha la selección si está cerrado', () => {
     const src = readFileSync(resolve(here, '../../../pages/studio/Editor.jsx'), 'utf8')
     expect(src).toMatch(/const \[atlasOpen, setAtlasOpen\] = useState\(false\)/)
-    expect(src).toMatch(/\{atlasOpen && doc && idRef\.current && \(\s*<AtlasDrawer/)
-    expect(src).toMatch(/if \(!atlasOpen\) \{\s*setAtlasSel\(null\)/)
+    expect(src).toMatch(/const \[focusAtlas, setFocusAtlas\] = useState\(false\)/)
+    expect(src).toMatch(/const atlasShown = focusMode \? focusAtlas : atlasOpen/)
+    expect(src).toMatch(/const atlasVisible = atlasShown && doc && idRef\.current \?/)
+    expect(src).toMatch(/if \(!atlasShown\) \{\s*setAtlasSel\(null\)/)
   })
   it('ninguna regla de estilo del Atlas sale de sus propias clases', () => {
     for (const f of ['atlas.css', 'drawer.css']) {

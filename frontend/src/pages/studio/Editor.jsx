@@ -23,6 +23,7 @@ import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import VerseMargin from '../../components/studio/proof/VerseMargin'
 import AtlasDrawer, { MentionMarks } from '../../components/atlas/AtlasDrawer'
+import { SIDE_TABS, loadSides, room, saveSides, setSide, sheetStyle, useWide, visibleSides } from '../../lib/atlas/sides'
 import { arrival, readReturn, saveReturn } from '../../lib/atlas/jump'
 import VersionsDialog from '../../components/studio/VersionsDialog'
 import ReferencePanel from '../../components/studio/ReferencePanel'
@@ -222,6 +223,16 @@ export default function StudioEditor() {
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
   const [verseMargin, setVerseMargin] = useState(false) // P3: syllable counts at the margin, off until asked for
   const [atlasOpen, setAtlasOpen] = useState(false) // Fase 9: the Atlas drawer, never opened by itself
+  // In focus mode the Atlas stays out of sight unless the writer opens it there; leaving focus restores the layout as it was
+  const [focusAtlas, setFocusAtlas] = useState(false)
+  const [atlasSides, setAtlasSides] = useState(loadSides) // which band (left / right) shows which tab, remembered
+  const wideScreen = useWide()
+  const atlasShown = focusMode ? focusAtlas : atlasOpen
+  const toggleAtlas = useCallback(() => {
+    if (document.documentElement.classList.contains('studio-focusing')) setFocusAtlas((on) => !on)
+    else setAtlasOpen((on) => !on)
+  }, [])
+  useEffect(() => saveSides(atlasSides), [atlasSides])
   const [atlasSel, setAtlasSel] = useState(null) // Bloque A: the passage selected in the sheet, for coding it in the drawer
   const [mentionMarks, setMentionMarks] = useState(null) // optional highlight of the Atlas's mentions (off)
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
@@ -779,7 +790,7 @@ export default function StudioEditor() {
 
   // Bloque A: while the Atlas drawer is open (and only then), it hears what is selected in the sheet
   useEffect(() => {
-    if (!atlasOpen) {
+    if (!atlasShown) {
       setAtlasSel(null)
       return undefined
     }
@@ -793,12 +804,19 @@ export default function StudioEditor() {
     }
     document.addEventListener('selectionchange', look)
     return () => document.removeEventListener('selectionchange', look)
-  }, [atlasOpen, doc?.contentRich])
+  }, [atlasShown, doc?.contentRich])
+
+  // When the sheet narrows or widens for the Atlas bands, the caret and the line guide follow it once it has settled
+  useEffect(() => {
+    const t = setTimeout(() => refreshCaret(), 320)
+    return () => clearTimeout(t)
+  }, [atlasShown, atlasSides.left, atlasSides.right, wideScreen, refreshCaret])
 
   // ── focus mode ──────────────────────────────────────────────────────────
   const toggleFocus = useCallback(async (on) => {
     const next = on ?? !document.documentElement.classList.contains('studio-focusing')
     setFocusMode(next)
+    setFocusAtlas(false)
     document.documentElement.classList.toggle('studio-focusing', next)
     try {
       if (next && !document.fullscreenElement) await document.documentElement.requestFullscreen?.()
@@ -814,6 +832,7 @@ export default function StudioEditor() {
       if (!document.fullscreenElement && document.documentElement.classList.contains('studio-focusing')) {
         document.documentElement.classList.remove('studio-focusing')
         setFocusMode(false)
+        setFocusAtlas(false)
       }
     }
     const onKey = (e) => {
@@ -823,7 +842,7 @@ export default function StudioEditor() {
         saveRef.current()
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault()
-        setAtlasOpen((on) => !on) // Fase 9: the Atlas drawer, only when the writer asks
+        toggleAtlas() // Fase 9: the Atlas, only when the writer asks (in focus mode too)
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
         e.preventDefault()
         setVerseMargin((on) => !on) // P3: the count at the margin, only when the writer asks
@@ -844,7 +863,7 @@ export default function StudioEditor() {
       window.removeEventListener('keydown', onKey)
       document.documentElement.classList.remove('studio-focusing')
     }
-  }, [toggleFocus, writeLocalNow])
+  }, [toggleFocus, writeLocalNow, toggleAtlas])
 
   // ── letters sent from this draft (Tertulia) ────────────────────────────
   const loadSentLetters = useCallback(() => {
@@ -1004,6 +1023,21 @@ export default function StudioEditor() {
 
   const isNew = !idRef.current
   const hideChrome = focusMode
+  // The Atlas in two bands: on a wide screen the sheet narrows to make room (never covered); on a narrow one, one panel
+  const atlasVisible = atlasShown && doc && idRef.current ? visibleSides(atlasSides, wideScreen) : { left: null, right: null }
+  const atlasRoom = room(atlasVisible, wideScreen)
+  const sheetRoom = sheetStyle(atlasVisible, wideScreen)
+  const closeAtlasSide = (side) => {
+    const next = setSide(atlasSides, side, null)
+    if (!wideScreen || (!next.left && !next.right)) {
+      if (focusMode) setFocusAtlas(false)
+      else setAtlasOpen(false)
+      setMentionMarks(null)
+      textRef.current?.focus()
+      return
+    }
+    setAtlasSides(next)
+  }
   const lastWritten = meta.lastWrittenAt
 
   return (
@@ -1159,7 +1193,7 @@ export default function StudioEditor() {
           <button className={`btn btn-ghost btn-icon btn-sm max-sm:hidden ${refOpen ? 'bg-surface-2' : ''}`} onClick={() => setRefOpen(!refOpen)} aria-expanded={refOpen} aria-label={referenceCopy.open} title={referenceCopy.open}>
             <Columns2 size={16} />
           </button>
-          <button className={`btn btn-ghost btn-icon btn-sm ${atlasOpen ? 'bg-surface-2' : ''}`} onClick={() => setAtlasOpen(!atlasOpen)} disabled={!doc} aria-expanded={atlasOpen} aria-label="Atlas de este libro" title="Atlas (Ctrl+Mayús+A)">
+          <button className={`btn btn-ghost btn-icon btn-sm ${atlasShown ? 'bg-surface-2' : ''}`} onClick={toggleAtlas} disabled={!doc} aria-expanded={atlasShown} aria-label="Atlas de este libro" title="Atlas (Ctrl+Mayús+A)">
             <Compass size={16} />
           </button>
           <button
@@ -1180,7 +1214,11 @@ export default function StudioEditor() {
         </div>
       </header>
 
-      <main className={`relative z-10 mx-auto max-w-[880px] px-2 pt-20 pb-40 transition-transform duration-500 sm:px-6 ${(panelOpen || proofOpen) && !refOpen ? 'xl:-translate-x-[170px]' : refOpen && !(panelOpen || proofOpen) ? 'xl:translate-x-[170px]' : ''}`}>
+      <main
+        className={`atlas-room relative z-10 max-w-[880px] px-2 pt-20 pb-40 sm:px-6 ${sheetRoom ? '' : 'mx-auto'} ${sheetRoom ? '' : (panelOpen || proofOpen) && !refOpen ? 'xl:-translate-x-[170px]' : refOpen && !(panelOpen || proofOpen) ? 'xl:translate-x-[170px]' : ''}`}
+        style={sheetRoom}
+        data-atlas-room={sheetRoom ? `${atlasRoom.left}-${atlasRoom.right}` : undefined}
+      >
         <AnimatePresence>
           {notice && (
             <motion.div
@@ -1448,7 +1486,7 @@ export default function StudioEditor() {
                 />
                 {!doc.contentRich && proofOpen && proofFound && proofFound.at === doc.content && <ProofMarks textRef={textRef} text={doc.content} findings={proofFound.data} />}
                 {!doc.contentRich && verseMargin && <VerseMargin textRef={textRef} text={doc.content} />}
-                {!doc.contentRich && atlasOpen && mentionMarks && <MentionMarks textRef={textRef} text={doc.content} mentions={mentionMarks} />}
+                {!doc.contentRich && atlasShown && mentionMarks && <MentionMarks textRef={textRef} text={doc.content} mentions={mentionMarks} />}
                 {!doc.contentRich && doc.content.includes('[[') && (
                   <MediaBlocks content={doc.content} textRef={textRef} measure={measureCaret} lineHeightPx={lineHeightPx} audios={audios} audiosLoaded={audiosLoaded && online} onRelabel={relabel} onRemove={removeMedia} />
                 )}
@@ -1551,39 +1589,44 @@ export default function StudioEditor() {
         />
       )}
       {refOpen && <ReferencePanel bookId={inBook} writingId={idRef.current} onClose={() => setRefOpen(false)} />}
-      {atlasOpen && doc && idRef.current && (
-        <AtlasDrawer
-          bookId={inBook || doc.categoryId}
-          writingId={idRef.current}
-          highlight={!!mentionMarks}
-          onHighlight={(on, list) => setMentionMarks(on ? list : null)}
-          selection={atlasSel}
-          beforeCode={async () => {
-            writeLocalNow()
-            await saveRef.current?.() // what is coded must be in the saved text (anchors point at it)
-          }}
-          onClose={() => {
-            setAtlasOpen(false)
-            setMentionMarks(null)
-            textRef.current?.focus()
-          }}
-          onSelectRange={(start, end) => {
-            const el = textRef.current
-            if (!el) return
-            el.focus()
-            el.setSelectionRange(start, end)
-            const top = measureCaret(el, start)
-            window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY + top - window.innerHeight / 3), behavior: 'auto' })
-            refreshCaret()
-          }}
-          onJump={(writingId, start, end) => {
-            saveReturn({ writingId: idRef.current, caret: caretRef.current.caret, scroll: window.scrollY, path: window.location.pathname })
-            writeLocalNow()
-            saveRef.current()
-            navigate(`${inBook ? `/estudio/libro/${inBook}/escrito` : '/estudio/escrito'}/${writingId}?cita=${start}-${end}`)
-          }}
-        />
-      )}
+      {['left', 'right'].filter((side) => atlasVisible[side]).map((side) => (
+            <AtlasDrawer
+              key={side}
+              side={side}
+              tab={atlasVisible[side]}
+              onTab={(t) => setAtlasSides((x) => setSide(x, side, t))}
+              primary={side === (atlasVisible.right ? 'right' : 'left')}
+              docked={wideScreen}
+              onOpenOther={wideScreen && !atlasSides[side === 'left' ? 'right' : 'left']
+                ? () => setAtlasSides((x) => setSide(x, side === 'left' ? 'right' : 'left', SIDE_TABS.find((t) => t !== atlasVisible[side])))
+                : null}
+              bookId={inBook || doc.categoryId}
+              writingId={idRef.current}
+              highlight={!!mentionMarks}
+              onHighlight={(on, list) => setMentionMarks(on ? list : null)}
+              selection={atlasSel}
+              beforeCode={async () => {
+                writeLocalNow()
+                await saveRef.current?.() // what is coded must be in the saved text (anchors point at it)
+              }}
+              onClose={() => closeAtlasSide(side)}
+              onSelectRange={(start, end) => {
+                const el = textRef.current
+                if (!el) return
+                el.focus()
+                el.setSelectionRange(start, end)
+                const top = measureCaret(el, start)
+                window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY + top - window.innerHeight / 3), behavior: 'auto' })
+                refreshCaret()
+              }}
+              onJump={(writingId, start, end) => {
+                saveReturn({ writingId: idRef.current, caret: caretRef.current.caret, scroll: window.scrollY, path: window.location.pathname })
+                writeLocalNow()
+                saveRef.current()
+                navigate(`${inBook ? `/estudio/libro/${inBook}/escrito` : '/estudio/escrito'}/${writingId}?cita=${start}-${end}`)
+              }}
+            />
+      ))}
       {doc && readReturn() && Number(readReturn().writingId) !== Number(idRef.current) && !focusMode && (
         <button type="button" className="btn btn-sm studio-chrome atlas-return" onClick={() => navigate(`${readReturn().path}?volver=1`)}>
           Volver a donde escribías

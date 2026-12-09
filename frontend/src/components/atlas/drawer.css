@@ -81,3 +81,16 @@
 .wk-atlas small { font-size: 10.5px; color: var(--text-2); }
 .wk-atlas-gone { color: var(--ember, #b3261e); }
 .atlas-drawer-code { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--amber); color: var(--amber-soft); border-radius: 3px; padding: 0 6px; }
+
+/* Two bands beside the sheet (≥1100 px): each panel is docked to its edge, under the machine's bar, and the sheet makes
+   room for it (lib/atlas/sides.js). The sheet's own look does not change: only its column narrows. */
+@media (min-width: 1100px) {
+  .atlas-drawer.is-docked { inset: 5rem auto 1rem auto; width: 320px; max-height: none; border-radius: 14px; align-content: start; }
+  .atlas-drawer.is-docked.is-left { left: 1rem; }
+  .atlas-drawer.is-docked.is-right { right: 1rem; }
+  .atlas-drawer.is-docked .atlas-drawer-head { flex-wrap: wrap; }
+}
+.atlas-room { transition: margin 280ms ease, width 280ms ease, transform 500ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .atlas-room { transition: none; }
+}
