@@ -373,3 +373,49 @@ Desviaciones:
   - Los estados se atribuyen por párrafo, no por sujeto: si otra ficha recuerda en el mismo párrafo, cuenta.
   - Los pronombres no se resuelven.
   - El cruce figura-ficha no lee rasgos más allá de tus notas.
+
+## Bloque A: codificar desde la máquina de escribir, editar en el sitio, menús propios y tabla de cruce (9 de diciembre de 2026)
+
+- **Panel del Atlas en la máquina** (`AtlasDrawer.jsx`, `drawer.css`):
+  - Se abre solo cuando el autor lo pide (botón o Ctrl+Mayús+A); el modo enfoque no lo abre.
+  - Tiene la estética de observatorio propia y acotada a `.atlas-drawer`. A la máquina no le llega ninguna regla: una prueba revisa cada selector de `atlas.css` y `drawer.css`.
+  - Pestañas:
+    - **Capítulo:** fichas nombradas aquí, semillas y resaltado opcional.
+    - **Fichas:** por categoría, con buscador; sus citas saltan al pasaje.
+    - **Citas de este escrito:** las ancladas por el autor.
+    - **Notas.**
+    - Debajo, el buzón ampliado de siempre.
+- **Marcar una selección** (`CodeStrip`):
+  - Con el panel abierto, la hoja (de texto plano o con formato, con las mismas posiciones del texto) le pasa lo seleccionado.
+  - Una tira lo marca como Personaje, Hito, Lugar, Tema, Símbolo, Nota o Cita anclada (también con Alt+1…7).
+  - Se puede crear una ficha o hito nuevo, con el nombre de la selección ya escrito y editable, anclado al pasaje. O asignarlo a una ficha existente como cita o como otro nombre, eligiéndola con buscador.
+  - Antes de marcar se guarda el escrito.
+  - El servidor ancla por las palabras vistas: si las posiciones se movieron unos caracteres, busca la aparición más cercana de esas mismas palabras; si no están en el texto guardado, no ancla nada (409).
+  - El manuscrito no se toca nunca.
+  - Un hito marcado se coloca en la cronología por su cita anclada (`atlas_timeline._milestones`).
+- **Edición en el sitio:**
+  - **Ficha:** nombre, tipo, etapa y etapa de trabajo propia, notas, otros nombres (añadir o quitar), citas ancladas (anclar una mención, pasar a otra ficha, quitar), relaciones (crear, editar, borrar), unir con otra ficha y borrar con confirmación.
+  - **Unir** muestra antes qué se conserva y ahora conserva las notas de la ficha que desaparece, añadidas a las de la que queda. Deshacer las devuelve.
+  - **Relaciones:** en el panel de cada nodo se crean, editan o borran indicando origen, destino, tipo (también los propios), dirección, signo y nota.
+  - **Cronología:** como antes, más los hitos que llegan desde la máquina.
+  - **Historial:** cada cambio con «Deshacer». Ahora también se deshacen las citas (crear, mover, quitar) y los menús.
+- **Menús del libro** (`services/atlas_coding.py`):
+  - Tipos de relación y etapas de trabajo propios, que se pueden añadir, renombrar u ocultar.
+  - Cada uno se apoya en un tipo base de `vocab.json`, que es el que usan el grafo, la cronología, la huella y los hallazgos.
+  - Se guardan como JSON en `studio_books.extra["atlas"]`, una columna que ya existía, así que **no hay migración**.
+  - Una relación con tipo propio conserva su tipo base en `atlas_relations.type`; la etiqueta se guarda en el mismo JSON.
+- **Tabla Fichas × Capítulos** (`GET /table`, `/table/cell`):
+  - En cada cruce, menciones más citas ancladas, con su peso en la fila (barra y número, no solo color).
+  - Totales por fila y por columna, orden por nombre, total o capítulo.
+  - Muestra hasta 60 filas, con «ver más».
+  - Al tocar una celda salen sus citas con enlace al pasaje.
+  - A 375 px se desplaza en horizontal con la primera columna fija.
+- **Pruebas:**
+  - `test_atlas_coding.py` (5; 4 fallaban sin el cambio; la de unir ya pasaba en parte y ahora además exige que no se pierdan las notas y que se deshaga).
+  - `bloqueA.test.jsx` (11; todas fallaban sin el cambio).
+  - Se adaptó `drawer.test.jsx` a las nuevas pestañas.
+  - pytest completo: 485 pasan y 6 se omiten. vitest: 341 de 341. Build correcto.
+- **Fuera de este bloque:**
+  - No hay menú contextual del botón derecho: la tira está en el panel.
+  - Las citas ancladas no se marcan en la hoja.
+  - Reordenar los tipos propios no tiene interfaz de arrastrar.

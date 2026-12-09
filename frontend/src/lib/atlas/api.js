@@ -42,6 +42,18 @@ const raw = {
   resonances: (b, params) => api.get(`${B(b)}/resonances`, params),
   timeline: (b) => api.get(`${B(b)}/timeline`),
   poetry: (b) => api.get(`${B(b)}/poetry`),
+  // Bloque A
+  addEvidence: (b, collection, id, body) => api.post(`${B(b)}/${collection}/${id}/evidence`, body),
+  moveEvidence: (b, id, entityId) => api.post(`${B(b)}/evidence/${id}/move`, { entityId }),
+  unlinkEvidence: (b, id) => api.post(`${B(b)}/orphans/${id}/unlink`),
+  writingQuotes: (b, writingId) => api.get(`${B(b)}/writings/${writingId}/quotes`),
+  table: (b) => api.get(`${B(b)}/table`),
+  cell: (b, entity, writing) => api.get(`${B(b)}/table/cell`, { entity, writing }),
+  config: (b) => api.get(`${B(b)}/config`),
+  putConfig: (b, body) => api.put(`${B(b)}/config`, body),
+  tagRelation: (b, id, key) => api.post(`${B(b)}/relations/${id}/tag`, { key }),
+  updateRelation: (b, id, body) => api.patch(`${B(b)}/relations/${id}`, body),
+  deleteRelation: (b, id) => api.del(`${B(b)}/relations/${id}`),
   pulse: (b) => api.get(B(b)), // the summary, never shared: to notice a reading finished elsewhere (the background thread)
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
 }
@@ -49,8 +61,10 @@ const raw = {
 // Bloque 4: every change bumps the book's shared revision (all the Atlas views reload what they show); the reads views
 // make at the same time share one request.
 const CHANGES = ['createEntity', 'updateEntity', 'deleteEntity', 'act', 'addAlias', 'removeAlias', 'merge', 'inbox', 'createRelation',
-  'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo']
-const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes']
+  'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo', 'addEvidence', 'moveEvidence',
+  'unlinkEvidence', 'putConfig', 'tagRelation', 'updateRelation', 'deleteRelation']
+const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes',
+  'writingQuotes', 'table', 'cell', 'config', 'changes']
 
 export const atlasApi = { ...raw }
 for (const name of CHANGES) {

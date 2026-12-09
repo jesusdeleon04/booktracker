@@ -222,6 +222,7 @@ export default function StudioEditor() {
   const [proofOpen, setProofOpen] = useState(false) // E7: the review, all in this device
   const [verseMargin, setVerseMargin] = useState(false) // P3: syllable counts at the margin, off until asked for
   const [atlasOpen, setAtlasOpen] = useState(false) // Fase 9: the Atlas drawer, never opened by itself
+  const [atlasSel, setAtlasSel] = useState(null) // Bloque A: the passage selected in the sheet, for coding it in the drawer
   const [mentionMarks, setMentionMarks] = useState(null) // optional highlight of the Atlas's mentions (off)
   const [cursor, setCursor] = useState(0) // where the caret is, for the rhymes of that verse
   const [cursorEnd, setCursorEnd] = useState(0) // end of the selection, for its synonyms
@@ -775,6 +776,24 @@ export default function StudioEditor() {
       toast(err.message, { tone: 'error' })
     }
   }
+
+  // Bloque A: while the Atlas drawer is open (and only then), it hears what is selected in the sheet
+  useEffect(() => {
+    if (!atlasOpen) {
+      setAtlasSel(null)
+      return undefined
+    }
+    const look = () => {
+      const el = textRef.current // the plain textarea, or the formatted sheet's handle (same offsets of the plain text)
+      if (!el) return
+      const focused = el.isRich ? el.editor?.view?.hasFocus?.() : document.activeElement === el
+      if (!focused) return
+      const { selectionStart: start, selectionEnd: end } = el
+      setAtlasSel(end > start ? { start, end, text: el.value.slice(start, end) } : null)
+    }
+    document.addEventListener('selectionchange', look)
+    return () => document.removeEventListener('selectionchange', look)
+  }, [atlasOpen, doc?.contentRich])
 
   // ── focus mode ──────────────────────────────────────────────────────────
   const toggleFocus = useCallback(async (on) => {
@@ -1538,6 +1557,11 @@ export default function StudioEditor() {
           writingId={idRef.current}
           highlight={!!mentionMarks}
           onHighlight={(on, list) => setMentionMarks(on ? list : null)}
+          selection={atlasSel}
+          beforeCode={async () => {
+            writeLocalNow()
+            await saveRef.current?.() // what is coded must be in the saved text (anchors point at it)
+          }}
           onClose={() => {
             setAtlasOpen(false)
             setMentionMarks(null)

@@ -23,7 +23,7 @@ Constraints come from:
 A milestone's date written by the author goes in `attrs.fecha` (AAAA, AAAA-MM or AAAA-MM-DD); a pinned
 position in the telling in `attrs.relato` (a number).
 """
-from atlas_models import AtlasEntity, AtlasMention, AtlasOrder
+from atlas_models import AtlasEntity, AtlasEvidence, AtlasMention, AtlasOrder
 from models import db
 from services import atlas_store
 from services.atlas import chronology, reconcile, source
@@ -151,11 +151,17 @@ def _milestones(user_id, book_id, book):
         key = (ch["index"], m.start_pos)
         if m.entity_id not in first or key < first[m.entity_id][0]:
             first[m.entity_id] = (key, ch, m.start_pos, m.end_pos)
+    anchors = {}
+    for ev in (AtlasEvidence.query.filter(AtlasEvidence.book_id == book_id, AtlasEvidence.entity_id.in_([h.id for h in hitos] or [0]),
+                                          AtlasEvidence.writing_id.isnot(None)).order_by(AtlasEvidence.id).all()):
+        anchors.setdefault(ev.entity_id, {"writingId": ev.writing_id, "start": ev.start_pos, "end": ev.end_pos, "quote": ev.quote})
     milestones = []
     for h in hitos:
         attrs = h.attrs or {}
         f = first.get(h.id)
         p = attrs.get("primera") if isinstance(attrs.get("primera"), dict) else None
+        if f is None and not p and h.id in anchors:  # Bloque A: a milestone the author coded on a passage sits there
+            p = anchors[h.id]
         if f is None and p and p.get("writingId") in col:  # a milestone proposed by the reading sits where its sentence is
             ch = col[p["writingId"]]
             if isinstance(p.get("start"), int) and 0 <= p["start"] <= len(ch["text"]):

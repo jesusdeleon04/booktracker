@@ -34,6 +34,7 @@ from services.atlas.text import fold_key
 from services.serializers import iso
 
 MAX_NAME = 200
+NL2 = chr(10) * 2  # a blank line between notes
 MAX_NOTES = 20000
 INBOX_TITLE = 80  # a longer quick note is named after its first line
 MAX_MEDIA = 8
@@ -662,6 +663,11 @@ def merge(user, book, data):
         before["moved"]["mentions"].append([mn.id, mn.entity_id, mn.alias_id])
         mn.entity_id = keep.id
     db.session.flush()
+    # Bloque A: nothing the author wrote is lost — the notes of the merged cards are added to the kept card's notes
+    before["keep"] = {"id": keep.id, "notes": keep.notes}
+    extra = [f"— De «{m.name}»: {m.notes.strip()}" for m in others if (m.notes or "").strip()]
+    if extra:
+        keep.notes = NL2.join([x for x in [(keep.notes or "").strip()] if x] + extra)[:MAX_NOTES]
     for m in others:
         db.session.delete(m)
     keep.version = (keep.version or 1) + 1
@@ -883,6 +889,18 @@ def undo_change(user, book, change_id):
                                                    AtlasChange.action != "undo").all() if x.id not in undone]
     if later:
         raise AtlasError("Solo se puede deshacer el último cambio de esta ficha o relación. Deshaz primero los posteriores.", 409)
+    if c.target == "evidence":  # Bloque A: an anchored quote created, moved or taken away
+        return _undo_evidence(user, book, c)
+    if c.target == "config":
+        sheet = db.session.get(__import__("models").StudioBook, c.target_id)
+        if sheet is None:
+            raise AtlasError("Lo que cambió ya no existe.", 409)
+        extra = json.loads(sheet.extra or "{}")
+        extra["atlas"] = (c.before or {}).get("atlas") or {}
+        sheet.extra = json.dumps(extra, ensure_ascii=False)
+        _log(user, book, "config", c.target_id, "undo", None, {"undo_of": c.id})
+        db.session.commit()
+        return {"undone": c.id, "item": None}
     model = MODELS.get(c.target)
     if model is None:
         raise AtlasError("Ese cambio no se puede deshacer.", 409)
@@ -949,7 +967,34 @@ def undo_change(user, book, change_id):
     return {"undone": c.id, "item": DICT[c.target](row) if row is not None else None}
 
 
+def _undo_evidence(user, book, c):
+    b, a = c.before or {}, c.after or {}
+    ev = db.session.get(AtlasEvidence, c.target_id)
+    if c.action == "create":
+        if ev is not None:
+            db.session.delete(ev)
+    elif c.action == "move":
+        if ev is None:
+            raise AtlasError("Esa cita ya no existe.", 409)
+        ev.entity_id = b.get("entity_id")
+    elif c.action == "unlink":
+        if ev is not None:
+            raise AtlasError("Esa cita ya existe otra vez.", 409)
+        if not b.get("row"):
+            raise AtlasError("Esa cita se quitó antes de que el historial la guardara entera.", 409)
+        _restore(AtlasEvidence, b["row"])
+    else:
+        raise AtlasError("Ese cambio no se puede deshacer.", 409)
+    _log(user, book, "evidence", c.target_id, "undo", None, {"undo_of": c.id})
+    db.session.commit()
+    return {"undone": c.id, "item": None}
+
+
 def _undo_merge(b):
+    if b.get("keep"):
+        kept = db.session.get(AtlasEntity, b["keep"]["id"])
+        if kept is not None:
+            kept.notes = b["keep"]["notes"]
     for snap in b["merged"]:
         _restore(AtlasEntity, snap["row"])
     db.session.flush()

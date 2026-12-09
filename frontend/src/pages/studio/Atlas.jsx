@@ -13,6 +13,7 @@ import '../../components/atlas/atlas.css'
 
 const Views = lazy(() => import('../../components/atlas/Views'))
 const Footprint = lazy(() => import('../../components/atlas/Footprint'))
+const Manage = lazy(() => import('../../components/atlas/ManageViews'))
 
 export const TABS = [
   ['', 'Portada'],
@@ -21,8 +22,11 @@ export const TABS = [
   ['cronologia', 'Cronología'],
   ['resonancias', 'Resonancias'],
   ['huella', 'Huella'],
+  ['tabla', 'Tabla'],
   ['hallazgos', 'Hallazgos'],
   ['huerfanos', 'Huérfanos'],
+  ['historial', 'Historial'],
+  ['ajustes', 'Menús'],
 ]
 const HEADINGS = {
   fichas: ['Fichas', 'Personajes, lugares, temas, notas y símbolos'],
@@ -30,6 +34,9 @@ const HEADINGS = {
   cronologia: ['Cronología', 'El orden del relato y el de la historia'],
   resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
   huella: ['Huella', 'Dónde nace, vuelve y falta cada ficha'],
+  tabla: ['Tabla', 'Fichas por capítulos: cuántas veces y cuánto pesa cada cruce'],
+  historial: ['Historial', 'Cada cambio, y deshacer'],
+  ajustes: ['Menús del libro', 'Tus tipos de relación y etapas de trabajo'],
   hallazgos: ['Hallazgos', 'Posibles contradicciones y pistas'],
   huerfanos: ['Huérfanos', 'Citas que perdieron su pasaje'],
 }
@@ -178,7 +185,7 @@ export default function Atlas() {
             )}
 
             {current && (
-              <EntityCard bookId={bookId} entity={current} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onChanged={load} onClose={() => setParams((p) => (p.delete('ficha'), p))} />
+              <EntityCard bookId={bookId} entity={current} cards={entities} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onChanged={load} onClose={() => setParams((p) => (p.delete('ficha'), p))} />
             )}
 
             {!current && !blocked && vista === '' && (
@@ -240,6 +247,11 @@ export default function Atlas() {
                 await atlasApi.orphan(bookId, o.id, action)
                 setOrphans((l) => l.filter((x) => x.id !== o.id))
               }} />
+            )}
+            {!current && !blocked && ['tabla', 'historial', 'ajustes'].includes(vista) && (
+              <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>
+                <Manage vista={vista} bookId={bookId} names={Object.fromEntries(entities.map((x) => [x.id, x.name]))} onOpen={(e) => byId[e.id] && openCard(byId[e.id])} />
+              </Suspense>
             )}
             {!current && !blocked && vista === 'huella' && (
               <Suspense fallback={<p className="atlas-hint">Abriendo…</p>}>

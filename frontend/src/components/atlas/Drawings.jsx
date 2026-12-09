@@ -3,6 +3,7 @@ import { ARC_COLORS, dualTimelineLayout, forceLayout, personLanesLayout, resonan
 import { label, values } from '../../lib/atlas/vocab'
 import { REL_COLOR, kindLabel } from './Cards'
 import { Method, OriginTag } from './Origin'
+import { RelationForm, RelationRow, useAtlasConfig } from './Editing'
 
 const W = 960
 const GW = 640
@@ -70,7 +71,9 @@ export function GraphDiagnostic({ d }) {
   )
 }
 
-export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, loadQuotes }) {
+export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, loadQuotes, bookId, cards = [] }) {
+  const cfg = useAtlasConfig(bookId)
+  const [relMsg, setRelMsg] = useState('')
   const keep = (row) => layer === 'todo' || (layer === 'gen' ? row.origin === 'generated_unconfirmed' : row.origin !== 'generated_unconfirmed')
   const edgesAll = (graph?.edges || []).filter(keep)
   const nodes = useMemo(() => (graph?.nodes || []).filter((n) => n.degree > 0 || n.mentions > 0).slice(0, 160), [graph])
@@ -254,30 +257,21 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
                   {selQuotes.slice(0, 3).map((q, i) => <blockquote key={i} className="atlas-quote is-small">«{q}»</blockquote>)}
                 </>
               )}
-              {selEdges.map((e) => {
-                const other = byId[e.source === sel ? e.target : e.source]
-                const causal = CAUSAL.includes(e.type)
-                return (
-                  <div key={e.id} className="atlas-rel" style={{ alignItems: 'flex-start' }}>
-                    <span className="atlas-dot" style={{ background: REL_COLOR[e.type] || '#a5a2b6', marginTop: 6 }} />
-                    <div style={{ flex: 1 }}>
-                      {causal ? (e.source === sel ? '→ ' : '← ') : ''}
-                      {other?.name}
-                      <div className="atlas-hint" style={{ margin: 0 }}>{causal ? `Porque: ${e.label || e.type}` : e.label || e.type.replace('_', ' ')}</div>
-                      <div className="atlas-actions" style={{ marginTop: 4 }}>
-                        <Method value={e.method || (e.origin === 'author_written' ? null : 'regla')} />
-                        <OriginTag row={e} />
-                      </div>
-                      {e.origin === 'generated_unconfirmed' && (
-                        <div className="atlas-actions" style={{ marginTop: 6 }}>
-                          <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(e, 'accept')}>Aceptar</button>
-                          <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(e, 'dismiss')}>Descartar</button>
-                        </div>
-                      )}
-                    </div>
+              {selEdges.map((e) => (
+                <div key={e.id}>
+                  <RelationRow bookId={bookId} r={{ ...e, sourceId: e.source, targetId: e.target }} cfg={cfg}
+                    from={byId[e.source]?.name || '?'} to={byId[e.target]?.name || '?'} onDone={setRelMsg} />
+                  <div className="atlas-actions" style={{ marginTop: 2 }}>
+                    <Method value={e.method || (e.origin === 'author_written' ? null : 'regla')} />
+                    {e.origin === 'generated_unconfirmed' && (
+                      <>
+                        <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(e, 'accept')}>Aceptar</button>
+                        <button type="button" className="atlas-btn is-sm" onClick={() => onAct?.(e, 'dismiss')}>Descartar</button>
+                      </>
+                    )}
                   </div>
-                )
-              })}
+                </div>
+              ))}
             </>
           ) : (
             <>
@@ -287,6 +281,13 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
           )}
         </aside>
       </div>
+      {bookId && cards.length > 1 && (
+        <details className="atlas-more">
+          <summary>Nueva relación (origen, destino, tipo, dirección, signo y nota)</summary>
+          <RelationForm bookId={bookId} cards={cards} cfg={cfg} onDone={setRelMsg} />
+        </details>
+      )}
+      {relMsg && <p className="atlas-hint" role="status">{relMsg}</p>}
       {pending && (
         <form className="atlas-inbox-row" style={{ marginTop: 12 }} onSubmit={(e) => {
           e.preventDefault()

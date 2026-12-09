@@ -76,7 +76,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     return (
       <section>
         {toggle}
-        <Constellation graph={data} layer={layer} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
+        <Constellation graph={data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
           onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
           onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
       </section>

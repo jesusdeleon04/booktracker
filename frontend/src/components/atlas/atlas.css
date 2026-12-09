@@ -270,3 +270,32 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-foot-name:hover { color: var(--amber-soft); }
 .atlas-foot td.is-on { background: rgba(224, 178, 90, var(--a, 0.4)); color: #16110a; font-weight: 700; }
 .atlas-foot-sum { text-align: left !important; color: var(--muted); white-space: nowrap; }
+
+/* Bloque A · editing in place, the cross table, the history */
+.atlas-name-edit { width: 100%; background: transparent !important; border: 0 !important; border-bottom: 1px dashed var(--line-strong) !important; padding: 2px 0 !important; color: var(--text); }
+.atlas-name-edit:focus { border-bottom-color: var(--amber) !important; }
+.atlas-dl select { margin-right: 6px; }
+.atlas-more { margin-top: 10px; }
+.atlas-more > summary { cursor: pointer; font-family: var(--mono); font-size: 12px; color: var(--amber-soft); }
+.atlas-rel-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin: 8px 0; }
+.atlas-rel-form label { display: grid; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.atlas-rel-form label.atlas-check, .atlas-tl-form label.atlas-check { display: flex; align-items: center; gap: 6px; }
+.atlas-rel-form select, .atlas-rel-form input:not([type='checkbox']) { flex: 0 1 auto; width: auto; padding: 4px 8px; font-size: 12px; }
+.atlas-rel-type { font-style: normal; color: var(--amber-soft); font-family: var(--mono); font-size: 12px; }
+.atlas-rel .atlas-btn.is-sm { margin-left: 4px; }
+.atlas-merge { display: grid; gap: 8px; margin-top: 6px; }
+.atlas-merge label { display: grid; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.atlas-tl-list > li.is-undone { opacity: 0.55; }
+.atlas-cross { border-collapse: collapse; font-family: var(--mono); font-size: 12px; min-width: 100%; }
+.atlas-cross th, .atlas-cross td { border-bottom: 1px dotted var(--line); padding: 3px 4px; text-align: center; min-width: 3.2rem; }
+.atlas-cross thead button, .atlas-cross tfoot th { background: none; border: 0; color: var(--amber-soft); font-family: var(--mono); }
+.atlas-cross thead button[aria-pressed='true'] { text-decoration: underline; }
+.atlas-cross tbody th, .atlas-cross tfoot th { text-align: left; white-space: nowrap; position: sticky; left: 0; background: rgba(8, 8, 14, 0.95); z-index: 1; }
+.atlas-cross tbody th small { display: block; color: var(--muted); font-size: 10.5px; }
+.atlas-cross td button { display: grid; width: 100%; gap: 1px; background: none; border: 1px solid transparent; border-radius: 3px; padding: 2px 3px; color: var(--text); }
+.atlas-cross td.is-on button:hover, .atlas-cross td.is-sel button { border-color: var(--amber); }
+.atlas-cross-n { font-weight: 700; }
+.atlas-cross-bar { display: block; height: 4px; background: var(--amber); border-radius: 2px; justify-self: start; }
+.atlas-cross-pct { font-size: 10px; color: var(--muted); }
+.atlas-cross-total { color: var(--amber-soft); font-weight: 700; }
+.atlas-quote select, .atlas-rel select { flex: 0 1 auto; width: auto; padding: 2px 6px; font-size: 11.5px; }

@@ -152,12 +152,23 @@ def _evidence(user, book, evidence_id):
     return ev
 
 
-def _anchor(user, writing_id, start, end):
+def _anchor(user, writing_id, start, end, expected=None):
     w = Writing.query.filter_by(id=atlas_store._int(writing_id, "el escrito", allow_none=False), user_id=user.id).first()
     if not w:
         raise atlas_store.AtlasError("Escrito no encontrado.", 404)
     start, end = atlas_store._int(start, "el inicio", allow_none=False), atlas_store._int(end, "el final", allow_none=False)
     text = w.content or ""
+    if expected and text[start:end] != expected:
+        # Bloque A: the writing machine sends the words it saw; the saved text may lag a few characters behind. The nearest
+        # occurrence of exactly those words is the passage; if they are not in the saved text, nothing is anchored.
+        found, at = [], text.find(expected)
+        while at >= 0:
+            found.append(at)
+            at = text.find(expected, at + 1)
+        if not found:
+            raise atlas_store.AtlasError("Ese pasaje aún no está guardado: guarda el escrito y vuelve a marcarlo.", 409)
+        start = min(found, key=lambda x: abs(x - start))
+        end = start + len(expected)
     if not 0 <= start < end <= len(text):
         raise atlas_store.AtlasError("Ese pasaje no está dentro del escrito.")
     if end - start > QUOTE_MAX:
@@ -172,7 +183,7 @@ def add_evidence(user, book, what, row_id, data):
     """The author anchors a card, relation or order to a passage of a writing."""
     row = atlas_store._get(atlas_store.MODELS[what], user, book, row_id, what)
     w, start, end, quote = _anchor(user, atlas_store.pick(data, "writingId", "writing_id"), atlas_store.pick(data, "start"),
-                                   atlas_store.pick(data, "end"))
+                                   atlas_store.pick(data, "end"), atlas_store.pick(data, "quote"))
     ev = AtlasEvidence(user_id=user.id, book_id=book.id, writing_id=w.id, writing_version=w.version or 1, start_pos=start,
                        end_pos=end, quote=quote, origin="author_written", sync_state="ok", **{f"{what}_id": row.id})
     db.session.add(ev)
@@ -193,7 +204,7 @@ def orphan_action(user, book, evidence_id, action, data):
         ev.writing_id, ev.writing_version, ev.start_pos, ev.end_pos, ev.quote, ev.sync_state = w.id, w.version or 1, start, end, quote, "ok"
         ev.item_id = None
     elif action == "unlink":
-        atlas_store._log(user, book, "evidence", ev.id, "unlink", {**before, "quote": ev.quote}, None)
+        atlas_store._log(user, book, "evidence", ev.id, "unlink", {**before, "quote": ev.quote, "row": atlas_store._snapshot(ev)}, None)
         db.session.delete(ev)
         sync_book(user.id, book.id)
         db.session.commit()

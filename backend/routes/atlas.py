@@ -474,3 +474,63 @@ def poetry(user, book):
     from services import atlas_graph
 
     return ok(atlas_graph.poetry_payload(user.id, book.id))
+
+
+# ── Bloque A: coding from the writing machine, the cross table and the book's own menus ──
+
+
+@bp.post(BASE + "/evidence/<int:evidence_id>/move")
+@_book_route
+def move_evidence(user, book, evidence_id):
+    from services import atlas_coding
+
+    return ok(atlas_coding.move_evidence(user, book, evidence_id, _body()))
+
+
+@bp.get(BASE + "/writings/<int:writing_id>/quotes")
+@_book_route
+def writing_quotes(user, book, writing_id):
+    from services import atlas_coding
+
+    return ok({"quotes": atlas_coding.writing_quotes(user, book, writing_id)})
+
+
+@bp.get(BASE + "/table")
+@_book_route
+def cross_table(user, book):
+    from services import atlas_coding
+
+    return ok(atlas_coding.cross_table(user, book))
+
+
+@bp.get(BASE + "/table/cell")
+@_book_route
+def table_cell(user, book):
+    from services import atlas_coding
+
+    return ok(atlas_coding.cell_quotes(user, book, request.args.get("entity"), store._int(request.args.get("writing"), "el escrito", allow_none=False)))
+
+
+@bp.get(BASE + "/config")
+@_book_route
+def get_config(user, book):
+    from services import atlas_coding
+
+    return ok(atlas_coding.get_config(user, book))
+
+
+@bp.put(BASE + "/config")
+@_book_route
+def put_config(user, book):
+    from services import atlas_coding
+
+    return ok(atlas_coding.put_config(user, book, _body()))
+
+
+@bp.post(BASE + "/relations/<int:relation_id>/tag")
+@_book_route
+def tag_relation(user, book, relation_id):
+    from services import atlas_coding
+
+    store._get(store.MODELS["relation"], user, book, relation_id, "relation")
+    return ok(atlas_coding.tag_relation(user, book, relation_id, _body().get("key")))

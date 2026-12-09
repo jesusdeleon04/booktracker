@@ -1,32 +1,51 @@
 import { useAtlasRevision } from '../../lib/atlas/revision'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { X } from 'lucide-react'
 import { atlasApi } from '../../lib/atlas/api'
 import { OriginTag } from './Origin'
 import QuickNote, { shortNote } from './QuickNote'
+import { CATEGORIES } from '../../lib/atlas/sky'
 import { scanSummary } from '../../lib/atlas/scan'
 import './drawer.css'
 
 const TABS = [
-  ['capitulo', 'Este capítulo'],
-  ['semillas', 'Semillas'],
-  ['buscar', 'Buscar'],
+  ['capitulo', 'Capítulo'],
+  ['fichas', 'Fichas'],
+  ['citas', 'Citas'],
+  ['notas', 'Notas'],
+]
+
+// Bloque A · coding a selection, ATLAS.ti-style: each code is a kind of card of the Atlas (or a quote for an existing one).
+export const CODES = [
+  ['personaje', 'Personaje', '1'],
+  ['hito', 'Hito', '2'],
+  ['lugar', 'Lugar', '3'],
+  ['tema', 'Tema', '4'],
+  ['simbolo', 'Símbolo', '5'],
+  ['nota', 'Nota', '6'],
+  ['cita', 'Cita anclada', '7'],
 ]
 
 /**
- * The Atlas beside the writing machine (Fase 9), with the pattern of ReferencePanel: it never opens by itself
- * (a discreet button or Ctrl+Mayús+A). Three tabs: the cards this chapter names, the book's seeds, and a search
- * whose quotes jump to their place — in this writing (the passage is selected) or in another one (the way back
- * is kept). A quick inbox at the bottom. Read only: it never touches the text.
+ * The Atlas beside the writing machine (Fase 9, Bloque A). It never opens by itself (a discreet button or Ctrl+Mayús+A),
+ * nor in focus mode unless the writer asks. Its own night look (drawer.css, .atlas-drawer): nothing of it reaches the
+ * machine. Four tabs: the cards this chapter names, every card (by category, with a search), the quotes anchored in this
+ * writing (they jump to their passage), and the notes. With a selection in the text, a strip codes it with one touch:
+ * a new card or milestone (name filled in, editable) anchored to that passage, or a quote / another name for a card that
+ * exists. The manuscript is never changed: what is coded is an anchor, the author's, in the history and undoable.
  */
-export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange, onJump, highlight, onHighlight }) {
+export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange, onJump, highlight, onHighlight, selection = null, beforeCode }) {
   const [tab, setTab] = useState('capitulo')
   const [data, setData] = useState(null)
+  const [cards, setCards] = useState([])
+  const [anchored, setAnchored] = useState([])
   const [q, setQ] = useState('')
-  const [found, setFound] = useState([])
+  const [cat, setCat] = useState('')
+  const [open, setOpen] = useState(null)
   const [quotes, setQuotes] = useState({})
   const [msg, setMsg] = useState('')
+  const [code, setCode] = useState(null) // the code being applied to the selection
   const rev = useAtlasRevision(bookId) // a change in the Atlas (another tab too) refreshes the drawer
   useEffect(() => {
     let live = true
@@ -35,42 +54,58 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
       live = false
     }
   }, [writingId, bookId, rev])
+  const book = data?.bookId || bookId
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    if (!book) return
+    atlasApi.entities(book).then((d) => setCards(d?.entities || [])).catch(() => setCards([]))
+    atlasApi.writingQuotes?.(book, writingId).then((d) => setAnchored(d?.quotes || [])).catch(() => setAnchored([]))
+    setQuotes({})
+  }, [book, writingId, rev])
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') return code ? setCode(null) : onClose()
+      if (e.altKey && selection?.text && /^[1-7]$/.test(e.key)) { // Alt+1…7: code the selection
+        e.preventDefault()
+        setCode(CODES[Number(e.key) - 1][0])
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  const book = data?.bookId || bookId
-  const search = async (e) => {
-    e.preventDefault()
-    if (!book || !q.trim()) return
-    const res = await atlasApi.entities(book, { q }).catch(() => ({ entities: [] }))
-    setFound(res.entities || [])
-  }
+  }, [onClose, selection, code])
+  useEffect(() => setCode(null), [selection?.start, selection?.end])
   const loadQuotes = async (id) => {
+    setOpen(open === id ? null : id)
     if (quotes[id]) return
-    const res = await atlasApi.evidence(book, 'entities', id).catch(() => ({ evidence: [] }))
-    setQuotes((m) => ({ ...m, [id]: res.evidence || [] }))
+    const [ev, seen] = await Promise.all([
+      atlasApi.evidence(book, 'entities', id).catch(() => ({ evidence: [] })),
+      (atlasApi.quotes?.(book, id) || Promise.resolve({ quotes: [] })).catch(() => ({ quotes: [] })),
+    ])
+    setQuotes((m) => ({ ...m, [id]: [...(ev.evidence || []), ...(seen.quotes || []).map((x) => ({ ...x, mention: true }))] }))
   }
   const go = (qt) => (Number(qt.writingId) === Number(writingId) ? onSelectRange?.(qt.start, qt.end) : onJump?.(qt.writingId, qt.start, qt.end))
+  const shown = useMemo(() => {
+    const kinds = CATEGORIES.find((c) => c.key === cat)?.kinds
+    const f = q.trim().toLowerCase()
+    return cards.filter((e) => (!kinds || kinds.includes(e.kind)) && (!f || e.name.toLowerCase().includes(f) || (e.aliases || []).some((a) => a.form.toLowerCase().includes(f))))
+  }, [cards, cat, q])
+  const notes = cards.filter((e) => ['nota', 'idea', 'sin_asignar'].includes(e.kind) && e.origin !== 'generated_unconfirmed')
   return (
-    <aside className="studio-chrome atlas-drawer" aria-label="Atlas de este libro">
-      <div className="flex items-center gap-2">
-        <h2 className="mr-auto font-display text-2xl">Atlas</h2>
-        {book && (
-          <Link className="text-xs underline" to={`/estudio/libro/${book}/atlas`}>
-            Abrir el Atlas
-          </Link>
-        )}
-        <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Cerrar el Atlas">
-          <X size={16} />
-        </button>
+    <aside className="atlas-drawer" aria-label="Atlas de este libro">
+      <div className="atlas-drawer-head">
+        <h2>Atlas</h2>
+        {book && <Link className="atlas-drawer-link" to={`/estudio/libro/${book}/atlas`}>Abrir el Atlas</Link>}
+        <button type="button" className="atlas-drawer-x" onClick={onClose} aria-label="Cerrar el Atlas"><X size={16} /></button>
       </div>
-      {!book && <p className="text-sm text-ink-2">Este escrito no está en ningún libro: el Atlas vive en los libros.</p>}
+      {!book && <p className="atlas-drawer-hint">Este escrito no está en ningún libro: el Atlas vive en los libros.</p>}
+      {book && (
+        <CodeStrip book={book} writingId={writingId} selection={selection} code={code} onCode={setCode} cards={cards} beforeCode={beforeCode}
+          onDone={(text) => { setMsg(text); setCode(null) }} />
+      )}
+      <p className="atlas-drawer-hint" role="status" aria-live="polite">{msg}</p>
       <div role="tablist" aria-label="Atlas" className="atlas-drawer-tabs">
         {TABS.map(([k, t]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {t}
+            {t}{k === 'citas' && anchored.length ? ` · ${anchored.length}` : ''}
           </button>
         ))}
       </div>
@@ -80,49 +115,73 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
             <label className="atlas-drawer-check">
               <input type="checkbox" checked={!!highlight} onChange={(e) => onHighlight?.(e.target.checked, data?.mentions || [])} /> Resaltar menciones en la hoja
             </label>
-            {data && data.entities.length === 0 && <p className="text-sm text-ink-2">El Atlas no ha encontrado fichas en este capítulo (o aún no ha leído el libro).</p>}
+            {data && data.entities.length === 0 && <p className="atlas-drawer-hint">El Atlas no ha encontrado fichas en este capítulo (o aún no ha leído el libro).</p>}
             {(data?.entities || []).map((e) => (
               <article key={e.id} className="atlas-drawer-item">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <button type="button" className="font-display text-lg" onClick={() => onSelectRange?.(e.first.start, e.first.end)}>
-                    {e.name}
-                  </button>
-                  <span className="text-xs text-ink-2">{e.count}×</span>
+                <div className="atlas-drawer-row">
+                  <button type="button" className="atlas-drawer-name" onClick={() => onSelectRange?.(e.first.start, e.first.end)}>{e.name}</button>
+                  <span className="atlas-drawer-meta">{e.count}×</span>
                   <OriginTag row={e} />
                 </div>
                 {e.first?.quote && <p className="atlas-drawer-quote">{e.first.quote}</p>}
               </article>
             ))}
-          </>
-        )}
-        {tab === 'semillas' && (
-          <>
-            {(data?.seeds || []).length === 0 && <p className="text-sm text-ink-2">No hay semillas sembradas en este libro.</p>}
+            {(data?.seeds || []).length > 0 && <p className="atlas-drawer-sec">Semillas del libro</p>}
             {(data?.seeds || []).map((s) => (
               <p key={s.id} className="atlas-drawer-item">
-                <span className="font-display text-lg">{s.name}</span> <span className="text-xs text-ink-2">{s.here ? 'aparece en este capítulo' : 'aún no aparece aquí'}</span>
+                <span className="atlas-drawer-name">{s.name}</span> <span className="atlas-drawer-meta">{s.here ? 'aparece aquí' : 'aún no aparece aquí'}</span>
               </p>
             ))}
           </>
         )}
-        {tab === 'buscar' && (
+        {tab === 'fichas' && (
           <>
-            <form className="flex gap-2" onSubmit={search}>
-              <input className="field min-w-0 flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un nombre, un lugar…" aria-label="Buscar en el Atlas" />
-              <button type="submit" className="btn btn-sm">Buscar</button>
-            </form>
-            {found.map((e) => (
+            <input className="atlas-drawer-field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar una ficha…" aria-label="Buscar una ficha" />
+            <div className="atlas-drawer-cats" role="group" aria-label="Categoría">
+              <button type="button" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>
+              {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
+                <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => setCat(c.key)}>{c.title}</button>
+              ))}
+            </div>
+            {shown.length === 0 && <p className="atlas-drawer-hint">Ninguna ficha aquí.</p>}
+            {shown.slice(0, 80).map((e) => (
               <article key={e.id} className="atlas-drawer-item">
-                <button type="button" className="font-display text-lg" onClick={() => loadQuotes(e.id)} aria-expanded={!!quotes[e.id]}>
-                  {e.name}
-                </button>{' '}
-                <OriginTag row={e} />
-                {(quotes[e.id] || []).map((qt) => (
-                  <button key={qt.id} type="button" className="atlas-drawer-quote is-link" disabled={!qt.writingId} onClick={() => go(qt)}>
-                    {qt.quote}
+                <div className="atlas-drawer-row">
+                  <button type="button" className="atlas-drawer-name" onClick={() => loadQuotes(e.id)} aria-expanded={open === e.id}>{e.name}</button>
+                  <span className="atlas-drawer-meta">{e.presence?.mentions ?? 0}×</span>
+                  <OriginTag row={e} />
+                </div>
+                {open === e.id && (quotes[e.id] || []).slice(0, 8).map((qt, i) => (
+                  <button key={i} type="button" className="atlas-drawer-quote is-link" disabled={!qt.writingId} onClick={() => go(qt)}>
+                    {qt.mention ? '' : '⚓ '}{qt.quote}
                   </button>
                 ))}
-                {quotes[e.id] && quotes[e.id].length === 0 && <p className="text-xs text-ink-2">Sin citas.</p>}
+                {open === e.id && quotes[e.id] && quotes[e.id].length === 0 && <p className="atlas-drawer-hint">Sin citas.</p>}
+              </article>
+            ))}
+          </>
+        )}
+        {tab === 'citas' && (
+          <>
+            {anchored.length === 0 && <p className="atlas-drawer-hint">Aún no has anclado citas en este escrito. Selecciona un pasaje y márcalo.</p>}
+            {anchored.map((qt) => (
+              <article key={qt.id} className="atlas-drawer-item">
+                <div className="atlas-drawer-row">
+                  <span className="atlas-drawer-name">{qt.entity?.name || 'sin ficha'}</span>
+                  {qt.syncLabel && <span className="atlas-drawer-meta">{qt.syncLabel}</span>}
+                </div>
+                <button type="button" className="atlas-drawer-quote is-link" onClick={() => onSelectRange?.(qt.start, qt.end)}>{qt.quote}</button>
+              </article>
+            ))}
+          </>
+        )}
+        {tab === 'notas' && (
+          <>
+            {notes.length === 0 && <p className="atlas-drawer-hint">Sin notas todavía.</p>}
+            {notes.map((n) => (
+              <article key={n.id} className="atlas-drawer-item">
+                <span className="atlas-drawer-name">{n.name}</span>
+                {n.notes && <p className="atlas-drawer-quote">{shortNote(n.notes)}</p>}
               </article>
             ))}
           </>
@@ -138,8 +197,77 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
           setMsg(`${scanSummary(shortNote(text), saved?.scan)} Espera en el buzón del Atlas.`)
         }}
       />
-      <p className="text-xs text-ink-2" role="status" aria-live="polite">{msg}</p>
     </aside>
+  )
+}
+
+/** The strip that codes the selected passage (Bloque A). Nothing shows without a selection. */
+export function CodeStrip({ book, writingId, selection, code, onCode, cards = [], beforeCode, onDone }) {
+  const [name, setName] = useState('')
+  const [target, setTarget] = useState('')
+  const [find, setFind] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    setName((selection?.text || '').trim().slice(0, 120))
+    setTarget('')
+    setErr('')
+  }, [selection?.text, code])
+  if (!selection?.text?.trim()) return <p className="atlas-drawer-hint">Selecciona un pasaje en la hoja para marcarlo (Alt+1…7).</p>
+  if (selection.rich) return <p className="atlas-drawer-hint">La marca de pasajes funciona en la hoja de texto sin formato.</p>
+  const anchor = { writingId, start: selection.start, end: selection.end, quote: selection.text }
+  const matches = cards.filter((e) => !find.trim() || e.name.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 30)
+  const run = async (fn, text) => {
+    setBusy(true)
+    setErr('')
+    try {
+      await beforeCode?.()
+      await fn()
+      onDone?.(text)
+    } catch (e) {
+      setErr(e?.message || 'No se pudo marcar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const create = (kind) => run(async () => {
+    const e = await atlasApi.createEntity(book, { name: name.trim(), kind })
+    await atlasApi.addEvidence(book, 'entities', e.id, anchor)
+  }, `«${name.trim()}» creada como ${CODES.find((c) => c[0] === kind)?.[1].toLowerCase()} y anclada a este pasaje.`)
+  const quoteFor = (id) => run(() => atlasApi.addEvidence(book, 'entities', id, anchor), `Cita anclada a «${cards.find((c) => c.id === Number(id))?.name}».`)
+  const aliasFor = (id) => run(() => atlasApi.addAlias(book, id, selection.text.trim()), `«${selection.text.trim()}» es ahora otro nombre de «${cards.find((c) => c.id === Number(id))?.name}».`)
+  return (
+    <section className="atlas-code" aria-label="Marcar la selección">
+      <p className="atlas-drawer-quote">«{selection.text.length > 140 ? `${selection.text.slice(0, 139)}…` : selection.text}»</p>
+      <div className="atlas-code-bar" role="group" aria-label="Marcar como">
+        {CODES.map(([k, t, n]) => (
+          <button key={k} type="button" aria-pressed={code === k} onClick={() => onCode(code === k ? null : k)} title={`Alt+${n}`}>{t}</button>
+        ))}
+      </div>
+      {code && (
+        <div className="atlas-code-form">
+          {code !== 'cita' && (
+            <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(code) }}>
+              <label>Nueva ficha <input className="atlas-drawer-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Nombre de la ficha nueva" /></label>
+              <button type="submit" className="atlas-drawer-btn is-primary" disabled={busy || !name.trim()}>Crear y anclar</button>
+            </form>
+          )}
+          <div className="atlas-code-assign">
+            <span className="atlas-drawer-sec">{code === 'cita' ? 'Anclar a una ficha' : 'O asignar a una ficha que existe'}</span>
+            <input className="atlas-drawer-field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Buscar ficha…" aria-label="Buscar la ficha" />
+            <select className="atlas-drawer-field" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Ficha">
+              <option value="">Elige una ficha…</option>
+              {matches.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+            <div className="atlas-drawer-row">
+              <button type="button" className="atlas-drawer-btn" disabled={busy || !target} onClick={() => quoteFor(target)}>Como cita</button>
+              <button type="button" className="atlas-drawer-btn" disabled={busy || !target || selection.text.length > 200} onClick={() => aliasFor(target)}>Como otro nombre</button>
+            </div>
+          </div>
+          {err && <p className="atlas-drawer-err" role="alert">{err}</p>}
+        </div>
+      )}
+    </section>
   )
 }
 
