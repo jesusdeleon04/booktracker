@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { MemoryRouter } from 'react-router'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import OutlineTree from '../../components/studio/book/OutlineTree'
 import OutlineBoard, { columnsOf } from '../../components/studio/book/OutlineBoard'
 import MenuButton from '../../components/studio/book/MenuButton'
 import { withKeys } from '../outline'
+import { studioApi } from '../studio'
 
 vi.mock('../supabase', () => ({ supabase: null }))
 afterEach(cleanup)
@@ -14,7 +15,7 @@ afterEach(cleanup)
 const w = (id, extra = {}) => ({ id: 100 + id, kind: 'writing', writingId: id, included: true, title: `E${id}`, words: 10, status: 'draft', children: [], ...extra })
 const start = () => withKeys([{ id: 1, kind: 'section', title: 'Parte I', included: true, children: [w(1), w(2)] }, w(3)])
 
-function Harness({ board = false, unplaced = [], onTree = () => {}, announce = () => {} }) {
+function Harness({ inBook = false, board = false, unplaced = [], onTree = () => {}, announce = () => {} }) {
   const [tree, setTree] = useState(start)
   const [collapsed, setCollapsed] = useState(new Set())
   const [sel, setSel] = useState(null)
@@ -24,6 +25,7 @@ function Harness({ board = false, unplaced = [], onTree = () => {}, announce = (
     return n
   })
   const props = { tree, change, selectedKey: sel, onSelect: setSel, unplaced, announce }
+  if (inBook) return <MemoryRouter initialEntries={['/estudio/libro/5']}><Routes><Route path="/estudio/libro/:categoryId" element={<OutlineTree {...props} collapsed={collapsed} setCollapsed={setCollapsed} />} /></Routes></MemoryRouter>
   return <MemoryRouter>{board ? <OutlineBoard {...props} /> : <OutlineTree {...props} collapsed={collapsed} setCollapsed={setCollapsed} />}</MemoryRouter>
 }
 
@@ -151,5 +153,19 @@ describe('E6 · the chapters of a book in reading order', () => {
     }
     expect(readingOrder(sheet).map((c) => [c.writingId, c.itemId, c.parent])).toEqual([[10, 2, 'Parte I'], [11, 3, ''], [12, null, '']])
     expect(readingOrder({ items: null, chapters: [{ writingId: 5, title: 'A' }] }).map((c) => c.writingId)).toEqual([5])
+  })
+})
+
+describe('«Añadir parte»', () => {
+  it('leaves the new part with a first writing inside, ready to open', async () => {
+    const create = vi.spyOn(studioApi, 'create').mockResolvedValue({ id: 77, title: 'Capítulo nuevo', status: 'draft' })
+    const announce = vi.fn()
+    let last = null
+    render(<Harness inBook announce={announce} onTree={(t) => (last = t)} />)
+    fireEvent.click(screen.getByText('Añadir parte'))
+    await waitFor(() => expect(titles()).toEqual(['Parte I', 'E1', 'E2', 'E3', 'Capítulo nuevo']))
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ bookId: 5, title: 'Capítulo nuevo' }))
+    const part = last.find((n) => n.kind === 'section' && n.title === 'Parte 2')
+    expect(part.children.map((n) => n.writingId)).toEqual([77]) // a real writing inside the new part
   })
 })

@@ -214,6 +214,8 @@ export const studio = {
 export const look = {
   open: 'Personalizar',
   title: (name) => `Personalizar la portada de «${name}»`,
+  bookName: 'Nombre del libro',
+  nameEmpty: 'El libro necesita un nombre.',
   color: 'Color del lomo',
   colorCustom: 'Elegir otro color',
   colorName: (hex) => `Color ${hex}`,
@@ -545,6 +547,7 @@ export const studioBook = {
   addChapterIn: 'Añadir capítulo dentro',
   newPart: (n) => `Parte ${n}`,
   newChapter: 'Capítulo nuevo',
+  partWithChapter: (t) => `Parte añadida, con «${t}» dentro para escribir.`,
   rename: 'Renombrar',
   renameLabel: (t) => `Nombre de «${t}»`,
   remove: 'Quitar del índice',

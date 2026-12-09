@@ -7,6 +7,8 @@ import {
   addPiece, addSection, ancestors, dropPlace, find, flatten, indent, levelName, moveStep, moveTo, outdent, place, remove, update, where,
 } from '../../../lib/outline'
 import { studioBook as copy } from '../../../lib/copy'
+import { studioApi } from '../../../lib/studio'
+import { useStudio } from '../../../store/useStudio'
 import { AtlasDots } from '../../atlas/WorkshopAtlas'
 
 const titleOf = (n) => n.title || (n.kind === 'section' ? copy.untitledPart : n.kind === 'matter' ? copy.matter[n.matterKind] || copy.levels.matter : copy.untitled)
@@ -24,6 +26,7 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
   const [over, setOver] = useState(null) // pointer: { rowKey, zone, ok, key }
   const [renaming, setRenaming] = useState(null)
   const navigate = useNavigate()
+  const upsertWriting = useStudio((s) => s.upsertWriting)
   const { categoryId: bookId } = useParams()
   const chapterUrl = (wid) => (bookId ? `/estudio/libro/${bookId}/escrito/${wid}` : `/estudio/escrito/${wid}`)
   const scroller = useRef(null)
@@ -140,12 +143,22 @@ export default function OutlineTree({ tree, change, collapsed, setCollapsed, sel
     },
   })
 
-  const addPart = () => {
+  // A part is a container: it also gets its first, empty writing, so it exists as a writing in every view and opens in the editor.
+  const addPart = async () => {
     const parts = tree.filter((n) => n.kind === 'section').length
     const [next, key] = addSection(tree, copy.newPart(parts + 1))
     change(() => next)
     setRenaming(key)
     onSelect(key)
+    if (!bookId) return
+    try {
+      const w = await studioApi.create({ title: copy.newChapter, content: '', bookId: Number(bookId), clientKey: `part-${bookId}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` })
+      upsertWriting(w)
+      change((t) => place(t, { writingId: w.id, title: w.title, words: 0, status: w.status || 'draft', excerpt: '' }, find(t, key) ? key : null))
+      announce(copy.partWithChapter(copy.newChapter))
+    } catch (err) {
+      announce(err?.message || copy.cannot)
+    }
   }
 
   const fold = (key) =>

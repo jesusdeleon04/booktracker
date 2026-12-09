@@ -20,6 +20,7 @@ export default function BookLook({ open, onClose, bookId }) {
   const loadImages = useStudio((s) => s.loadImages)
   const addImage = useStudio((s) => s.addImage)
   const setBookLook = useStudio((s) => s.setBookLook)
+  const updateCategory = useStudio((s) => s.updateCategory)
   const toast = useStore((s) => s.toast)
 
   const book = category && { ...category, ...extra, color: category.color }
@@ -32,6 +33,7 @@ export default function BookLook({ open, onClose, bookId }) {
   useEffect(() => {
     if (!open || !category) return
     setDraft({
+      name: category.name,
       color: category.color,
       text: extra?.look?.text || 'auto',
       crop: { x: extra?.look?.crop?.x ?? 0.5, y: extra?.look?.crop?.y ?? 0.5 },
@@ -68,7 +70,7 @@ export default function BookLook({ open, onClose, bookId }) {
   }
 
   const reset = () =>
-    setDraft({ color: defaultColor || draft.color, text: 'auto', crop: { x: 0.5, y: 0.5 }, image: null, reset: true })
+    setDraft({ name: draft.name, color: defaultColor || draft.color, text: 'auto', crop: { x: 0.5, y: 0.5 }, image: null, reset: true })
 
   const save = async () => {
     const was = { color: category.color, text: extra?.look?.text || 'auto', x: extra?.look?.crop?.x ?? 0.5, y: extra?.look?.crop?.y ?? 0.5, image: extra?.cover?.id || null }
@@ -80,9 +82,13 @@ export default function BookLook({ open, onClose, bookId }) {
       if (draft.crop.x !== was.x || draft.crop.y !== was.y) body.crop = draft.crop
       if ((draft.image?.id || null) !== was.image) body.coverImageId = draft.image?.id || null
     }
-    if (Object.keys(body).length === 0) return onClose()
+    const name = draft.name.trim()
+    const renamed = name && name !== category.name
+    if (!name) return toast(copy.nameEmpty, { tone: 'error' })
+    if (Object.keys(body).length === 0 && !renamed) return onClose()
     setBusy(true)
-    const res = await setBookLook(bookId, body)
+    const named = renamed ? await updateCategory(bookId, { name }) : true
+    const res = named && Object.keys(body).length ? await setBookLook(bookId, body) : named
     setBusy(false)
     if (res) {
       toast(copy.saved, { tone: 'success' })
@@ -119,6 +125,10 @@ export default function BookLook({ open, onClose, bookId }) {
         </div>
 
         <div className="min-w-0 space-y-5">
+          <label className="block">
+            <span className="kicker mb-2 block">{copy.bookName}</span>
+            <input className="field w-full" value={draft.name} maxLength={120} onChange={(e) => patch({ name: e.target.value })} />
+          </label>
           <fieldset>
             <legend className="kicker mb-2">{copy.color}</legend>
             <div className="flex flex-wrap items-center gap-2">

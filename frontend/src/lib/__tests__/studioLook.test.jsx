@@ -61,6 +61,27 @@ describe('«Personalizar» the cover of a book', () => {
     expect(useStudio.getState().categories[0].color).toBe('#5E8C7A') // the same data the shelf and the manager read
   })
 
+  it('renames the book from the same dialog', async () => {
+    const upd = vi.spyOn(studioApi, 'updateCategory').mockResolvedValue({ id: 1, name: 'Versos' })
+    const set = vi.spyOn(studioApi, 'setLook')
+    open()
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByLabelText('Nombre del libro'), { target: { value: '  Versos ' } })
+    fireEvent.click(screen.getByText('Guardar'))
+    await waitFor(() => expect(upd).toHaveBeenCalledWith(1, { name: 'Versos' }))
+    expect(set).not.toHaveBeenCalled()
+    expect(useStudio.getState().categories[0].name).toBe('Versos')
+  })
+
+  it('does not save a book without a name', async () => {
+    const upd = vi.spyOn(studioApi, 'updateCategory')
+    open()
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByLabelText('Nombre del libro'), { target: { value: ' ' } })
+    fireEvent.click(screen.getByText('Guardar'))
+    expect(upd).not.toHaveBeenCalled()
+  })
+
   it('does not call the server when nothing changed', async () => {
     const set = vi.spyOn(studioApi, 'setLook')
     const onClose = vi.fn()
