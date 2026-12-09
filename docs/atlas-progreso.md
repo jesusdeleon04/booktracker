@@ -534,3 +534,66 @@ Antes, el botón del Atlas abría un solo panel flotante que tapaba la hoja. Aho
 - Mini-corpus con precisión y cobertura.
 - Cuenta del cajón de la máquina, que aún muestra menciones y no lugares.
 - Vitest y revisión en pantalla.
+
+## Bloque C (C1–C3, C8, C10): completo (9 de diciembre de 2026)
+
+La sección anterior describe el motor (commit `6ce6ea7`). Aquí se cierra el bloque con las pantallas, la cuenta del panel, el corpus de prueba y las pruebas.
+
+### Qué cambió
+
+| | Estado | Dónde se ve |
+|---|---|---|
+| C1 Linaje | hecho | Pestaña **Linaje**: árbol por generaciones (lista a 375 px, ordenada por generación) y filtro por familia o grupo. Cada vínculo se muestra con su inversa leída desde el otro lado, su base (cita del texto, propuesta o decisión tuya) y sus acciones (Aceptar, Descartar, cambiar el tipo, Borrar), además de la creación a mano. Al abrir a una persona aparecen sus derivados con la cadena de premisas, calculados en ese momento y sin guardar. |
+| C2 Causas | hecho | Pestaña **«¿Por qué?»**: causas hacia atrás y consecuencias hacia delante, cada paso con su cita y su conector. Muestra aparte lo explícito y lo inferido (cadena con su confianza), las raíces, los finales y el camino más largo, y permite marcar un bucle a propósito. |
+| C3 Tiempo | hecho | **Cronología**: el origen de cada restricción («por causa», «por parentesco», «por edades», «por marca del texto», «decisión tuya»); las derivadas, que ni se guardan ni se fijan solas; las marcas de edad, estación, día, ciclo y duración; las disyunciones con su aviso; y en los hitos sin ancla, qué dato los colocaría. |
+| C8 Cuentas | hecho | El panel del Atlas en la máquina de escribir ya cuenta lugares (menciones + citas ancladas, cada lugar una vez), como la ficha, la Huella, la Tabla y el Peso. Antes contaba solo menciones. Una forma cercana a una ficha tuya se propone para vincular, no como ficha nueva. |
+| C10 Bases | hecho | Tres insignias que no se confunden (texto, forma y color distintos): «Dato del texto», «Regla · inferencia» y «Decisión tuya». Están en Hallazgos (cita, premisas con su origen, regla con su confianza), Linaje, «¿Por qué?» y Cronología. Lo aceptado o descartado se deshace en Historial. |
+
+### Corpus de prueba
+
+Corpus sintético etiquetado a mano: `services/atlas/corpus.py`, con los resultados en `corpus_c.json`. Las cifras se muestran junto a cada vista. Incluye a propósito casos que las reglas no ven (pronombres, «como» causal, dos personajes antes de un posesivo) y casos que las engañan.
+
+| Método | Acertó / propuso | Precisión | Encontró / casos | Cobertura |
+|---|---|---|---|---|
+| Parentescos (regla + heurística) | 9 / 9 | 100 % | 9 / 11 | 82 % |
+| Causas (en la frase + entre frases seguidas) | 4 / 7 | 57 % | 4 / 6 | 67 % |
+| · conector dentro de la frase | 3 / 4 | 75 % | — | — |
+| · conector entre frases seguidas | 1 / 3 | 33 % | — | — |
+| Marcas de tiempo | 12 / 13 | 92 % | 12 / 13 | 92 % |
+
+La lectura de causas entre frases seguidas es la más débil:
+- «Fia llegó tarde. Elías estaba solo. Por eso Ana se quedó.» se lee como Elías → Ana.
+- «Por eso, dijo Nilo, …» toma al que habla como efecto.
+
+Por eso esas causas van con una confianza de 0,55 y siempre como propuesta.
+
+### Pruebas nuevas
+
+Todas fallaban sin el cambio:
+
+- `tests/test_atlas_bloquec.py` (13):
+  - lectura de parentescos;
+  - reglas de linaje;
+  - derivados sin guardar;
+  - tipos propios;
+  - causas entre frases y «¿Por qué?»;
+  - ciclos y bucles;
+  - efecto antes que causa;
+  - marcas de tiempo;
+  - restricciones derivadas con su origen;
+  - vincular antes que duplicar;
+  - barrido de soberanía (sin cita no hay hallazgo, lo fijado no cambia, lo descartado no vuelve, lo derivado no se guarda);
+  - corpus al día;
+  - coherencia del panel con las demás vistas.
+- `lib/atlas/__tests__/bloquec.test.jsx` (6): Linaje, lista en el móvil, «¿Por qué?», bases en la bandeja y orígenes en la cronología.
+
+### Desviaciones
+
+- Los subtipos de parentesco y de causa viven en `relationTags` (los menús del Bloque A), no en una columna nueva. La CHECK de `atlas_relations.type` en Postgres exigiría una migración.
+- Los bucles causales intencionales viven en `causalLoops`, en los mismos menús.
+- No hace falta ninguna migración.
+
+### Fuera de este bloque
+
+- C4 (estados y atributos por sujeto), C5 (lugares), C6 (pronombres y epítetos), C7 (corpus grande con medidas por género) y C9 (diferencias entre tramos). Los datos de C1–C3 quedan listos para ellos: subtipos por clave, premisas con id de relación y restricciones derivadas con origen.
+- Mejorar la lectura de causas entre frases (ignorar verbos de habla, exigir la misma frase sujeto).

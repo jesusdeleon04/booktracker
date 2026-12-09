@@ -78,7 +78,7 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
       )}
       {tree && tree.people.length > 0 && phone && (
         <ul className="atlas-tree-list" aria-label="Linaje en lista">
-          {tree.people.map((p) => (
+          {[...tree.people].sort((x, y) => x.generation - y.generation || x.name.localeCompare(y.name)).map((p) => (
             <li key={p.id}>
               <button type="button" className="atlas-tree-person" aria-pressed={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
                 <b>{p.name}</b> <small>generación {p.generation + 1}</small>
