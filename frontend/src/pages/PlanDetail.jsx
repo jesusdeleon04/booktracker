@@ -78,6 +78,7 @@ export default function PlanDetail() {
               {plan.title}
             </h1>
             <p className="mt-3 max-w-2xl text-ink-2">{plan.blurb}</p>
+            {plan.reason && <p className="font-hand mt-3 text-[21px] leading-tight text-accent">{plan.reason}</p>}
             <p className="kicker mt-6">{copy.progress(plan.inLibrary, plan.items.length)}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {complete ? (
@@ -117,10 +118,16 @@ export default function PlanDetail() {
                 <div className="min-w-0 flex-1">
                   <p className="font-display text-xl leading-tight md:text-2xl">{w.title}</p>
                   <p className="mt-0.5 text-sm text-ink-2">
-                    {w.author} · {copy.year(w.year)}
+                    {w.author}{w.year ? ` · ${copy.year(w.year)}` : ''}
                     {w.pageCount ? ` · ${w.pageCount} págs.` : ''}
                   </p>
                   <p className="font-hand mt-2 text-[19px] leading-[1.2] text-ink">{w.note}</p>
+                  {w.reason && <p className="mt-1 text-xs text-accent">{w.reason}</p>}
+                  {w.startHere && (
+                    <span className="chip mt-3 mr-2 h-7 px-2.5 text-xs" style={{ borderColor: plan.color }}>
+                      {copy.startHere}
+                    </span>
+                  )}
                   {w.bookId && (
                     <Link to={`/libro/${w.bookId}`} className="chip mt-3 h-7 gap-1 px-2.5 text-xs">
                       <Check size={12} /> {copy.status[w.status] || copy.status.want}

@@ -1,4 +1,7 @@
 """Planes lectores: recorridos curados que se agregan completos a la biblioteca."""
+import threading
+import time
+
 from flask import Blueprint, request
 
 from models import Book, Shelf, ShelfItem, db
@@ -39,24 +42,78 @@ def _progress(user_id, plan):
     return {"inLibrary": have, "read": read}
 
 
+def _signals(taste):
+    return bool(taste.signal_count or taste.onboarding_genres or taste.favorite_authors)
+
+
+_mine = {}  # user id -> (time, signature, {key: plan}); a snapshot keeps a plan stable while it is open
+_mine_lock = threading.Lock()
+_MINE_TTL = 3 * 3600
+
+
+def _personal(user, taste, fresh=False):
+    """The reader's own plans. Kept for a while so that adding one adds what was shown."""
+    sig = (taste.signal_count, tuple(taste.top_genres(3)), tuple(taste.top_themes(2)))
+    now = time.time()
+    with _mine_lock:
+        hit = _mine.get(user.id)
+        if hit and not fresh and now - hit[0] < _MINE_TTL and hit[1] == sig:
+            return hit[2]
+    plans = {p["key"]: p for p in reading_plans.generate(taste)} if _signals(taste) else {}
+    if plans:  # an empty answer (sources down) is not kept
+        with _mine_lock:
+            _mine[user.id] = (now, sig, plans)
+    return plans
+
+
+@bp.get("/api/plans/personal")
+def personal_plans():
+    user = current_user()
+    plans = _personal(user, load_taste(), fresh=request.args.get("fresh") == "1")
+    return ok({"plans": [reading_plans.public_summary(p) | _progress_of(user.id, p) for p in plans.values()]})
+
+
+def _progress_of(user_id, plan):
+    owned = [_owned(user_id, w, w) for w in plan["works"]]
+    return {"inLibrary": sum(1 for b in owned if b), "read": sum(1 for b in owned if b and b.status == "read")}
+
+
 @bp.get("/api/plans")
 def list_plans():
     user = current_user()
-    out = []
-    for item in reading_plans.ranked(load_taste()):
+    taste = load_taste()
+    items = reading_plans.ranked(taste)
+    for item in items:
         item.update(_progress(user.id, reading_plans.PLAN_BY_KEY[item["key"]]))
-        out.append(item)
-    return ok({"plans": out})
+    owned = {i["key"]: (i["inLibrary"], i["read"]) for i in items}
+    items = reading_plans.personalize(items, taste, owned)
+    if not _signals(taste):  # nobody to personalise for yet
+        for i in items:
+            i["matched"], i["reason"] = False, None
+    return ok({"plans": items, "personal": _signals(taste)})
+
+
+def _plan_works(key, user, taste):
+    """(plan, works, catalog data per work) for a curated plan or one of the reader's own."""
+    if key.startswith("para-ti."):
+        plan = _personal(user, taste).get(key)
+        if not plan:
+            return None, [], []
+        return plan, plan["works"], [dict(w) for w in plan["works"]]
+    plan = reading_plans.PLAN_BY_KEY.get(key)
+    if not plan:
+        return None, [], []
+    works = reading_plans.works_of(plan)
+    return plan, works, reading_plans.resolve_many(works, _lang())
 
 
 @bp.get("/api/plans/<key>")
 def get_plan(key):
-    plan = reading_plans.PLAN_BY_KEY.get(key)
+    user = current_user()
+    taste = load_taste()
+    plan, works, resolved = _plan_works(key, user, taste)
     if not plan:
         return fail("No encontramos este plan.", 404)
-    user = current_user()
-    works = reading_plans.works_of(plan)
-    resolved = reading_plans.resolve_many(works, _lang())
     shelf = Shelf.query.filter_by(user_id=user.id, name=plan["title"]).first()
     items = []
     for work, info in zip(works, resolved):
@@ -67,8 +124,28 @@ def get_plan(key):
             "pageCount": (info or {}).get("pageCount"),
             "bookId": book.id if book else None,
             "status": book.status if book else None,
+            "_info": info,
         })
-    out = reading_plans.summary(plan)
+    if plan.get("personal"):  # made for this reader: every book already carries its own reason
+        first = next((i for i, it in enumerate(items) if not it["bookId"]), None)
+        for idx, it in enumerate(items):
+            it["reason"], it["startHere"] = None, idx == first
+            it.pop("_info", None)
+        out = reading_plans.public_summary(plan)
+        out["reason"] = "Hecho a partir de tu perfil de lectura."
+    else:
+        personal = _signals(taste)
+        start = reading_plans.start_here(items, taste) if personal else None
+        liked = reading_plans._liked_author_names(plan, taste) if personal else []
+        for idx, it in enumerate(items):
+            it["reason"] = reading_plans.work_reason(it, taste, liked) if personal and not it["bookId"] else None
+            it["startHere"] = idx == start
+        for it in items:
+            for k in ("_info", "_score", "_comps"):
+                it.pop(k, None)
+        score, reasons = reading_plans.fit(plan, taste) if personal else (0, [])
+        out = reading_plans.summary(plan)
+        out["reason"] = reasons[0] if reasons else None
     out.update(items=items, shelfId=shelf.id if shelf else None,
                inLibrary=sum(1 for i in items if i["bookId"]), read=sum(1 for i in items if i["status"] == "read"))
     return ok(out)
@@ -77,12 +154,10 @@ def get_plan(key):
 @bp.post("/api/plans/<key>/add")
 def add_plan(key):
     """One list with the plan's name, and every work in it. Books already in the library are kept as they are."""
-    plan = reading_plans.PLAN_BY_KEY.get(key)
+    user = current_user()
+    plan, works, resolved = _plan_works(key, user, load_taste())
     if not plan:
         return fail("No encontramos este plan.", 404)
-    user = current_user()
-    works = reading_plans.works_of(plan)
-    resolved = reading_plans.resolve_many(works, _lang())
 
     shelf = Shelf.query.filter_by(user_id=user.id, name=plan["title"]).first()
     created_shelf = shelf is None

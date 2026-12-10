@@ -110,3 +110,66 @@ def test_a_work_the_catalog_does_not_know_is_still_added(client, monkeypatch):
     res = body(client.post("/api/plans/filosofia-primeros-pasos/add"), 201)
     assert res["added"] == len(reading_plans.PLAN_BY_KEY["filosofia-primeros-pasos"]["works"])
     assert client.post("/api/plans/nada/add").status_code == 404
+
+
+def test_plans_match_the_reader_and_the_rest_are_just_other_routes(client):
+    nothing = body(client.get("/api/plans"))
+    assert nothing["personal"] is False and not any(p["matched"] for p in nothing["plans"])
+    # A romance and catholic-fiction reader: Greene is in the catholic plan, and the genre is romance.
+    client.post("/api/books", json={"book": {"title": "Orgullo y prejuicio", "authors": ["Jane Austen"],
+                                             "categories": ["Love stories", "Romance"], "genres": ["romance"]},
+                                   "status": "read", "rating": 5})
+    got = body(client.get("/api/plans"))
+    assert got["personal"] is True
+    first = got["plans"][0]
+    assert first["key"] == "amores-de-novela" and first["matched"] and "Jane Austen" in first["reason"]
+    far = next(p for p in got["plans"] if p["key"] == "ciencia-para-curiosos")
+    assert far["matched"] is False
+
+
+def test_a_finished_plan_gives_way_and_the_detail_says_where_to_start(client):
+    client.post("/api/books", json={"book": {"title": "Nosotros", "authors": ["Yevgueni Zamiatin"], "genres": ["distopia"],
+                                             "categories": ["Dystopias"]}, "status": "read", "rating": 5})
+    d = body(client.get("/api/plans/distopias"))
+    assert d["reason"]
+    starts = [i for i in d["items"] if i["startHere"]]
+    assert len(starts) == 1 and starts[0]["bookId"] is None  # never one you already have
+    # read everything: the plan stops being recommended
+    for t, a, *_ in reading_plans.PLAN_BY_KEY["distopias"]["works"]:
+        client.post("/api/books", json={"book": {"title": t, "authors": [a]}, "status": "read"})
+    got = body(client.get("/api/plans"))["plans"]
+    done = next(p for p in got if p["key"] == "distopias")
+    assert done["matched"] is False and done["reason"] == "Ya lo leíste completo."
+    assert got[-1]["key"] == "distopias" or done["fit"] < got[0]["fit"]
+
+
+def _fake_explore(monkeypatch):
+    from services import recommender
+
+    def item(n, pages):
+        return {"id": f"ol:{n}", "title": f"Libro {n}", "authors": [f"Autora {n}"], "pageCount": pages, "year": 1990 + n,
+                "coverUrl": "https://c/x.jpg", "reasons": [f"Porque te gusta el tema {n}."], "score": 1.0 - n / 100}
+
+    monkeypatch.setattr(recommender, "explore", lambda kind, key, taste, page=1: [item(n, 500 - n * 40) for n in range(6)])
+    monkeypatch.setattr(recommender, "_unexpected", lambda taste, seed: [])
+    monkeypatch.setattr(recommender, "_authors", lambda taste, n=2: [])
+
+
+def test_plans_are_made_from_the_readers_profile_and_can_be_added(client, monkeypatch):
+    _fake_explore(monkeypatch)
+    assert body(client.get("/api/plans/personal"))["plans"] == []  # nothing known: nothing invented
+    client.post("/api/books", json={"book": {"title": "Orgullo y prejuicio", "authors": ["Jane Austen"],
+                                             "categories": ["Romance"], "genres": ["romance"]}, "status": "read", "rating": 5})
+    mine = body(client.get("/api/plans/personal"))["plans"]
+    assert mine and all(p["personal"] and p["key"].startswith("para-ti.") for p in mine)
+    assert mine[0]["title"] == "Tu ruta de romance"
+    key = mine[0]["key"]
+    d = body(client.get(f"/api/plans/{key}"))
+    pages = [i["pageCount"] for i in d["items"]]
+    assert pages == sorted(pages) and d["items"][0]["startHere"] and d["items"][0]["note"].startswith("Porque")
+    res = body(client.post(f"/api/plans/{key}/add"), 201)
+    assert res["added"] == len(d["items"])
+    assert len(plan_list(client, "Tu ruta de romance")["bookIds"]) == len(d["items"])
+    # after adding, the same plan still opens and shows what you have
+    again = body(client.get(f"/api/plans/{key}"))
+    assert again["inLibrary"] == len(d["items"])

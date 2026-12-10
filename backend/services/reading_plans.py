@@ -12,8 +12,8 @@ import threading
 import time
 
 from . import catalog
-from .taxonomy import genre_label, theme_label
-from .text import fold, same_author
+from .taxonomy import PURPOSES, genre_label, theme_label
+from .text import author_key, fold, same_author
 
 PLANS = [
     {
@@ -308,35 +308,114 @@ def summary(plan):
 
 # ─── affinity (shares the recommender's Taste) ───────────────────────────────
 
+MATCH_MIN = 0.25  # below this a plan is not "for you", it is just another route
 
-def _affinity(plan, taste):
+
+def _liked_author_names(plan, taste):
+    """Authors of the plan the reader already reads or loves."""
+    favs = list(taste.favorite_authors or [])
+    out = []
+    for work in plan["works"]:
+        name = work[1]
+        key = author_key(name)
+        liked = taste.author_w.get(key, 0) > 0 or any(same_author(name, f) for f in favs)
+        if liked and name not in out:
+            out.append(name)
+    return out
+
+
+def _parts(plan, taste):
     gmax = max([v for v in taste.genre_w.values() if v > 0] or [1.0])
     tmax = max([v for v in taste.theme_w.values() if v > 0] or [1.0])
     g = sum(max(0.0, taste.genre_w.get(k, 0.0)) / gmax for k in plan["genres"]) / len(plan["genres"])
     t = sum(max(0.0, taste.theme_w.get(k, 0.0)) / tmax for k in plan["themes"]) / len(plan["themes"])
-    return 0.6 * g + 0.4 * t
+    chosen = [k for k in plan["genres"] if k in (taste.onboarding_genres or [])]
+    purpose = [p for p in (taste.purposes or []) if p in PURPOSES and (
+        set(plan["genres"]) & set(PURPOSES[p]["genres"]) or set(plan["themes"]) & set(PURPOSES[p]["themes"]))]
+    return g, t, chosen, purpose
 
 
-def _reason(plan, taste):
-    liked_genres = [k for k in plan["genres"] if taste.genre_w.get(k, 0) > 0]
-    liked_themes = [k for k in plan["themes"] if taste.theme_w.get(k, 0) > 0]
+def fit(plan, taste):
+    """How much a plan matches this reader, in [0, 1], and the human reasons why."""
+    g, t, chosen, purpose = _parts(plan, taste)
+    authors = _liked_author_names(plan, taste)
+    score = (0.38 * g + 0.17 * t + 0.25 * min(1.0, len(authors) / 2)
+             + 0.12 * min(1.0, len(chosen)) + 0.08 * min(1.0, len(purpose)))
+    reasons = []
+    if authors:
+        who = authors[0] if len(authors) == 1 else f"{authors[0]} y {authors[1]}"
+        reasons.append(f"Incluye a {who}, de tus autores.")
+    liked_genres = [k for k in plan["genres"] if taste.genre_w.get(k, 0) > 0 or k in chosen]
     if liked_genres:
-        return f"Encaja con tu gusto por {genre_label(liked_genres[0]).lower()}."
-    if liked_themes:
-        return f"Explora {theme_label(liked_themes[0]).lower()}, un tema que te interesa."
-    return None
+        reasons.append(f"Encaja con tu gusto por {genre_label(liked_genres[0]).lower()}.")
+    liked_themes = [k for k in plan["themes"] if taste.theme_w.get(k, 0) > 0]
+    if liked_themes and not liked_genres:
+        reasons.append(f"Explora {theme_label(liked_themes[0]).lower()}, un tema que te interesa.")
+    if purpose and not reasons:
+        verb = {"pensar": "pensar", "sentir": "sentir", "aprender": "aprender", "escapar": "escapar"}[purpose[0]]
+        reasons.append(f"Pensado para {verb}, lo que buscas en un libro.")
+    return score, reasons
 
 
 def ranked(taste):
-    """Plans in the reader's order of affinity (the written order if nothing is known yet)."""
-    scored = [(_affinity(p, taste), -i, p) for i, p in enumerate(PLANS)]
-    scored.sort(key=lambda x: (-x[0], -x[1]))
+    """Plans with their fit for this reader, best first (written order breaks ties)."""
     out = []
-    for s, _, p in scored:
+    for i, p in enumerate(PLANS):
+        score, reasons = fit(p, taste)
         item = summary(p)
-        item["reason"] = _reason(p, taste) if s > 0 else None
+        item.update(fit=round(score, 3), matched=score >= MATCH_MIN, reason=reasons[0] if reasons else None,
+                    order=i)
         out.append(item)
+    out.sort(key=lambda x: (-x["fit"], x["order"]))
     return out
+
+
+def personalize(items, taste, owned):
+    """Finished or nearly finished plans give way; `owned` maps plan key -> (have, read)."""
+    for item in items:
+        have, read = owned.get(item["key"], (0, 0))
+        if read >= item["count"] > 0:
+            item["fit"] *= 0.2
+            item["matched"] = False
+            item["reason"] = "Ya lo leíste completo."
+        elif have:
+            item["fit"] += 0.05
+    items.sort(key=lambda x: (-x["fit"], x["order"]))
+    return items
+
+
+def start_here(items, taste):
+    """Where to begin: the unowned work that best fits this reader (the recommender's own scorer)."""
+    from . import recommender
+
+    best, best_score = None, None
+    for idx, w in enumerate(items):
+        if w.get("bookId") or not w.get("_info"):
+            continue
+        try:
+            score, comps = recommender.score_book(w["_info"], taste)
+        except Exception:
+            continue
+        w["_score"] = score
+        w["_comps"] = comps
+        if best_score is None or score > best_score:
+            best, best_score = idx, score
+    return best
+
+
+def work_reason(work, taste, plan_authors_liked):
+    info = work.get("_info")
+    if work["author"] in plan_authors_liked:
+        return f"De {work['author']}, que ya lees."
+    if not info or "_comps" not in work:
+        return None
+    from . import recommender
+
+    try:
+        reasons = recommender.explain(info, work["_comps"], taste)
+    except Exception:
+        return None
+    return reasons[0] if reasons and "perfil de lectura" not in reasons[0] else None
 
 
 # ─── resolving a work against the real catalog ───────────────────────────────
@@ -385,3 +464,82 @@ def resolve(work, lang="es"):
 def resolve_many(works, lang="es"):
     results = catalog.run_parallel([(resolve, (w, lang), {}) for w in works])
     return list(results)
+
+
+# ─── plans made for one reader ───────────────────────────────────────────────
+# Nothing here is written by hand: the books come from the same catalog search
+# and the same scorer as the Discover shelves, so every plan follows the reader's
+# genres, themes, authors and what they already have. Each is put in reading
+# order, from the shortest to the longest, and carries the reason for every book.
+
+PERSONAL_SIZE = 8
+_EMOJI = {"genre": "📖", "theme": "🧭", "step": "🪜", "author": "✍️"}
+
+
+def _slug(text):
+    return fold(text).replace(" ", "-")
+
+
+def _order(items):
+    """A reading path: the shortest first, so the plan is easy to start."""
+    middle = sorted(i["pageCount"] for i in items if i.get("pageCount"))
+    default = middle[len(middle) // 2] if middle else 300
+    return sorted(items, key=lambda i: (i.get("pageCount") or default, -(i.get("score") or 0)))
+
+
+def _readable(item):
+    """Drop books in a language the reader does not use (the catalog tags most of them)."""
+    lang = (item.get("language") or "").lower()[:3]
+    return not lang or lang in ("es", "spa", "en", "eng", "mul")
+
+
+def _personal_plan(key, kind, title, blurb, color, items):
+    items = _order([i for i in items if _readable(i)][:PERSONAL_SIZE])
+    works = []
+    for it in items:
+        works.append({**it, "author": (it.get("authors") or [""])[0], "note": (it.get("reasons") or [""])[0],
+                      "year": it.get("year") or 0})
+    return {"key": key, "title": title, "emoji": _EMOJI[kind], "color": color, "blurb": blurb, "personal": True,
+            "count": len(works), "genres": [], "themes": [], "authors": [w["author"] for w in works[:3]],
+            "works": works}
+
+
+def generate(taste):
+    """Up to four plans built from this reader's profile (empty while nothing is known)."""
+    from . import recommender
+    from .taxonomy import GENRE_BY_KEY
+
+    plans = []
+    for g in taste.top_genres(2):
+        if g not in GENRE_BY_KEY:
+            continue
+        items = recommender.explore("genre", g, taste)
+        label = genre_label(g).lower()
+        if len(items) >= 4:
+            plans.append(_personal_plan(
+                f"para-ti.genero.{g}", "genre", f"Tu ruta de {label}",
+                f"Libros de {label} que aún no tienes, escogidos por lo que has leído y valorado, del más breve al más extenso.",
+                GENRE_BY_KEY[g]["colors"][1], items))
+    for t in taste.top_themes(1):
+        items = recommender.explore("theme", t, taste)
+        if len(items) >= 4:
+            plans.append(_personal_plan(
+                f"para-ti.tema.{t}", "theme", f"Un viaje por {theme_label(t).lower()}",
+                f"Uno de los temas que más vuelve en tus lecturas, visto desde obras distintas.", "#4B6A7A", items))
+    items = recommender._unexpected(taste, 0)
+    if len(items) >= 4:
+        plans.append(_personal_plan(
+            "para-ti.paso", "step", "Un paso más allá",
+            "Géneros vecinos a los tuyos, con temas que ya te atraen: para ampliar el mapa sin perderte.", "#7A6B3A", items))
+    authors = recommender._authors(taste, 1)
+    if authors:
+        items = recommender._by_author(authors[0], taste)
+        if len(items) >= 4:
+            plans.append(_personal_plan(
+                f"para-ti.autor.{_slug(authors[0])}", "author", f"Más de {authors[0]}",
+                f"Obras de {authors[0]} que todavía no están en tu biblioteca.", "#6B4A5B", items))
+    return plans
+
+
+def public_summary(plan):
+    return {k: plan[k] for k in ("key", "title", "emoji", "color", "blurb", "count", "authors")} | {"personal": True}
