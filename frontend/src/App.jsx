@@ -30,6 +30,7 @@ const Discover = lazy(() => import('./pages/Discover'))
 const Feed = lazy(() => import('./pages/Feed'))
 const Explore = lazy(() => import('./pages/Explore'))
 const ListDetail = lazy(() => import('./pages/ListDetail'))
+const PlanDetail = lazy(() => import('./pages/PlanDetail'))
 const Stats = lazy(() => import('./pages/Stats'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
@@ -166,6 +167,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="descubrir" element={<Discover />} />
+          <Route path="descubrir/plan/:key" element={<PlanDetail />} />
           <Route path="explorar/:kind/:key" element={<Explore />} />
           <Route path="biblioteca" element={<Library />} />
           <Route path="biblioteca/listas/:id" element={<ListDetail />} />

@@ -149,6 +149,26 @@ export const books = {
 /* Recomendaciones y descubrimiento                                    */
 /* ------------------------------------------------------------------ */
 
+export const plans = {
+  kicker: 'Planes lectores',
+  title: 'Recorridos para leer en orden',
+  sub: 'Un tema, unas cuantas obras bien elegidas y un orden pensado. Agrega el plan entero a tu biblioteca y ve a tu ritmo.',
+  progress: (have, total) => (have === 0 ? `${total} libros` : `${have} de ${total} ya en tu biblioteca`),
+  back: 'Descubrir',
+  add: 'Agregar el plan completo',
+  adding: 'Agregando…',
+  complete: 'Ya tienes todo el plan',
+  seeList: 'Ver mi lista',
+  addedToast: (title, added, kept) =>
+    kept
+      ? `«${title}» está en tu biblioteca: ${added} ${added === 1 ? 'libro nuevo' : 'libros nuevos'} y ${kept} que ya tenías.`
+      : `«${title}» está en tu biblioteca: ${added} libros por leer.`,
+  hint: 'Se crea una lista con el nombre del plan y cada libro entra como «Quiero leerlo». Lo que ya tienes no se toca.',
+  loadFailed: 'No hemos podido cargar este plan ahora. Prueba de nuevo en un rato.',
+  status: { read: 'Leído', reading: 'Leyendo', want: 'En tu biblioteca' },
+  year: (y) => (y < 0 ? `${-y} a. C.` : String(y)),
+}
+
 export const discover = {
   kicker: 'Entre lectores',
   profileKicker: (archetype) => `Según tu perfil · ${archetype}`,

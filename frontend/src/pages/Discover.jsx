@@ -11,6 +11,7 @@ import { PageTitle, SectionHead } from '../components/ui/Bits'
 import StringLights from '../components/ui/StringLights'
 import { authorsLine } from '../lib/format'
 import { discover as copy } from '../lib/copy'
+import PlansStrip from '../components/plans/PlansStrip'
 import ShareBookButton from '../components/social/ShareBookButton'
 import { useImpression } from '../hooks/useSignals'
 import { bookKey, trackBook } from '../lib/signals'
@@ -179,6 +180,7 @@ function GenreAndThemeIndex() {
 export default function Discover() {
   const { plan, seed, signals, reload } = useDiscoverPlan()
   const insights = useStore((s) => s.insights)
+  const libraryVersion = useStore((s) => s.libraryVersion)
 
   return (
     <div>
@@ -218,6 +220,8 @@ export default function Discover() {
       )}
 
       <MoodStrip />
+
+      <PlansStrip version={libraryVersion} />
 
       {plan && plan.slice(2).map((s) => <DiscoverSection key={`${s.key}-${seed}`} section={s} seed={seed} />)}
 
