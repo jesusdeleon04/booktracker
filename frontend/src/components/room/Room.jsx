@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ROOM_IMG, polyBox, roomCopy, roomGroups, thumbStyle } from '../../lib/room'
+import './room.css'
+
+const WIDE = '(min-width: 720px)'
+
+function useWide() {
+  const query = () => (typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(WIDE).matches)
+  const [wide, setWide] = useState(query)
+  useEffect(() => {
+    if (!window.matchMedia) return undefined
+    const mq = window.matchMedia(WIDE)
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide
+}
+
+const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
+
+/** A zone over an object of the picture: a real link (focus, keyboard, touch), lit and lifted while pointed at. */
+function Spot({ obj, hot, down, onHot, onDown }) {
+  const navigate = useNavigate()
+  const on = () => onHot(obj.id)
+  const off = () => onHot((cur) => (cur === obj.id ? null : cur))
+  return (
+    <a
+      href={obj.to}
+      className={`room-spot${hot ? ' is-hot' : ''}`}
+      aria-label={`${obj.label}: ${obj.hint}`}
+      onPointerEnter={on}
+      onPointerLeave={() => {
+        off()
+        onDown(false)
+      }}
+      onFocus={on}
+      onBlur={off}
+      onPointerDown={() => onDown(true)}
+      onPointerUp={() => onDown(false)}
+      onClick={(e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        navigate(obj.to)
+      }}
+    >
+      <polygon points={pts(obj.poly)} className="room-poly" />
+    </a>
+  )
+}
+
+/** Desktop: the picture, with the objects as zones. The pointed object rises, brightens and shows its plaque. */
+function Scene({ objects }) {
+  const [hotId, setHot] = useState(null)
+  const [down, setDown] = useState(false)
+  const ref = useRef(null)
+  const frame = useRef(0)
+  const hot = objects.find((o) => o.id === hotId) || null
+  const box = hot ? polyBox(hot.poly) : null
+
+  // A very light parallax of the whole picture; skipped for touch and reduced motion.
+  const onMove = (e) => {
+    if (e.pointerType === 'touch' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const x = (e.clientX - r.left) / r.width - 0.5
+    const y = (e.clientY - r.top) / r.height - 0.5
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => {
+      el.style.setProperty('--px', `${(-x * 10).toFixed(1)}px`)
+      el.style.setProperty('--py', `${(-y * 6).toFixed(1)}px`)
+      el.style.setProperty('--lx', `${((x + 0.5) * 100).toFixed(1)}%`)
+      el.style.setProperty('--ly', `${((y + 0.5) * 100).toFixed(1)}%`)
+    })
+  }
+  const onLeave = () => {
+    cancelAnimationFrame(frame.current)
+    const el = ref.current
+    if (el) ['--px', '--py', '--lx', '--ly'].forEach((k) => el.style.removeProperty(k))
+  }
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  const cx = box ? box.x + box.w / 2 : 0
+  const cy = box ? box.y + box.h / 2 : 0
+  const below = box && box.y / ROOM_IMG.h < 0.3 // objects near the ceiling show the plaque underneath
+
+  return (
+    <nav ref={ref} className="room-scene" aria-label={roomCopy.sceneLabel} onPointerMove={onMove} onPointerLeave={onLeave}>
+      <div className="room-frame" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }}>
+        <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" fetchPriority="high" draggable="false" />
+        <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
+          <defs>
+            {hot && (
+              <clipPath id="room-clip">
+                <polygon points={pts(hot.poly)} />
+              </clipPath>
+            )}
+          </defs>
+          {hot && (
+            <g className={`room-lift${down ? ' is-down' : ''}`} style={{ transformOrigin: `${cx}px ${cy}px` }} aria-hidden="true">
+              <g clipPath="url(#room-clip)">
+                <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
+              </g>
+            </g>
+          )}
+          {objects.map((o) => (
+            <Spot key={o.id} obj={o} hot={o.id === hotId} down={down} onHot={setHot} onDown={setDown} />
+          ))}
+        </svg>
+        {hot && (
+          <p
+            className={`room-pop${below ? ' is-below' : ''}`}
+            style={{ left: `${(cx / ROOM_IMG.w) * 100}%`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
+            aria-hidden="true"
+          >
+            <strong>{hot.label}</strong>
+            <span>{hot.hint}</span>
+          </p>
+        )}
+        <div className="room-light" aria-hidden="true" />
+      </div>
+    </nav>
+  )
+}
+
+/** Mobile: the room as a small picture, then big cards cropped from it, with every label always visible. */
+function Cards({ objects }) {
+  return (
+    <>
+      <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden="true">
+        <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" draggable="false" />
+        <div className="room-light" />
+      </div>
+      <nav className="room-list" aria-label={roomCopy.sceneLabel}>
+        {roomGroups(objects).map((g) => (
+          <section key={g.key} aria-label={g.title} className="room-group">
+            <p className="kicker room-group-title">{g.title}</p>
+            <div className="room-grid">
+              {g.items.map((o, i) => (
+                <Link key={o.id} to={o.to} className="room-card" style={{ '--i': i }} aria-describedby={`room-hint-${o.id}`}>
+                  <span className="room-thumb" style={thumbStyle(o.poly)} aria-hidden="true" />
+                  <span className="room-plaque">{o.label}</span>
+                  <span className="room-hint" id={`room-hint-${o.id}`}>
+                    {o.hint}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+      </nav>
+    </>
+  )
+}
+
+export default function Room({ objects }) {
+  const wide = useWide()
+  return (
+    <div className="room">
+      <header className="room-head">
+        <p className="kicker">{roomCopy.kicker}</p>
+        <h1 className="font-display room-title">
+          {roomCopy.title[0]} <em className="display-wonk">{roomCopy.title[1]}</em>
+        </h1>
+        <p className="room-sub">{roomCopy.sub}</p>
+      </header>
+      {wide ? <Scene objects={objects} /> : <Cards objects={objects} />}
+    </div>
+  )
+}
