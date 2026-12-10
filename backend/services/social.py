@@ -27,7 +27,7 @@ from social_models import BookGift, BookGiftRecipient, FriendLink, Notification,
 
 VISIBILITY = ("everyone", "friends", "nobody")
 USERNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_.]{1,22})[a-z0-9]$")
-RESERVED = {"admin", "booktracker", "soporte", "support", "tertulia", "root", "sistema", "system", "anonimo",
+RESERVED = {"admin", "booktracker", "lectio", "soporte", "support", "tertulia", "root", "sistema", "system", "anonimo",
             "moderador", "staff", "api", "null", "undefined"}
 
 LIMITS = {

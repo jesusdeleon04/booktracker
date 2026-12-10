@@ -232,7 +232,7 @@ def export_data():
 def import_data():
     data = request.get_json(silent=True) or {}
     if data.get("app") != "booktracker" or not isinstance(data.get("books"), list):
-        return fail("El archivo no es una copia de seguridad de Booktracker.")
+        return fail("El archivo no es una copia de seguridad de Lectio.")
     user = current_user()
     # An import replaces what the account has. Never do that by surprise: if the
     # account already holds books or writings, the client must confirm with ?replace=1.

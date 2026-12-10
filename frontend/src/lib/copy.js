@@ -12,14 +12,14 @@
  *  - Nunca se afirma nada que los datos no respalden: nombres, autores, gustos y
  *    procedencias salen siempre de datos reales.
  *
- * El nombre de la aplicación está provisional: se cambia solo aquí (y en los
+ * El nombre de la aplicación (Lectio) se cambia solo aquí (y en los
  * recursos estáticos) cuando se elija el definitivo.
  */
 
 export const brand = {
-  name: 'Booktracker',
+  name: 'Lectio',
   /** Texto que se lee en voz alta para el enlace del logotipo. */
-  homeLabel: 'Booktracker, inicio',
+  homeLabel: 'Lectio, inicio',
 }
 
 /* ------------------------------------------------------------------ */
@@ -173,6 +173,58 @@ export const plans = {
   year: (y) => (y < 0 ? `${-y} a. C.` : String(y)),
 }
 
+export const challenges = {
+  kicker: 'Retos de lectura',
+  title: ['Retos', 'para leer con calma'], // [texto, énfasis]
+  sub: 'Pequeñas empresas con sello. Sin puntos ni rachas que se rompan: puedes pausar, retomar o empezar de nuevo cuando quieras, y los sellos ganados se quedan contigo.',
+  back: 'Descubrir',
+  link: 'Retos de lectura',
+  linkHint: 'Pequeñas empresas con sello, a tu ritmo.',
+  blocks: {
+    active: { title: 'En curso', empty: '' },
+    available: { title: 'Por empezar' },
+    paused: { title: 'En pausa' },
+    done: { title: 'Sellados' },
+  },
+  empty: 'Todavía no hay nada aquí. Acepta un reto de «Por empezar» cuando te apetezca.',
+  loadFailed: 'No hemos podido cargar los retos ahora. Prueba de nuevo en un rato.',
+  kind: { auto: 'Se cuenta solo', manual: 'Lo marcas tú' },
+  progress: (n, goal) => `${n} de ${goal}`,
+  cycles: (n) => (n === 1 ? 'Sellado una vez' : `Sellado ${n} veces`),
+  sealedOn: (d) => `Sellado el ${d}`,
+  accept: 'Aceptar',
+  pause: 'Pausar',
+  resume: 'Retomar',
+  reset: 'Empezar de nuevo',
+  replay: 'Jugarlo otra vez',
+  mark: 'Marcar',
+  cancel: 'Ahora no',
+  sinceTitle: '¿Desde cuándo cuenta?',
+  sinceToday: 'Desde hoy',
+  sinceHistory: (n) => (n > 0 ? `Contar mi historial (${n} ya)` : 'Contar mi historial'),
+  sinceHint: 'Desde hoy solo suma lo que leas a partir de ahora. Con tu historial también cuenta lo que ya tienes en la biblioteca.',
+  noteLabel: 'Una nota (opcional)',
+  bookLabel: 'Un libro de tu biblioteca (opcional)',
+  bookNone: 'Sin libro',
+  bookRequired: 'Elige el libro',
+  save: 'Guardar la marca',
+  removeMark: 'Quitar esta marca',
+  marksTitle: 'Tus marcas',
+  evidenceTitle: 'Cuentan',
+  resetConfirm: 'Se borran las marcas y el avance de este intento. Los sellos que ya ganaste se quedan.',
+  resetConfirmYes: 'Sí, empezar de nuevo',
+  stamp: 'Sello',
+  toast: {
+    started: (t) => `Aceptaste «${t}».`,
+    sealed: (t) => `Sellaste «${t}».`,
+    paused: (t) => `«${t}» queda en pausa. No pierdes nada.`,
+    resumed: (t) => `Retomaste «${t}».`,
+    reset: (t) => `«${t}» empieza de nuevo. Tus sellos siguen contigo.`,
+    marked: 'Marca guardada.',
+    unmarked: 'Marca quitada.',
+  },
+}
+
 export const discover = {
   kicker: 'Entre lectores',
   profileKicker: (archetype) => `Según tu perfil · ${archetype}`,
@@ -276,6 +328,7 @@ export const shelf = {
   create: 'Crear libro',
   cancel: 'Cancelar',
   slot: 'Un hueco en la balda para un libro nuevo',
+  slotLabel: 'Añadir',
   empty: 'Tu estantería está vacía. Crea tu primer libro y empieza a llenarla.',
   chapters: (n) => `${n} ${n === 1 ? 'capítulo' : 'capítulos'}`,
   frontCover: (name) => `Portada de «${name}»`,

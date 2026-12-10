@@ -1,7 +1,7 @@
 {
   "name": "booktracker",
   "private": true,
-  "description": "Booktracker: biblioteca personal, descubrimiento y estadísticas de lectura.",
+  "description": "Lectio: biblioteca personal, descubrimiento y estadísticas de lectura.",
   "scripts": {
     "setup": "npm install && npm --prefix frontend install && python -m pip install -r backend/requirements.txt",
     "dev": "concurrently -k -n api,web -c yellow,cyan \"python backend/app.py\" \"npm --prefix frontend run dev\"",

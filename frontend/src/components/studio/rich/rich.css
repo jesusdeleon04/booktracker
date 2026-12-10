@@ -24,6 +24,8 @@
 .rich-page .fr-hit.is-current { background: rgba(233, 163, 79, 0.62); box-shadow: 0 0 0 2px rgba(233, 163, 79, 0.55); }
 .rich-page .proof-mark-error { text-decoration: underline wavy #b3261e 1.5px; text-underline-offset: 4px; }
 .rich-page .proof-mark-style { text-decoration: underline dotted #3e5985 2px; text-underline-offset: 4px; }
+/* the Atlas's mentions: amber underline, text untouched */
+.rich-page .atlas-mention-hit { text-decoration: underline solid rgba(212, 163, 89, 0.85) 2px; text-underline-offset: 5px; background: rgba(212, 163, 89, 0.12); }
 
 /* the tools: only over a selection, or pinned under the top bar */
 .rt-bubble { z-index: 36; }

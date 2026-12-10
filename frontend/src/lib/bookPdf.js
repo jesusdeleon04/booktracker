@@ -71,8 +71,8 @@ export async function buildBookPdf(book, { fetchImage, mode = 'screen', onLayout
   if (book.meta?.description) doc.setSubject(book.meta.description)
   if (book.meta?.tags?.length) doc.setKeywords(book.meta.tags)
   if (book.author) doc.setAuthor(book.author)
-  doc.setCreator("BookTracker · Writer's Studio")
-  doc.setProducer('BookTracker (pdf-lib)')
+  doc.setCreator("Lectio · Writer's Studio")
+  doc.setProducer('Lectio (pdf-lib)')
   return doc.save()
 }
 

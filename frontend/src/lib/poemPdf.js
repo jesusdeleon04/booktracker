@@ -243,7 +243,7 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
     r.license ? `Licencia: ${r.license}${r.licenseUrl ? ` — ${r.licenseUrl}` : ''}` : null,
     // Some sources ask for their notice to travel with the text (Project Gutenberg).
     rec.source?.licenseUrl ? `${rec.source.note} ${rec.source.licenseUrl}` : null,
-    `Edición generada con BookTracker el ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+    `Edición generada con Lectio el ${new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.`,
   ].filter(Boolean)
   const cs = 7.4
   const colLines = colo.flatMap((c) => [...wrap(sanitize(c), italic, cs, measure), ''])
@@ -266,8 +266,8 @@ export async function buildPoemPdf(rec, styleKey = 'clasico') {
   doc.setTitle(rec.title)
   if (rec.author?.name) doc.setAuthor(rec.author.name)
   doc.setSubject(rec.attribution)
-  doc.setCreator('BookTracker · Biblioteca de poesía')
-  doc.setProducer('BookTracker (pdf-lib)')
+  doc.setCreator('Lectio · Biblioteca de poesía')
+  doc.setProducer('Lectio (pdf-lib)')
   doc.setLanguage(rec.lang || 'es')
   return doc.save()
 }
@@ -447,8 +447,8 @@ export async function buildWritingPdf({ title, content, header = '', footer = ''
   })
   doc.setTitle(title || 'Escrito')
   if (author) doc.setAuthor(author)
-  doc.setCreator('BookTracker · Writer\'s Studio')
-  doc.setProducer('BookTracker (pdf-lib)')
+  doc.setCreator('Lectio · Writer\'s Studio')
+  doc.setProducer('Lectio (pdf-lib)')
   return doc.save()
 }
 

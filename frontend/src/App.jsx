@@ -11,6 +11,7 @@ import LoginScreen from './components/auth/LoginScreen'
 import AppShell, { Wordmark } from './components/layout/AppShell'
 import Toaster from './components/ui/Toaster'
 import Home from './pages/Home'
+import RoomPage from './pages/Room'
 import Library from './pages/Library'
 import BookDetail from './pages/BookDetail'
 import NotFound from './pages/NotFound'
@@ -31,6 +32,7 @@ const Feed = lazy(() => import('./pages/Feed'))
 const Explore = lazy(() => import('./pages/Explore'))
 const ListDetail = lazy(() => import('./pages/ListDetail'))
 const PlanDetail = lazy(() => import('./pages/PlanDetail'))
+const Challenges = lazy(() => import('./pages/Challenges'))
 const Stats = lazy(() => import('./pages/Stats'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Onboarding = lazy(() => import('./pages/Onboarding'))
@@ -165,9 +167,11 @@ export default function App() {
         <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         <Route element={<AppShell />}>
-          <Route index element={<Home />} />
+          <Route index element={<RoomPage />} />
+          <Route path="lectura" element={<Home />} />
           <Route path="descubrir" element={<Discover />} />
           <Route path="descubrir/plan/:key" element={<PlanDetail />} />
+          <Route path="descubrir/retos" element={<Challenges />} />
           <Route path="explorar/:kind/:key" element={<Explore />} />
           <Route path="biblioteca" element={<Library />} />
           <Route path="biblioteca/listas/:id" element={<ListDetail />} />

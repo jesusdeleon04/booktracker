@@ -23,6 +23,11 @@ export function spineStyle(book, scale) {
   }
 }
 
+/** What is printed on a spine: the name as it reads, with «_» shown as a space. The stored name never changes. */
+export function spineName(name) {
+  return String(name ?? '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
 /** What is painted on a spine. */
 export function SpineFace({ book }) {
   const crop = book.look?.crop || {}
@@ -41,7 +46,8 @@ export function SpineFace({ book }) {
           <span className="spine-veil" />
         </span>
       )}
-      <span className="spine-title">{book.name}</span>
+      <span className="spine-skin" aria-hidden="true" />
+      <span className="spine-title">{spineName(book.name)}</span>
       <span className="spine-hit" aria-hidden="true" />
     </>
   )
@@ -92,11 +98,26 @@ function Pile({ count, selected, tabbable, onPick, onFocusItem }) {
 
 function Lamp() {
   return (
-    <svg className="shelf-lamp" width="40" height="66" viewBox="0 0 40 66" aria-hidden="true" focusable="false">
-      <path d="M8 24 L14 4 H26 L32 24Z" fill="#f1d9a0" stroke="#b58a3e" strokeWidth="1" />
-      <rect x="19" y="24" width="2" height="30" fill="#8a6a35" />
-      <ellipse cx="20" cy="58" rx="12" ry="5" fill="#8a6a35" />
-    </svg>
+    <span className="shelf-lamp" aria-hidden="true">
+      <span className="shelf-lamp-glow" />
+      <svg width="40" height="66" viewBox="0 0 40 66" focusable="false">
+        <defs>
+          <linearGradient id="lampShade" x1="0" x2="1">
+            <stop offset="0" stopColor="#e9c887" />
+            <stop offset="0.5" stopColor="#fff3cf" />
+            <stop offset="1" stopColor="#d9ae66" />
+          </linearGradient>
+          <linearGradient id="lampBrass" x1="0" x2="1">
+            <stop offset="0" stopColor="#6e5226" />
+            <stop offset="0.5" stopColor="#c99d4f" />
+            <stop offset="1" stopColor="#6e5226" />
+          </linearGradient>
+        </defs>
+        <path d="M8 24 L14 4 H26 L32 24Z" fill="url(#lampShade)" stroke="#b58a3e" strokeWidth="1" />
+        <rect x="19" y="24" width="2" height="30" fill="url(#lampBrass)" />
+        <ellipse cx="20" cy="58" rx="12" ry="5" fill="url(#lampBrass)" />
+      </svg>
+    </span>
   )
 }
 
@@ -225,6 +246,9 @@ export default function BookShelf({ books, looseCount, totalCount, selected, onS
                     onFocus={() => setFocusKey('slot')}
                   >
                     <Plus size={18} aria-hidden="true" />
+                    <span className="shelf-slot-label" aria-hidden="true">
+                      {copy.slotLabel}
+                    </span>
                   </button>
                 ) : (
                   <Spine key={item.key} book={item.book} scale={scale} selected={selected === item.key} tabbable={activeKey === item.key} onPick={pick} onFocusItem={setFocusKey} />

@@ -1,14 +1,14 @@
 import { Link } from 'react-router'
 import { Wordmark } from '../components/layout/AppShell'
 
-/** Public page (no login): what BookTracker stores and how to remove it. */
+/** Public page (no login): what Lectio stores and how to remove it. */
 export default function Privacy() {
   return (
     <div className="mx-auto max-w-2xl px-5 py-12">
       <Wordmark />
       <h1 className="mt-10 font-display text-[2.6rem] leading-tight font-light">Política de privacidad</h1>
       <div className="mt-6 space-y-5 font-serif text-[1.08rem] leading-relaxed text-ink-2">
-        <p>BookTracker es un proyecto personal y educativo para llevar el registro de tus lecturas, escribir, guardar poesía y leer tus propios libros. Esta página explica qué datos guardamos y cómo borrarlos.</p>
+        <p>Lectio es un proyecto personal y educativo para llevar el registro de tus lecturas, escribir, guardar poesía y leer tus propios libros. Esta página explica qué datos guardamos y cómo borrarlos.</p>
         <h2 className="font-display text-2xl text-ink">Qué datos guardamos</h2>
         <ul className="list-disc space-y-1.5 pl-6">
           <li>Al iniciar sesión con Google: tu correo electrónico y tu nombre, solo para identificar tu cuenta. No accedemos a tu Gmail, contactos ni Drive.</li>
@@ -36,7 +36,7 @@ export default function Privacy() {
           <li>Las copias de seguridad automáticas del proveedor de base de datos pueden conservar datos borrados durante un tiempo limitado antes de desaparecer.</li>
         </ul>
       </div>
-      <Link to="/" className="btn mt-10">Volver a BookTracker</Link>
+      <Link to="/" className="btn mt-10">Volver a Lectio</Link>
     </div>
   )
 }

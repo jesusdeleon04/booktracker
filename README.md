@@ -1,4 +1,4 @@
-# Booktracker
+# Lectio
 
 Tu vida como lector en un solo lugar: biblioteca personal, descubrimiento de libros con recomendaciones explicadas y estadísticas de lectura. No es un lector de ebooks: es un cuaderno de lectura visual y editorial.
 

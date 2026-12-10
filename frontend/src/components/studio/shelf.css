@@ -1,10 +1,14 @@
-/* «Mis libros»: shelves of wood with real books. All colours come from the app's own tokens
-   (Noche and Papel) or are derived from each book's colour with color-mix. */
+/* «Mis libros»: a deep oak bookcase lit by a small lamp, with real books standing in it.
+   Colours come from the app's own tokens (Noche and Papel) or are derived from each book's colour. */
 
 .bookshelf {
-  --wood-hi: color-mix(in srgb, var(--brass) 48%, var(--surface-3));
-  --wood-mid: color-mix(in srgb, var(--brass) 26%, var(--surface-2));
-  --wood-lo: color-mix(in srgb, #000 38%, var(--wood-mid));
+  --wood-hi: #9a6838;
+  --wood-mid: #6a4224;
+  --wood-lo: #3a2210;
+  --case-back: #2c1a0e;
+  --case-panel: #4a2f18;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  --woodgrain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='60'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='300' height='60' filter='url(%23w)'/%3E%3C/svg%3E");
   margin-bottom: 2rem;
 }
 
@@ -13,12 +17,8 @@
   --wood-hi: color-mix(in srgb, var(--brass) 78%, #5a3a1c);
   --wood-mid: color-mix(in srgb, var(--brass) 52%, #4a2e16);
   --wood-lo: color-mix(in srgb, #000 30%, var(--wood-mid));
-}
-:root[data-theme="paper"] .shelf-room {
-  background:
-    radial-gradient(ellipse 65% 80% at 10% 0%, rgba(255, 226, 160, 0.55), transparent 72%),
-    linear-gradient(90deg, color-mix(in srgb, #000 12%, var(--surface-2)), transparent 6%, transparent 94%, color-mix(in srgb, #000 12%, var(--surface-2))),
-    var(--surface-2);
+  --case-back: color-mix(in srgb, #000 62%, var(--wood-mid));
+  --case-panel: color-mix(in srgb, #000 48%, var(--wood-mid));
 }
 
 .bookshelf-head {
@@ -47,48 +47,101 @@
   margin-left: auto;
 }
 
-/* the room: warm lamplight from the left, vignette at the edges */
+/* the bookcase: a dark oak frame, side posts, and penumbra towards the edges */
 .shelf-room {
   position: relative;
+  isolation: isolate;
   border-radius: 10px;
-  padding: 14px 12px 0;
+  padding: 16px 16px 0;
   background:
-    radial-gradient(ellipse 65% 80% at 10% 0%, var(--lamp), transparent 72%),
-    linear-gradient(90deg, color-mix(in srgb, #000 22%, var(--wood-mid)), transparent 6%, transparent 94%, color-mix(in srgb, #000 22%, var(--wood-mid))),
-    var(--surface);
-  box-shadow: inset 0 0 46px var(--vignette);
+    var(--woodgrain) 0 0 / 300px 60px,
+    linear-gradient(90deg, var(--wood-lo), var(--wood-mid) 7px, transparent 8px calc(100% - 8px), var(--wood-mid) calc(100% - 7px), var(--wood-lo)),
+    var(--case-back);
+  background-blend-mode: soft-light, normal, normal;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 22px 26px -12px rgba(0, 0, 0, 0.75),
+    inset 0 0 70px var(--vignette),
+    0 14px 30px -18px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+/* warm light: pooled on the right (the lamp) and a softer wash from the top left; the rest falls into shade */
+.shelf-room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 38% 60% at 88% 18%, rgba(255, 190, 100, 0.3), transparent 72%),
+    radial-gradient(ellipse 60% 70% at 8% 0%, var(--lamp), transparent 75%),
+    radial-gradient(ellipse 120% 100% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+:root[data-theme="paper"] .shelf-room::before {
+  background:
+    radial-gradient(ellipse 38% 60% at 88% 18%, rgba(255, 212, 140, 0.5), transparent 72%),
+    radial-gradient(ellipse 60% 70% at 8% 0%, rgba(255, 226, 160, 0.4), transparent 75%),
+    radial-gradient(ellipse 120% 100% at 50% 40%, transparent 55%, rgba(30, 14, 4, 0.4) 100%);
 }
 .shelf-unit {
   position: relative;
+  z-index: 1;
+}
+/* the back panel of each compartment: recessed, shaded under the board above and at both sides */
+.shelf-unit::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px 13px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 1px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.18) 34px, transparent 68px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 9% 91%, rgba(0, 0, 0, 0.5)),
+    linear-gradient(180deg, transparent 70%, rgba(0, 0, 0, 0.28)),
+    var(--woodgrain) 0 0 / 300px 60px,
+    var(--case-panel);
+  background-blend-mode: normal, normal, normal, soft-light, normal;
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.05), inset 0 0 0 5px rgba(0, 0, 0, 0.22);
 }
 .shelf-row {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: flex-end;
-  gap: 3px;
+  gap: 2px;
   min-height: 150px;
-  padding: 0 6px;
+  padding: 0 10px;
+  perspective: 700px;
+  perspective-origin: 50% 40%;
 }
 .shelf-row[data-spread="true"] {
   justify-content: space-around;
   gap: 0;
 }
+/* the board: top face catching the light, then the lit front edge, then its shadow on what hangs below */
 .shelf-board {
-  height: 13px;
-  margin: 0 -12px 12px;
+  position: relative;
+  z-index: 2;
+  height: 18px;
+  margin: 0 -16px 14px;
   background:
-    repeating-linear-gradient(92deg, transparent 0 23px, rgba(0, 0, 0, 0.09) 23px 24px),
-    var(--wood),
-    linear-gradient(180deg, var(--wood-hi), var(--wood-mid) 38%, var(--wood-lo));
-  background-blend-mode: normal;
-  box-shadow: 0 7px 9px -3px rgba(0, 0, 0, 0.45);
+    linear-gradient(180deg, rgba(255, 224, 170, 0.34) 0 3px, rgba(0, 0, 0, 0.14) 3px 5px, transparent 5px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 7% 60%, rgba(255, 210, 140, 0.1) 80%, rgba(0, 0, 0, 0.3)),
+    var(--woodgrain) 0 0 / 300px 60px,
+    linear-gradient(180deg, var(--wood-hi), var(--wood-mid) 42%, var(--wood-lo));
+  background-blend-mode: normal, normal, soft-light, normal;
+  box-shadow:
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(0, 0, 0, 0.6),
+    0 10px 12px -3px rgba(0, 0, 0, 0.55);
 }
 .shelf-unit:last-child .shelf-board {
   margin-bottom: 0;
   border-radius: 0 0 8px 8px;
 }
 
-/* a book */
+/* a book: a rounded, bevelled, lightly textured spine; it casts a shadow on the back panel and on the board */
 .spine {
   position: relative;
   flex: none;
@@ -97,24 +150,46 @@
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 2px 2px 1px 1px;
+  border-radius: 3px 3px 1px 1px / 5px 5px 1px 1px;
   cursor: pointer;
   color: var(--ink);
   font-family: var(--font-display);
-  box-shadow: 3px 2px 4px rgba(0, 0, 0, 0.38);
-  transition: transform 0.25s var(--ease-book, ease), box-shadow 0.25s;
+  transform-style: preserve-3d;
+  box-shadow:
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.18),
+    inset -2px 0 2px rgba(0, 0, 0, 0.32),
+    inset 0 2px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -3px 3px rgba(0, 0, 0, 0.3),
+    7px 2px 9px -1px rgba(0, 0, 0, 0.55), /* onto the back panel, away from the lamp's side */
+    0 4px 3px -1px rgba(0, 0, 0, 0.65); /* contact with the board */
+  transition: transform 0.28s var(--ease-book, ease), box-shadow 0.28s, filter 0.28s;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), transparent 38%, rgba(255, 255, 255, 0.06) 62%, rgba(0, 0, 0, 0.22)), var(--c);
+}
+/* skin: grain, rounded-back shading and head/tail bands, drawn over the colour but under the title */
+.spine-skin {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3) 0, rgba(255, 255, 255, 0.1) 18%, transparent 38% 62%, rgba(0, 0, 0, 0.1) 82%, rgba(0, 0, 0, 0.34)),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0, transparent 7% 93%, rgba(0, 0, 0, 0.28)),
+    var(--grain) 0 0 / 60px 60px;
+  background-blend-mode: normal, normal, multiply;
+  opacity: 0.9;
 }
 .spine-title {
   writing-mode: vertical-rl;
-  max-height: 88%;
+  max-height: 84%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs, 11.5px);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
 }
 /* touch target: at least 44 px wide and tall even when the spine is thin */
 .spine-hit {
@@ -128,20 +203,50 @@
 .bookshelf:not([data-narrow="true"]) .spine-hit {
   width: 100%;
 }
-.spine:hover {
-  transform: translateY(-4px);
-}
+/* hover and keyboard focus bring the book forward, deepen its shadow and light its edge */
 .spine:focus-visible,
 .pile:focus-visible,
 .shelf-slot:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+.spine:focus-visible {
+  transform: translate3d(0, -6px, 22px);
+  z-index: 3;
+  box-shadow:
+    inset 1.5px 0 0 rgba(255, 236, 190, 0.5),
+    inset -2px 0 2px rgba(0, 0, 0, 0.32),
+    inset 0 2px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -3px 3px rgba(0, 0, 0, 0.3),
+    10px 8px 14px -2px rgba(0, 0, 0, 0.6),
+    0 6px 6px -2px rgba(0, 0, 0, 0.6);
+  filter: brightness(1.1);
+}
+@media (hover: hover) {
+  .spine:hover {
+    transform: translate3d(0, -6px, 22px);
+    z-index: 3;
+    box-shadow:
+      inset 1.5px 0 0 rgba(255, 236, 190, 0.5),
+      inset -2px 0 2px rgba(0, 0, 0, 0.32),
+      inset 0 2px 1px rgba(255, 255, 255, 0.22),
+      inset 0 -3px 3px rgba(0, 0, 0, 0.3),
+      10px 8px 14px -2px rgba(0, 0, 0, 0.6),
+      0 6px 6px -2px rgba(0, 0, 0, 0.6);
+    filter: brightness(1.1);
+  }
+}
 /* the chosen book comes forward and glows at the edge */
 .spine[data-selected="true"] {
-  transform: translateY(-10px) translateX(-1px);
-  box-shadow: 0 0 0 1.5px var(--brass), 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent), 3px 3px 6px rgba(0, 0, 0, 0.4);
-  z-index: 2;
+  transform: translate3d(-1px, -10px, 30px);
+  box-shadow:
+    inset 1.5px 0 0 rgba(255, 236, 190, 0.55),
+    inset -2px 0 2px rgba(0, 0, 0, 0.3),
+    inset 0 2px 1px rgba(255, 255, 255, 0.24),
+    0 0 0 1.5px var(--brass),
+    0 0 16px color-mix(in srgb, var(--accent) 55%, transparent),
+    11px 9px 15px -2px rgba(0, 0, 0, 0.62);
+  z-index: 4;
 }
 
 /* finishes: they follow the book's edition */
@@ -161,6 +266,7 @@
   border-top: 1px solid #d9b45a;
   border-bottom: 1px solid #d9b45a;
   pointer-events: none;
+  z-index: 1;
 }
 .spine-antigua::before {
   top: 9%;
@@ -194,6 +300,7 @@
   border: 0;
   background: none;
   cursor: pointer;
+  transition: transform 0.25s var(--ease-book, ease);
 }
 .pile::after {
   content: "";
@@ -205,36 +312,58 @@
   left: 0;
   right: 0;
   height: 9px;
-  background: var(--paper);
-  border: 0.5px solid rgba(0, 0, 0, 0.28);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.32);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 100%, #fff), var(--paper) 40%, color-mix(in srgb, var(--paper) 88%, #7a5a30));
+  border: 0.5px solid rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4), 4px 2px 6px -1px rgba(0, 0, 0, 0.35);
 }
 .pile i:nth-child(1) { bottom: 0; transform: rotate(-1deg); }
 .pile i:nth-child(2) { bottom: 9px; left: 5px; transform: rotate(2deg); }
 .pile i:nth-child(3) { bottom: 18px; transform: rotate(-2deg); }
 .pile i:nth-child(4) { bottom: 27px; left: 3px; transform: rotate(1deg); }
+.pile:focus-visible {
+  transform: translateY(-4px);
+}
+@media (hover: hover) {
+  .pile:hover {
+    transform: translateY(-4px);
+  }
+}
 .pile[data-selected="true"] i:nth-child(4) {
   box-shadow: 0 0 0 1.5px var(--brass), 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
-/* a gap on the shelf for a new book */
+/* a gap on the shelf for a new book: a dotted slot cut into the back panel */
 .shelf-slot {
   position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 52px;
   height: 116px;
-  margin-left: 6px;
-  border: 1.5px dashed var(--text-2);
-  border-radius: 3px;
-  background: none;
-  color: var(--text-2);
+  margin-left: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 62%, transparent);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 2px 2px 6px rgba(0, 0, 0, 0.5), inset -1px -1px 0 rgba(255, 230, 180, 0.08);
+  color: color-mix(in srgb, var(--text) 78%, transparent);
   cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
 }
-.shelf-slot:hover {
+.shelf-slot-label {
+  font-family: var(--font-body, inherit);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.shelf-slot:hover,
+.shelf-slot:focus-visible {
   color: var(--text);
-  border-color: var(--text);
+  border-color: var(--brass);
+  background: rgba(255, 214, 140, 0.1);
 }
 .shelf-slot::after {
   content: "";
@@ -242,11 +371,33 @@
   inset: -4px -6px;
 }
 
+/* the lamp stands on the board, glowing; the glow is a separate soft layer so it never catches a click */
 .shelf-lamp {
   position: absolute;
-  right: 14px;
+  right: 18px;
   bottom: 0;
+  width: 40px;
+  height: 66px;
   pointer-events: none;
+}
+.shelf-lamp svg {
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 0 5px rgba(255, 214, 130, 0.65));
+}
+.shelf-lamp-glow {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 260px;
+  height: 220px;
+  transform: translate(-50%, -30%);
+  background: radial-gradient(closest-side, rgba(255, 205, 120, 0.4), rgba(255, 180, 90, 0.12) 55%, transparent);
+  mix-blend-mode: screen;
+}
+:root[data-theme="paper"] .shelf-lamp-glow {
+  mix-blend-mode: normal;
+  background: radial-gradient(closest-side, rgba(255, 210, 130, 0.32), rgba(255, 190, 100, 0.1) 55%, transparent);
 }
 
 .shelf-caption {
@@ -270,12 +421,35 @@
   flex: 1 1 14rem;
 }
 
+@media (max-width: 639px) {
+  .shelf-room {
+    padding: 12px 10px 0;
+  }
+  .shelf-board {
+    margin: 0 -10px 12px;
+  }
+  .shelf-row {
+    padding: 0 6px;
+  }
+  .shelf-slot {
+    width: 46px;
+  }
+  .shelf-slot-label {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spine,
-  .spine[data-selected="true"] {
+  .spine[data-selected="true"],
+  .pile {
     transition: none;
   }
-  .spine:hover {
+  .spine:hover,
+  .spine:focus-visible,
+  .pile:hover,
+  .pile:focus-visible {
     transform: none;
   }
 }

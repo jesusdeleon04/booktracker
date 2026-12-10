@@ -242,7 +242,7 @@ export async function buildBookDocx(book, { mode = 'book', fetchImage = fetchByt
   const surname = String(book.author || '').trim().split(/\s+/).pop() || ''
   const doc = new Document({
     features: { updateFields: !manuscript },
-    creator: book.author || 'BookTracker',
+    creator: book.author || 'Lectio',
     title: book.title || 'Libro',
     description: book.meta?.description || '',
     keywords: (book.meta?.tags || []).join(', '),
