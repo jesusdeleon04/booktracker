@@ -4,10 +4,11 @@ import { bump, shared } from './revision'
 
 const B = (bookId) => `/atlas/books/${bookId}`
 
-const geminiBody = (opts) => ({ ...(opts?.force ? { force: true } : {}), ...(opts?.chapters?.length ? { chapters: opts.chapters } : {}) })
+const geminiBody = (opts) => ({ ...(opts?.force ? { force: true } : {}), ...(opts?.chapters?.length ? { chapters: opts.chapters } : {}), ...(opts?.scope ? { scope: opts.scope } : {}) })
 
 const raw = {
   vocab: () => api.get('/atlas/vocab'),
+  capabilities: () => api.get('/atlas/capabilities'), // which automatic features this server runs (heavy analysis, Gemini)
   summary: (b) => api.get(B(b)),
   entities: (b, params) => api.get(`${B(b)}/entities`, params),
   entity: (b, id) => api.get(`${B(b)}/entities/${id}`),

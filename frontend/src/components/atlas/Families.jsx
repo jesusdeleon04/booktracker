@@ -6,6 +6,7 @@ import { familyBody, familyForm, keep, termsByType, typeLabel } from '../../lib/
 import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
 import CardSelect from './CardSelect'
+import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
 
 /**
  * Familias semánticas · the author's families (canonical term, variants, semantic field), crossed with the text by the local
@@ -15,6 +16,8 @@ import CardSelect from './CardSelect'
  */
 export default function Families({ bookId, cards = [] }) {
   const cfg = useAtlasConfig(bookId)
+  const caps = useAtlasCapabilities()
+  const engine = caps.heavyAnalysis // the text reading (matches, drafts) is the heavy engine; writing the families by hand is not
   const rev = useAtlasRevision(bookId)
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(null) // index | 'new' | { draft }
@@ -23,8 +26,10 @@ export default function Families({ bookId, cards = [] }) {
   const [busy, setBusy] = useState(false)
   const saved = cfg.families || []
   useEffect(() => {
+    if (!caps.ready) return undefined
+    if (!engine) return setData({ families: [] })
     atlasApi.families?.(bookId)?.then(setData).catch(() => setData({ families: [] }))
-  }, [bookId, rev])
+  }, [bookId, rev, engine, caps.ready])
   const save = async (next, text) => {
     try {
       await atlasApi.putConfig(bookId, { families: next })
@@ -81,9 +86,15 @@ export default function Families({ bookId, cards = [] }) {
       {editing == null && (
         <div className="atlas-actions">
           <button type="button" className="atlas-btn is-primary is-sm" onClick={() => setEditing('new')}>Nueva familia</button>
-          <span className="atlas-eyebrow">o a partir de una ficha</span>
-          <CardSelect cards={cards} value={pickCard} onChange={setPickCard} label="Ficha para el borrador" placeholder="elige una ficha…" />
-          <button type="button" className="atlas-btn is-sm" disabled={!pickCard || busy} onClick={suggest}>{busy ? 'Preparando…' : 'Sugerir borrador'}</button>
+          {engine ? (
+            <>
+              <span className="atlas-eyebrow">o a partir de una ficha</span>
+              <CardSelect cards={cards} value={pickCard} onChange={setPickCard} label="Ficha para el borrador" placeholder="elige una ficha…" />
+              <button type="button" className="atlas-btn is-sm" disabled={!pickCard || busy} onClick={suggest}>{busy ? 'Preparando…' : 'Sugerir borrador'}</button>
+            </>
+          ) : (
+            <span className="atlas-hint" role="note">{caps.message}</span>
+          )}
         </div>
       )}
       {th && (

@@ -3,6 +3,7 @@ import { CATEGORIES } from '../../lib/atlas/sky'
 import { OriginLegend } from './Origin'
 import QuickNote, { shortNote } from './QuickNote'
 import { scanSummary } from '../../lib/atlas/scan'
+import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
 
 const ICONS = {
   personajes: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7"/>',
@@ -109,6 +110,7 @@ export function CelestialChart({ counts, findings = 0, onOpen }) {
  */
 export default function Cover({ title, counts, findings = 0, inboxCount = 0, analyzed = true, poetry = null, onOpen, onInbox, onAnalyze, onFindings }) {
   const [sent, setSent] = useState('')
+  const caps = useAtlasCapabilities()
   const total = CATEGORIES.reduce((n, c) => n + (c.key === 'relaciones' ? 0 : counts[c.key] || 0), 0)
   return (
     <section aria-label="Portada del Atlas">
@@ -128,11 +130,13 @@ export default function Cover({ title, counts, findings = 0, inboxCount = 0, ana
                 Revisar {findings} {findings === 1 ? 'hallazgo' : 'hallazgos'}
               </button>
             ) : (
-              !analyzed && (
+              !analyzed && (caps.heavyAnalysis ? (
                 <button type="button" className="atlas-btn is-primary" onClick={onAnalyze}>
                   Leer libro
                 </button>
-              )
+              ) : (
+                <p className="atlas-hint" role="note">{caps.message}</p>
+              ))
             )}
           </div>
           <OriginLegend />

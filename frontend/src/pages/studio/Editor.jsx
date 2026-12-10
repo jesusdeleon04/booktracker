@@ -23,6 +23,7 @@ import BookStrip from '../../components/studio/book/BookStrip'
 import ProofPanel, { ProofMarks } from '../../components/studio/proof/ProofPanel'
 import VerseMargin from '../../components/studio/proof/VerseMargin'
 import AtlasDrawer, { MentionMarks } from '../../components/atlas/AtlasDrawer'
+import { mentionSheetMarks } from '../../lib/atlas/mentionMarks'
 import { SIDE_TABS, loadSides, room, saveSides, setSide, sheetStyle, useWide, visibleSides } from '../../lib/atlas/sides'
 import { arrival, readReturn, saveReturn } from '../../lib/atlas/jump'
 import VersionsDialog from '../../components/studio/VersionsDialog'
@@ -962,8 +963,9 @@ export default function StudioEditor() {
 
   const sheetMarks = useMemo(() => {
     const found = proofOpen && proofFound && proofFound.at === doc?.content ? [...proofFound.data.errors, ...proofFound.data.style] : []
-    return [...found.map((f) => ({ start: f.start, end: f.end, className: f.kind === 'style' ? 'proof-mark-style' : 'proof-mark-error' })), ...findMarks]
-  }, [doc?.content, proofOpen, proofFound, findMarks])
+    const mentions = atlasShown ? mentionSheetMarks(mentionMarks, doc?.content?.length || 0) : []
+    return [...found.map((f) => ({ start: f.start, end: f.end, className: f.kind === 'style' ? 'proof-mark-style' : 'proof-mark-error' })), ...findMarks, ...mentions]
+  }, [doc?.content, proofOpen, proofFound, findMarks, atlasShown, mentionMarks])
 
   const onKeyDown = (e) => {
     const mod = e.ctrlKey || e.metaKey

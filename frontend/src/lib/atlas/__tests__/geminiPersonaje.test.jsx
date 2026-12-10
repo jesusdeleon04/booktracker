@@ -22,7 +22,7 @@ const RESULT = {
 }
 const ENTITY = { id: 3, name: 'Aedo', kind: 'personaje', notes: 'Mis notas.' }
 
-async function open(out = { status: 'ok', model: 'gemini-2.5-flash-lite', discarded: 0, result: RESULT }) {
+async function open(out = { status: 'ok', model: 'gemini-3.5-flash-lite', discarded: 0, result: RESULT }) {
   atlasApi.geminiCharacter.mockResolvedValue(out)
   render(<CharacterGemini bookId={1} entity={ENTITY} />)
   expect(atlasApi.geminiCharacter).not.toHaveBeenCalled() // nothing is asked until the button is pressed
@@ -158,6 +158,34 @@ describe('CharacterGemini', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reanalizar' }))
     await waitFor(() => expect(atlasApi.geminiCharacter).toHaveBeenCalledTimes(2))
     expect(atlasApi.geminiCharacter).toHaveBeenLastCalledWith(1, 3, { force: true })
+  })
+
+  it('says how many anchored quotes were sent and offers to expand to the whole chapter, explicitly', async () => {
+    const draft = await open({ status: 'ok', model: 'm', discarded: 0, scope: 'citas', quotesSent: 3, quotesTotal: 5, result: RESULT })
+    expect(screen.getByText(/Se enviaron 3 de 5 citas que anclaste/).textContent).toContain('No se envió ningún capítulo')
+    expect(draft).toBeTruthy()
+    atlasApi.geminiCharacter.mockResolvedValue({ status: 'ok', model: 'm', discarded: 0, scope: 'capitulo', chapters: [{}, {}], result: RESULT })
+    fireEvent.click(screen.getByRole('button', { name: 'Ampliar al capítulo completo' }))
+    await waitFor(() => expect(atlasApi.geminiCharacter).toHaveBeenLastCalledWith(1, 3, { force: false, scope: 'capitulo' }))
+    expect(await screen.findByText(/texto completo de 2 capítulos/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ampliar al capítulo completo' })).toBeNull()
+  })
+
+  it('shows the specific message of the server for each failure and for a card without anchored quotes', async () => {
+    for (const [status, message] of [
+      ['limite', 'Gemini ha alcanzado su cuota de uso (429).'],
+      ['modelo', 'Gemini rechazó el modelo configurado (404).'],
+      ['clave', 'Gemini no aceptó la clave.'],
+      ['sin_citas', 'Esta ficha no tiene citas ancladas por ti.'],
+    ]) {
+      cleanup()
+      atlasApi.geminiCharacter.mockResolvedValue({ status, available: true, message, scope: 'citas', quotesSent: 0, quotesTotal: 0, result: null })
+      render(<CharacterGemini bookId={1} entity={ENTITY} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Analizar personaje con Gemini' }))
+      expect(await screen.findByText(message)).toBeTruthy()
+      expect(screen.queryByText(/No se pudo completar el análisis/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Ampliar al capítulo completo' })).toBeTruthy()
+    }
   })
 
   it('a partial reading says so, and without a key there is no «Reanalizar»', async () => {

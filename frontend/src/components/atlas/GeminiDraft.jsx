@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Basis } from './Basis'
+import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
 
 const ECO = {
   repeticion: 'Repetición', inversion: 'Inversión', escalada: 'Escalada', contraste: 'Contraste', ausencia_significativa: 'Ausencia significativa',
@@ -19,31 +20,40 @@ export function symbolDraftText(r) {
  * reading stays as it is and the status says so. `run({force})` → the API answer; `onAccept(draft)` (optional) saves it.
  * «Reanalizar» asks again ignoring the server's local cache (by default an unchanged chapter is answered from it).
  */
-export default function GeminiDraft({ label, run, onAccept, renderResult, variant = 'atlas' }) {
+export default function GeminiDraft({ label, run, onAccept, renderResult, variant = 'atlas', expandable = false, hintText }) {
   const d = variant === 'drawer'
   const btn = d ? 'atlas-drawer-btn' : 'atlas-btn is-sm'
   const hint = d ? 'atlas-drawer-hint' : 'atlas-hint'
   const [state, setState] = useState({ phase: 'idle' })
-  const go = async (force = false) => {
+  const caps = useAtlasCapabilities()
+  const go = async (force = false, scope) => {
     setState({ phase: 'loading' })
     try {
-      setState({ phase: 'done', out: await run({ force }) })
+      setState({ phase: 'done', out: await run({ force, ...(scope ? { scope } : {}) }), scope })
     } catch (err) {
       setState({ phase: 'done', out: { status: 'error', message: err?.message || 'No se pudo completar el análisis con Gemini.' } })
     }
   }
   const out = state.out
+  if (!caps.gemini) return <section aria-label="Análisis con Gemini"><p className={hint} role="note">{caps.message}</p></section>
   return (
     <section className="atlas-gemini" aria-label="Análisis con Gemini">
       <div className={d ? 'atlas-drawer-row' : 'atlas-actions'} style={{ marginTop: 0 }}>
         <button type="button" className={btn} disabled={state.phase === 'loading'} onClick={() => go(false)}>{label}</button>
-        <small className={hint}>Opcional. Envía a Gemini el texto de los capítulos donde aparece esta ficha; no escribe prosa ni guarda nada sin tu aceptación.</small>
+        <small className={hint}>{hintText || 'Opcional. Envía a Gemini el texto de los capítulos donde aparece esta ficha; no escribe prosa ni guarda nada sin tu aceptación.'}</small>
       </div>
       {state.phase === 'loading' && <p className={hint} role="status">Analizando con Gemini…</p>}
       {out && out.status !== 'ok' && <p className={hint} role="status">{out.message}</p>}
+      {out && out.scope === 'citas' && out.quotesTotal > 0 && (
+        <p className={hint} role="note">Se enviaron {out.quotesSent} de {out.quotesTotal} cita{out.quotesTotal === 1 ? '' : 's'} que anclaste a esta ficha{out.quotesSent < out.quotesTotal ? ' (una selección repartida entre capítulos, por el límite de tamaño)' : ''}. No se envió ningún capítulo.</p>
+      )}
+      {out && out.scope === 'capitulo' && out.chapters?.length > 0 && (
+        <p className={hint} role="note">Se envió el texto completo de {out.chapters.length} capítulo{out.chapters.length === 1 ? '' : 's'}.</p>
+      )}
       {out && out.available !== false && state.phase !== 'loading' && (
         <div className={d ? 'atlas-drawer-row' : 'atlas-actions'}>
-          <button type="button" className={btn} title="Vuelve a leer el capítulo con Gemini, sin usar la caché local" onClick={() => go(true)}>Reanalizar</button>
+          {out.status !== 'sin_citas' && <button type="button" className={btn} title="Vuelve a leer con Gemini, sin usar la caché local" onClick={() => go(true, state.scope)}>Reanalizar</button>}
+          {expandable && out.scope !== 'capitulo' && <button type="button" className={btn} title="Envía a Gemini los capítulos completos donde aparece la ficha, no solo tus citas" onClick={() => go(false, 'capitulo')}>Ampliar al capítulo completo</button>}
         </div>
       )}
       {out?.status === 'ok' && (

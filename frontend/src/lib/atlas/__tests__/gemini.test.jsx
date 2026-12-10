@@ -20,7 +20,7 @@ const SYMBOL = {
 
 describe('GeminiDraft', () => {
   it('asks nothing until the button is pressed, then shows an unconfirmed draft with its quotes', async () => {
-    const run = vi.fn(async () => ({ status: 'ok', model: 'gemini-2.5-flash-lite', discarded: 1, result: SYMBOL }))
+    const run = vi.fn(async () => ({ status: 'ok', model: 'gemini-3.5-flash-lite', discarded: 1, result: SYMBOL }))
     render(<GeminiDraft label="Analizar símbolo con Gemini" run={run} renderResult={SymbolResult} />)
     expect(run).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Analizar símbolo con Gemini' }))

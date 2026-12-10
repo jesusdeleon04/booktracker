@@ -503,7 +503,10 @@ def start_background(app):
         while True:
             time.sleep(BACKGROUND_EVERY_S)
             try:
-                background_tick(app)
+                import config
+
+                if config.atlas_heavy_enabled():
+                    background_tick(app)
             except Exception as exc:  # never take the web process down
                 app.logger.warning("atlas: el análisis en segundo plano falló (%s)", type(exc).__name__)
 

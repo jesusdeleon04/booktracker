@@ -85,3 +85,48 @@ FRONTEND_DIST = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend", "dist")
 HOST = os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "5000"))
 DEBUG = os.environ.get("FLASK_DEBUG", "0") == "1"
+
+
+# ── Atlas: análisis pesado y Gemini (un solo lugar donde se deciden) ──────────
+# Dos banderas independientes, leídas del entorno en cada llamada (así un cambio en .env o un test
+# se aplica al momento):
+#   ATLAS_HEAVY_ANALYSIS_ENABLED  motor que lee el libro (análisis, familias, hallazgos automáticos, segundo plano)
+#   ATLAS_GEMINI_ENABLED          lecturas con Gemini (ATLAS_GEMINI=0 sigue valiendo como alias antiguo)
+# Si no están definidas: APAGADAS en un servidor publicado (Render: la variable RENDER; o BOOKTRACKER_ENV=production)
+# y ENCENDIDAS en local / Cloud Run (donde se ponen en true a propósito). El Atlas manual (fichas, citas, notas,
+# vistas, grafos) no depende de ninguna: sigue funcionando siempre.
+_FALSE = ("0", "false", "off", "no")
+_TRUE = ("1", "true", "on", "yes")
+
+
+def is_hosted_lite():
+    """True en el servicio gratuito publicado (Render: 512 MB, 0,1 CPU): ahí el análisis pesado parte apagado."""
+    env = os.environ
+    return bool((env.get("RENDER") or "").strip()) or (env.get("BOOKTRACKER_ENV") or "").strip().lower() in ("production", "prod")
+
+
+def _atlas_flag(*names):
+    """Primera variable definida y reconocible entre `names`; si ninguna, encendida salvo en el servidor publicado."""
+    for name in names:
+        raw = (os.environ.get(name) or "").strip().lower()
+        if raw in _TRUE:
+            return True
+        if raw in _FALSE:
+            return False
+    return not is_hosted_lite()
+
+
+def atlas_heavy_enabled():
+    return _atlas_flag("ATLAS_HEAVY_ANALYSIS_ENABLED")
+
+
+def atlas_gemini_enabled():
+    return _atlas_flag("ATLAS_GEMINI_ENABLED", "ATLAS_GEMINI")
+
+
+ANALYSIS_DISABLED_MESSAGE = "El análisis automático solo está disponible en la versión local."
+
+
+def atlas_capabilities():
+    """Lo que el frontend necesita saber para ocultar o explicar los botones de análisis."""
+    return {"heavyAnalysis": atlas_heavy_enabled(), "gemini": atlas_gemini_enabled(), "message": ANALYSIS_DISABLED_MESSAGE}

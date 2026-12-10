@@ -21,6 +21,13 @@ services:
         sync: false
       - key: BOOKTRACKER_CONTACT
         sync: false
+      # Atlas: lo manual (fichas, citas, notas, vistas, grafos) funciona siempre y vive en Supabase.
+      # El análisis pesado y Gemini quedan APAGADOS aquí (512 MB, 0,1 CPU): solo local (127.0.0.1:5000) y Cloud Run.
+      # Los endpoints responden 503 {code: analysis_disabled} y el motor no se carga ni arranca el hilo de fondo.
+      - key: ATLAS_HEAVY_ANALYSIS_ENABLED
+        value: "false"
+      - key: ATLAS_GEMINI_ENABLED
+        value: "false"
       # Per-file upload limit in MB (Supabase Storage's free plan caps files at 50).
       - key: MAX_UPLOAD_MB
         value: "50"

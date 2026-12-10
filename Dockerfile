@@ -17,6 +17,8 @@ COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 COPY backend/ backend/
 COPY --from=web /app/frontend/dist frontend/dist
+# Atlas: la imagen no fija ATLAS_HEAVY_ANALYSIS_ENABLED / ATLAS_GEMINI_ENABLED, así sirve a Render y a Cloud Run.
+# Render los pone en false (render.yaml); en Cloud Run se ponen en true (--set-env-vars). Sin definir, Render => apagadas.
 # CACHE_MAX_MB caps api_cache.db: on Cloud Run /tmp lives in the instance's RAM.
 ENV BOOKTRACKER_DATA_DIR=/tmp/booktracker-data CACHE_MAX_MB=64
 EXPOSE 10000

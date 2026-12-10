@@ -149,7 +149,9 @@ ${value}` : marked })
 /** «Analizar personaje con Gemini»: optional and on demand, in the card of a Personaje (Atlas and the editor's drawer). */
 export default function CharacterGemini({ bookId, entity, variant = 'atlas' }) {
   return (
-    <GeminiDraft label="Analizar personaje con Gemini" variant={variant} run={(o) => atlasApi.geminiCharacter(bookId, entity.id, o)}
+    <GeminiDraft label="Analizar personaje con Gemini" variant={variant} expandable
+      hintText="Opcional. Envía a Gemini solo las citas que anclaste a esta ficha (no los capítulos); no escribe prosa ni guarda nada sin tu aceptación."
+      run={(o) => atlasApi.geminiCharacter(bookId, entity.id, o)}
       renderResult={(result) => <CharacterBlocks bookId={bookId} entity={entity} result={result} variant={variant} />} />
   )
 }

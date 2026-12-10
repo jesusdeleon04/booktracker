@@ -119,7 +119,9 @@ def test_switched_off_even_with_a_key(c, gem, monkeypatch):
     fake = gem({})
     monkeypatch.setenv("ATLAS_GEMINI", "0")
     book, sym = symbol_book(c)
-    assert post_symbol(c, book, sym)["status"] == "desactivado" and fake.calls == []
+    # the route itself answers the controlled «analysis_disabled» notice (503) and never reaches the client
+    res = c.post(ANA, f"{base(book)}/entities/{sym['id']}/gemini", json={})
+    assert res.status_code == 503 and res.get_json()["code"] == "analysis_disabled" and fake.calls == []
 
 
 def test_a_429_is_retried_with_growing_backoff_then_falls_back(c, gem):
@@ -142,9 +144,9 @@ def test_other_errors_and_malformed_answers_fall_back(c, gem):
     gem(RuntimeError("red caída"))
     assert post_symbol(c, book, sym)["status"] == "error"
     gem("esto no es JSON")
-    assert post_symbol(c, book, sym)["status"] == "error"
+    assert post_symbol(c, book, sym)["status"] == "respuesta"
     gem({"funcion_simbolica": "falta lo demás"})                      # valid JSON, wrong schema
-    assert post_symbol(c, book, sym)["status"] == "error"
+    assert post_symbol(c, book, sym)["status"] == "respuesta"
 
 
 def test_a_failure_halfway_keeps_what_was_read_and_says_it_is_partial(c, gem):
@@ -203,7 +205,7 @@ def test_the_symbol_draft_is_unconfirmed_literal_and_saves_nothing(c, gem):
     assert r["evolucion"][0]["tramo"].startswith("Capítulo 1") and r["citas"][0]["chapter"].startswith("Capítulo 1")
     assert snapshot(c, book, sym) == before                           # sovereignty: notes, attrs, lock, fields, version
     cfg = fake.calls[0]["config"]
-    assert fake.calls[0]["model"] == "gemini-2.5-flash-lite" and cfg.temperature <= 0.2
+    assert fake.calls[0]["model"] == "gemini-3.5-flash-lite" and cfg.temperature <= 0.2
     assert cfg.response_mime_type == "application/json" and cfg.response_schema is atlas_gemini.AnalisisSimbolo
     assert "prosa" in cfg.system_instruction and "Mis notas: el que sueña." in fake.calls[0]["contents"]
 
@@ -427,7 +429,7 @@ def test_the_echo_types_are_the_closed_list(c, gem):
     book, sym = symbol_book(c)
     gem({**good_resonance(), "tipo_eco": "melancolia"})               # outside the list: the schema rejects it
     url, body = arc_url(book, sym)
-    assert data(c.post(ANA, url, json=body))["status"] == "error"
+    assert data(c.post(ANA, url, json=body))["status"] == "respuesta"
 
 
 def test_resonance_without_key_and_with_a_429_falls_back(c, gem, monkeypatch):
@@ -476,7 +478,14 @@ def good_character(n):
 
 
 def post_char(c, book, who, **body):
-    return data(c.post(ANA, f"{base(book)}/entities/{who['id']}/gemini", json=body or None))
+    body.setdefault("scope", "capitulo")   # the older tests read whole chapters; the default (anchored quotes) has its own tests below
+    return data(c.post(ANA, f"{base(book)}/entities/{who['id']}/gemini", json=body))
+
+
+def anchor(c, book, who, writing_id, text, fragment):
+    """The author anchors `fragment` of a chapter to a card."""
+    start = text.index(fragment)
+    return data(c.post(ANA, f"{base(book)}/entities/{who['id']}/evidence", json={"writingId": writing_id, "start": start, "end": start + len(fragment)}), 201)
 
 
 def test_the_character_draft_is_structured_literal_traceable_and_saves_nothing(c, gem):
@@ -562,13 +571,14 @@ def test_character_without_key_off_429_and_errors_fall_back(c, gem, monkeypatch)
     assert post_char(c, book, aedo)["status"] == "sin_clave"
     monkeypatch.setenv("GEMINI_API_KEY", FAKE_KEY)
     monkeypatch.setenv("ATLAS_GEMINI", "0")
-    assert post_char(c, book, aedo)["status"] == "desactivado"
+    res = c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={})  # switched off: a controlled 503, never the client
+    assert res.status_code == 503 and res.get_json()["code"] == "analysis_disabled"
     monkeypatch.delenv("ATLAS_GEMINI")
     fake = gem(Err429("429 RESOURCE_EXHAUSTED"))
     out = post_char(c, book, aedo)
     assert out["status"] == "limite" and out["result"] is None and len(fake.calls) == atlas_gemini.RETRIES + 1 and fake.sleeps == [2.0, 4.0, 8.0]
     gem("esto no es JSON")
-    assert post_char(c, book, aedo)["status"] == "error"
+    assert post_char(c, book, aedo)["status"] == "respuesta"
 
 
 def test_a_locked_character_with_author_fields_is_never_touched(c, gem):
@@ -604,3 +614,78 @@ def test_the_character_reading_is_cached_per_chapter_and_reanalyze_forces_it(c, 
     post_char(c, book, aedo)
     assert post_char(c, book, aedo)["fromCache"] is True and len(fake.calls) == 2
     assert post_char(c, book, aedo, force=True)["calls"] == 2 and len(fake.calls) == 4
+
+
+# ── personaje: por defecto solo las citas ancladas por el autor ─────────────
+
+
+def test_default_scope_sends_only_the_anchored_quotes_in_one_request(c, gem, app):
+    book, aedo, _lena = character_book(c)
+    ids = writing_ids(app, book)
+    anchor(c, book, aedo, ids["Uno"], CH1, Q1)
+    anchor(c, book, aedo, ids["Tres"], CH3, Q3)
+    fake = gem(lambda req: {**good_character(1), "alias_detectados": [], "citas_del_rol": [Q1, Q3],
+                            "rasgos_y_estados": [{"rasgo": "Sueña.", "cita": Q1}], "relaciones_sugeridas": [],
+                            "evolucion_por_capitulo": [{"tramo": "x", "cambio": "Vuelve.", "cita": Q3}]})
+    before = snapshot(c, book, aedo)
+    out = data(c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={}))
+    assert out["status"] == "ok" and out["scope"] == "citas" and out["quotesSent"] == 2 and out["quotesTotal"] == 2
+    assert len(fake.calls) == 1 and out["calls"] == 1
+    sent = fake.calls[0]["contents"]
+    assert Q1 in sent and Q3 in sent and CH1 not in sent and CH3 not in sent       # the quotes, never the chapters
+    assert [x["quote"] for x in out["result"]["citasDelRol"]] == [Q1, Q3]
+    assert out["result"]["evolucion"][0]["tramo"].startswith("Capítulo 3")
+    assert snapshot(c, book, aedo) == before                                        # sovereignty
+    again = data(c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={}))
+    assert again["fromCache"] is True and len(fake.calls) == 1                       # cache
+    assert data(c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={"force": True}))["calls"] == 1
+
+
+def test_no_anchored_quotes_is_its_own_status_and_nothing_is_sent(c, gem):
+    book, aedo, _lena = character_book(c)
+    fake = gem(per_chapter(good_character))
+    out = data(c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={}))
+    assert out["status"] == "sin_citas" and out["quotesSent"] == 0 and fake.calls == []
+    assert "ancladas" in out["message"]
+
+
+def test_expanding_to_the_whole_chapter_is_explicit(c, gem):
+    book, aedo, _lena = character_book(c)
+    fake = gem(per_chapter(good_character))
+    out = data(c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={"scope": "capitulo"}))
+    assert out["status"] == "ok" and out["scope"] == "capitulo" and len(fake.calls) == 2
+    assert c.post(ANA, f"{base(book)}/entities/{aedo['id']}/gemini", json={"scope": "libro"}).status_code == 400
+
+
+def test_quote_selection_fits_the_budget_and_spreads_over_chapters():
+    qs = [{"index": i // 5, "start": i, "quote": "q" * 100 + str(i)} for i in range(20)]      # 4 chapters x 5 quotes
+    chosen, total = atlas_gemini.select_quotes(qs, budget=100_000, limit=40)
+    assert len(chosen) == 20 and total == 20                                                  # everything fits → everything goes
+    chosen, total = atlas_gemini.select_quotes(qs, budget=850, limit=40)                      # fits 8 of 20
+    assert total == 20 and len(chosen) == 8 and sum(len(q["quote"]) for q in chosen) <= 850
+    assert {q["index"] for q in chosen} == {0, 1, 2, 3} and [q["index"] for q in chosen] == sorted(q["index"] for q in chosen)
+    chosen, _ = atlas_gemini.select_quotes(qs, budget=100_000, limit=4)
+    assert sorted(q["index"] for q in chosen) == [0, 1, 2, 3]
+
+
+def test_failures_have_their_own_specific_status(c, gem):
+    class Err404(Exception):
+        code = 404
+
+    class Err403(Exception):
+        code = 403
+
+    book, aedo, _lena = character_book(c)
+    gem(Err404("404 NOT_FOUND. model no longer available"))
+    assert post_char(c, book, aedo)["status"] == "modelo"
+    gem(Err403("403 PERMISSION_DENIED"))
+    assert post_char(c, book, aedo)["status"] == "clave"
+    gem(ConnectionError("boom"))
+    assert post_char(c, book, aedo)["status"] == "red"
+    gem(RuntimeError("otra cosa"))
+    out = post_char(c, book, aedo)
+    assert out["status"] == "error" and out["available"] is True and FAKE_KEY not in json.dumps(out)
+
+
+def test_the_default_model_is_a_current_one():
+    assert atlas_gemini.DEFAULT_MODEL == "gemini-3.5-flash-lite"

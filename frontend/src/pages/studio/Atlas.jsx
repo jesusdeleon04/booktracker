@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { atlasApi } from '../../lib/atlas/api'
 import { bump, useAtlasRevision } from '../../lib/atlas/revision'
+import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
 import { CATEGORIES, categoryCounts } from '../../lib/atlas/sky'
 import { OPEN_MESSAGES, classifyOpenError } from '../../lib/atlas/status'
 import Sky from '../../components/atlas/Sky'
@@ -67,6 +68,7 @@ export default function Atlas() {
   const { bookId, vista = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
+  const caps = useAtlasCapabilities()
   const [summary, setSummary] = useState(null)
   const [entities, setEntities] = useState([])
   const [findings, setFindings] = useState([])
@@ -176,10 +178,16 @@ export default function Atlas() {
               ← {summary?.title || 'Libro'}
             </Link>
             <span className="atlas-sp" />
-            <span className="atlas-local">IA local · tus textos no salen de la app</span>
-            <button type="button" className="atlas-btn is-primary" onClick={analyze} disabled={busy || blocked}>
-              {busy ? `Leyendo… ${Math.round((run.progress || 0) * 100)} %` : 'Leer libro'}
-            </button>
+            {caps.heavyAnalysis ? (
+              <>
+                <span className="atlas-local">IA local · tus textos no salen de la app</span>
+                <button type="button" className="atlas-btn is-primary" onClick={analyze} disabled={busy || blocked}>
+                  {busy ? `Leyendo… ${Math.round((run.progress || 0) * 100)} %` : 'Leer libro'}
+                </button>
+              </>
+            ) : (
+              <span className="atlas-local" role="note">{caps.message}</span>
+            )}
           </header>
           <div className="atlas-body">
             <nav className="atlas-tabs atlas-sections" aria-label="Secciones del Atlas" style={{ marginTop: 0 }}>
@@ -210,7 +218,7 @@ export default function Atlas() {
               </div>
             )}
             {runNote && <p className="atlas-hint" role="status">{runNote}</p>}
-            {summary && !summary.analyzed && !busy && summary.entities === 0 && (
+            {caps.heavyAnalysis && summary && !summary.analyzed && !busy && summary.entities === 0 && (
               <p className="atlas-empty">Este libro aún no ha sido leído por el Atlas. Pulsa «Leer libro»: verás lo que propone, sin confirmar, y nada cambiará en tu texto.</p>
             )}
 

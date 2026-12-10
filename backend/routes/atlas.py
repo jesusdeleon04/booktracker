@@ -8,6 +8,7 @@ from functools import wraps
 
 from flask import Blueprint, request
 
+import config
 from models import db
 from services import atlas_store as store
 from services import studio_access
@@ -38,6 +39,36 @@ def _book_route(fn):
             return fail("La petición no es válida.")
 
     return wrapper
+
+
+def _disabled_reply():
+    return fail(config.ANALYSIS_DISABLED_MESSAGE, 503, code="analysis_disabled")
+
+
+def _needs(flag):
+    """Gate for the heavy engine / Gemini routes: with the flag off (the published Render service) it answers at once
+    with a controlled 503 {code: 'analysis_disabled'}, before touching the database or importing the engine."""
+
+    def deco(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not flag():
+                return _disabled_reply()
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return deco
+
+
+heavy_only = _needs(config.atlas_heavy_enabled)
+gemini_only = _needs(config.atlas_gemini_enabled)
+
+
+@bp.get("/api/atlas/capabilities")
+def capabilities():
+    """Which automatic features this server runs (the UI hides or explains the buttons of the ones that are off)."""
+    return ok(config.atlas_capabilities())
 
 
 def _body():
@@ -116,6 +147,7 @@ def entity_quotes(user, book, entity_id):
 
 
 @bp.post(BASE + "/entities/<int:entity_id>/gemini")
+@gemini_only
 @_book_route
 def entity_gemini(user, book, entity_id):
     """On demand and optional: Gemini's structured reading of a Símbolo or Personaje card, as an unconfirmed draft. Saves nothing."""
@@ -126,9 +158,12 @@ def entity_gemini(user, book, entity_id):
     chapters = body.get("chapters")
     if chapters is not None and not (isinstance(chapters, list) and all(isinstance(x, int) for x in chapters)):
         return fail("Los capítulos deben ser una lista de identificadores.")
+    scope = body.get("scope", "citas")
+    if scope not in ("citas", "capitulo"):
+        return fail("El alcance debe ser «citas» o «capitulo».")
     kind = store.entity_row(user, book, entity_id).kind
     if kind == "personaje":
-        return ok(atlas_gemini.analizar_personaje(user, book, entity_id, force=force, chapters=chapters))
+        return ok(atlas_gemini.analizar_personaje(user, book, entity_id, force=force, chapters=chapters, scope=scope))
     return ok(atlas_gemini.analizar_simbolo(user, book, entity_id, force=force, chapters=chapters))
 
 
@@ -322,12 +357,15 @@ def undo(user, book, change_id):
 
 @bp.record_once
 def _start_background(state):
+    if not config.atlas_heavy_enabled():  # published service: no background thread, the engine is never imported
+        return
     from services import atlas_runner
 
     atlas_runner.start_background(state.app)
 
 
 @bp.post(BASE + "/analyze")
+@heavy_only
 @_book_route
 def analyze(user, book):
     from services import atlas_runner
@@ -338,6 +376,7 @@ def analyze(user, book):
 
 
 @bp.get("/api/atlas/runs/<int:run_id>")
+@heavy_only
 def get_run(run_id):
     """Polling the progress also moves the work on."""
     from atlas_models import AtlasRun
@@ -427,6 +466,7 @@ def resonance_arc(user, book):
 
 
 @bp.post(BASE + "/resonances/arc/gemini")
+@gemini_only
 @_book_route
 def resonance_arc_gemini(user, book):
     """On demand and optional: Gemini's structured reading of one arc, as an unconfirmed draft. Saves nothing."""
@@ -591,6 +631,7 @@ def continuity(user, book):
 
 
 @bp.get(BASE + "/families")
+@heavy_only
 @_book_route
 def families(user, book):
     """The author's families crossed with the text: words found with their type and quote, per chapter, thresholds. Editing
@@ -601,6 +642,7 @@ def families(user, book):
 
 
 @bp.post(BASE + "/families/suggest")
+@heavy_only
 @_book_route
 def families_suggest(user, book):
     """A draft family from one card, by statistics on the book's text. Unconfirmed; nothing is saved."""
