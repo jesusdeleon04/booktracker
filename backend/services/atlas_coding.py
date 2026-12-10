@@ -176,7 +176,7 @@ def get_config(user, book):
 
     return {"relationTypes": a.get("relationTypes", []), "stages": a.get("stages", []), "relationTags": a.get("relationTags", {}),
             "builtinTypes": atlas_kin.BUILTIN_TYPES, "causalLoops": a.get("causalLoops", {}),
-            "groups": a.get("groups", []), "rules": a.get("rules", []),
+            "groups": a.get("groups", []), "rules": a.get("rules", []), "families": a.get("families", []),
             "base": {"relation_type": list(vocab.values("relation_type")), "stage": list(vocab.values("stage"))},
             "note": "Tus tipos y etapas se apoyan en uno de la lista base, que es el que usan el grafo, la cronología y la huella."}
 
@@ -235,6 +235,10 @@ def put_config(user, book, data):
         a["stages"] = _clean_types(data["stages"], "stage", ())
     if "groups" in data:
         a["groups"] = _clean_groups(user, book, data["groups"])
+    if "families" in data:  # semantic families (services/atlas_families.py): the author's, after the groups they may name
+        from services import atlas_families
+
+        a["families"] = atlas_families.clean_families(user, book, data["families"], a.get("groups", []))
     if "rules" in data:  # Parte 2.1: the author's continuity rules (services/atlas_continuity.py)
         from services import atlas_continuity
 
@@ -258,6 +262,10 @@ def put_config(user, book, data):
     sheet.extra = json.dumps(extra, ensure_ascii=False)
     store._log(user, book, "config", sheet.id, "update", {"atlas": before}, {"atlas": a})
     db.session.commit()
+    if before.get("families") != a.get("families"):  # an edited family withdraws what it proposed and proposes again over the text
+        from services import atlas_families
+
+        atlas_families.sync(user, book)
     if "rules" in data or (before.get("rules") != a.get("rules")):
         from services import atlas_continuity
 

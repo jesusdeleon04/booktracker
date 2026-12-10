@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
+import { wordLine } from '../../lib/atlas/families'
 
 /**
  * Bloque C10 · on what a deduction rests, in three kinds that never mix, the same badges everywhere:
@@ -51,7 +52,7 @@ export function EvidenceList({ evidence = [] }) {
           return <li key={i}><Basis kind="regla" /> <span>{e.rule}</span>{e.confidence != null && <small> · confianza {pct(e.confidence)}</small>}</li>
         }
         return (
-          <li key={i}><Basis kind="texto" /> <q className="atlas-evidence-quote">{e.quote}</q>{e.note && <small> · {e.note}</small>}</li>
+          <li key={i}><Basis kind="texto" /> <q className="atlas-evidence-quote">{e.quote}</q>{e.note && <small> · {e.note}</small>}{e.termino_texto && <small> · {wordLine(e)}</small>}</li>
         )
       })}
     </ul>

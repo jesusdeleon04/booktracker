@@ -7,6 +7,8 @@ import { ProposalNote } from './Proposal'
 import { BASE_STAGE, MergePanel, RelationForm, RelationRow, useAtlasConfig } from './Editing'
 import { NoteMedia } from './QuickNote'
 import CardSelect from './CardSelect'
+import GeminiDraft, { SymbolResult, symbolDraftText } from './GeminiDraft'
+import CharacterGemini from './CharacterGemini'
 import KindFields from './KindFields'
 import { contextKinds } from '../../lib/atlas/kinds'
 
@@ -188,6 +190,11 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
           </div>
           <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
           <KindFields entity={e} cards={cards} onSave={async (body) => done(await atlasApi.updateEntity(bookId, e.id, body), 'Guardado: ahora es tuyo.')} />
+          {e.kind === 'simbolo' && (
+            <GeminiDraft label="Analizar símbolo con Gemini" run={() => atlasApi.geminiSymbol(bookId, e.id)} renderResult={SymbolResult}
+              onAccept={async (r) => done(await atlasApi.updateEntity(bookId, e.id, { notes: [e.notes || '', symbolDraftText(r)].filter(Boolean).join('\n\n') }), 'Guardado en tus notas: ahora es tuyo.')} />
+          )}
+          {e.kind === 'personaje' && <CharacterGemini bookId={bookId} entity={e} />}
           <div className="atlas-sec">{e.kind === 'nota' ? 'Texto de la nota' : 'Notas del autor'}</div>
           <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={Math.min(16, Math.max(4, Math.ceil(notes.length / 60)))} maxLength={20000} style={{ width: '100%' }} />
           <NoteMedia items={e.attrs?.adjuntos} />

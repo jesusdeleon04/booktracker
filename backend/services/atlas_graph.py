@@ -120,7 +120,8 @@ def analyze_graph(user_id, book_id, run_id=None):
                 best[(a, b)] = (together, score, "verso" if poetry and level == "frase" else level, threshold)
     stats["umbral_g2"] = {lv: (network.G2_CRITICAL if len(u) >= 400 else G2_SHORT) for lv, u in levels.items()}
 
-    declared = {frozenset((r.source_id, r.target_id)) for r in relations if r.origin != "generated_unconfirmed"}
+    declared = {frozenset((r.source_id, r.target_id)) for r in relations
+                if r.origin != "generated_unconfirmed" or (r.label or "").startswith("familia «")}  # a family's proposal holds its pair
     existing = {(r.source_id, r.target_id, r.type): r for r in relations
                 if r.origin == "generated_unconfirmed" and r.type in ENGINE_RELATION_TYPES and r.method in ("estadistica", "heuristica")}
     kept = set()
@@ -364,6 +365,9 @@ def resonances_payload(user_id, book_id, color="categoria", kinds=None, origin=N
     arcs = network.resonances([{"index": c["index"], "words": c["words"]} for c in chapters], presence, min_gap=min_gap)
     for a in arcs:
         a["name"] = entities[a["entity"]].name
+    from services import atlas_families  # semantic families: arcs of a family that comes back (generated_unconfirmed, regla)
+
+    arcs += atlas_families.resonance_arcs(user_id, book_id, chapters, min_gap, kinds, origin)
     # Fase 10: echoes the local model found between two chapters (only when the ML worker ran)
     col = {c["writing_id"]: i for i, c in enumerate(chapters)}
     if origin in (None, "generated_unconfirmed") and (not kinds or "eco" in kinds):

@@ -9,6 +9,7 @@ import { CATEGORIES } from '../../lib/atlas/sky'
 import { scanSummary } from '../../lib/atlas/scan'
 import './drawer.css'
 import CardSelect from './CardSelect'
+import CharacterGemini from './CharacterGemini'
 import { KIND_FIELDS, contextKinds, kindPayload } from '../../lib/atlas/kinds'
 
 const TABS = [
@@ -169,6 +170,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
                   </button>
                 ))}
                 {open === e.id && quotes[e.id] && quotes[e.id].length === 0 && <p className="atlas-drawer-hint">Sin citas.</p>}
+                {open === e.id && e.kind === 'personaje' && <CharacterGemini key={e.id} bookId={book} entity={e} variant="drawer" />}
               </article>
             ))}
           </>

@@ -1047,6 +1047,7 @@ ACCEPT = {
     "semilla_mencionada": ("Activar la semilla", "La semilla pasa a ficha activa."),
     "hipotesis_simbolo": ("Aceptar", "La ficha queda confirmada y la lectura por plantilla se guarda como sugerencia generada (no como tu texto). "
                                      "Tu significado lo escribes tú en la ficha. Se puede deshacer."),
+    "familia_relacion": ("Crear el vínculo", "Se crea la relación entre las dos fichas, confirmada por ti. Tu familia no cambia."),
     "vincular_a_ficha": ("Vincular", "La forma pasa a ser otro nombre de tu ficha y el Atlas la busca en el texto. Se puede deshacer."),
     "hermanos_implicitos": ("Hacerlos hermanos", "Se crea la relación «hermano/a de» entre los dos, confirmada por ti. Se puede deshacer."),
     "posible_misma_entidad": ("Vincular", "La figura sin nombre pasa a ser otro nombre de la ficha y el Atlas la busca en el texto. Se puede deshacer."),
@@ -1055,7 +1056,7 @@ SEEN = ("Dar por visto", "Sin consecuencia automática: el aviso sale de la band
 SEVERITY_RANK = {"error": 0, "aviso": 1, "sugerencia": 2, "dato": 3}
 CODE_RANK = {"contradiccion_temporal": 0, "continuidad": 0, "ciclo_genealogico": 0, "causal_ciclo": 0, "efecto_antes_que_causa": 0,
              "parentesco_incompatible": 0, "edad_progenitor": 0, "vincular_a_ficha": 1, "posible_misma_entidad": 1, "posible_alias": 1, "semilla_mencionada": 2,
-             "vinculo_nuevo": 3, "posible_relacion": 3, "desaparece": 4, "lugar_sin_base": 4, "posible_causa": 6}
+             "vinculo_nuevo": 3, "posible_relacion": 3, "familia_relacion": 3, "familia_huella": 4, "desaparece": 4, "lugar_sin_base": 4, "posible_causa": 6}
 
 
 def finding_dict(f):
@@ -1103,7 +1104,7 @@ def _accept_consequence(user, book, f, data):
     quote = next((e.get("quote") for e in (f.evidence or []) if (e or {}).get("quote")), "")
     if f.code == "posible_alias" and len(ids) >= 2:
         return _accept_alias(user, book, ids)
-    if f.code in ("posible_relacion", "vinculo_nuevo") and len(ids) >= 2:
+    if f.code in ("posible_relacion", "vinculo_nuevo", "familia_relacion") and len(ids) >= 2:
         rtype = _choice(pick(data or {}, "type", default="coaparece"), "relation_type", "el tipo de relación")
         return _accept_relation(user, book, f, ids, rtype, quote[:MAX_LABEL] if rtype != "coaparece" else "", f.method)
     if f.code == "posible_causa" and len(ids) >= 2:

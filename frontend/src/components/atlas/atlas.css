@@ -364,3 +364,15 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-order-control select { max-width: 100%; }
 .atlas-order-control .atlas-seg { display: flex; flex-wrap: wrap; max-width: 100%; }
 .atlas-order-control .atlas-seg button { white-space: normal; flex: 1 1 auto; }
+.atlas-gemini { margin: 10px 0; }
+.atlas-gemini-unit { border-top: 1px solid var(--line, rgba(255, 255, 255, 0.12)); padding: 6px 0; }
+.atlas-gemini-unit p { margin: 3px 0; }
+
+/* Familias semánticas (10 Dec 2026) */
+.atlas-tl-form textarea { background: rgba(6, 6, 11, 0.7); color: var(--text); border: 1px solid var(--line-strong); padding: 5px 8px; font-size: 13px; min-width: 0; font-family: inherit; resize: vertical; }
+.atlas-family-form { flex-direction: column; align-items: stretch; }
+.atlas-family-form > label { width: 100%; }
+.atlas-family-cards { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 1px solid var(--line); padding: 6px 10px; margin: 0; min-width: 0; }
+.atlas-family-cards legend { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 0 4px; }
+.atlas-family-draft { border-left: 2px solid var(--line-strong); padding-left: 10px; }
+.atlas-family-result details > summary { cursor: pointer; }

@@ -139,7 +139,7 @@ export function dualTimelineLayout(timeline, { width = 960, rowHeight = 46, topB
 
 export const ARC_COLORS = {
   personaje: '#d4a359', lugar: '#7fa3a0', tema: '#7b6fd0', idea: '#9b8cf0', concepto: '#9b8cf0', simbolo: '#c9706a',
-  hito: '#ede8df', nota: '#a29fae', sin_asignar: '#a29fae', cerca: '#e8c98d', media: '#c9706a', lejos: '#7b6fd0',
+  hito: '#ede8df', familia: '#6fb59a', nota: '#a29fae', sin_asignar: '#a29fae', cerca: '#e8c98d', media: '#c9706a', lejos: '#7b6fd0',
 }
 
 /**

@@ -105,7 +105,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
       </section>
     )
   }
-  const panel = <ResonancePanel data={data} pick={pick} detail={detail} onClose={() => choose(null)} onOpen={(id) => byId[id] && onOpen?.(byId[id])} />
+  const panel = <ResonancePanel data={data} pick={pick} detail={detail} onClose={() => choose(null)} onOpen={(id) => byId[id] && onOpen?.(byId[id])}
+    onGemini={(a, o) => atlasApi.geminiArc(bookId, a.entity, a.from, a.to, o)} />
   if (asList) {
     return (
       <section>

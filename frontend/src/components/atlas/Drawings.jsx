@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { typeLabel, wordLine } from '../../lib/atlas/families'
 import { ARC_COLORS, dualTimelineLayout, forceLayout, personLanesLayout, resonanceLayout, visibleLabels } from '../../lib/atlas/geometry'
 import { label, values } from '../../lib/atlas/vocab'
 import { REL_COLOR, kindLabel } from './Cards'
+import GeminiDraft, { ResonanceResult } from './GeminiDraft'
 import { Method, OriginTag } from './Origin'
 import { RelationForm, RelationRow, useAtlasConfig } from './Editing'
 
@@ -482,10 +484,10 @@ function ArcsCanvas({ layout, height }) {
 export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOrigin, pick, onPick }) {
   const height = 440
   const layout = useMemo(() => resonanceLayout(data?.chapters || [], data?.arcs || [], { width: W, height }), [data])
-  const all = ['personaje', 'lugar', 'tema', 'simbolo', 'hito', 'idea', 'concepto', 'eco']
+  const all = ['personaje', 'lugar', 'tema', 'simbolo', 'hito', 'idea', 'concepto', 'familia', 'eco']
   const chapters = data?.chapters || []
   const every = Math.max(1, Math.ceil(chapters.length / 40))
-  const isArc = (a) => pick?.arc && pick.arc.entity === a.entity && pick.arc.from === a.from && pick.arc.to === a.to && pick.arc.kind === a.kind
+  const isArc = (a) => pick?.arc && pick.arc.entity === a.entity && pick.arc.familyKey === a.familyKey && pick.arc.from === a.from && pick.arc.to === a.to && pick.arc.kind === a.kind
   const maxWords = data?.legend?.maxWords ?? Math.max(0, ...chapters.map((c) => c.words || 0))
   return (
     <figure className="atlas-figure">
@@ -510,7 +512,7 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
           {all.map((k) => (
             <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => onKinds?.(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
               <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: ARC_COLORS[k] || '#ece8dc', marginRight: 6 }} />
-              {k === 'eco' ? 'eco' : kindLabel(k)}
+              {k === 'eco' ? 'eco' : k === 'familia' ? 'familia' : kindLabel(k)}
             </button>
           ))}
         </div>
@@ -556,7 +558,7 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
           <text x={W - 6} y={14} textAnchor="end" className="atlas-axis">BARRAS: PALABRAS ↓ · máx. {maxWords}</text>
           {layout.arcs.length <= CANVAS_FROM && layout.arcs.map((a, i) => (
             <g key={i}>
-              <path d={a.path} className={`atlas-arc${isArc(a) ? ' is-on' : ''}`} stroke={ARC_COLORS[a.color] || '#ece8dc'} strokeDasharray={a.kind === 'eco' ? '3 4' : undefined} />
+              <path d={a.path} className={`atlas-arc${isArc(a) ? ' is-on' : ''}`} stroke={ARC_COLORS[a.color] || '#ece8dc'} strokeDasharray={a.kind === 'eco' ? '3 4' : a.kind === 'familia' ? '6 3' : undefined} />
               <path d={a.path} className="atlas-arc-hit" role="button" tabIndex={-1} aria-label={`${a.name}: capítulo ${a.from + 1} a ${a.to + 1}`}
                 onClick={() => onPick?.({ arc: a })}>
                 <title>{a.name}: cap. {a.from + 1} → cap. {a.to + 1} · {a.chapters} capítulos · {a.words} palabras{a.method === 'modelo' ? ' · modelo' : ''}</title>
@@ -575,7 +577,7 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
 }
 
 /** The continuous panel of Resonancias: a chapter (what it holds) or an arc (its rule, its numbers and the quotes). */
-export function ResonancePanel({ data, pick, detail, onClose, onOpen }) {
+export function ResonancePanel({ data, pick, detail, onClose, onOpen, onGemini }) {
   if (!pick) return null
   const chapters = data?.chapters || []
   if (pick.chapter != null) {
@@ -610,6 +612,7 @@ export function ResonancePanel({ data, pick, detail, onClose, onOpen }) {
       </aside>
     )
   }
+  if (a.kind === 'familia') return <FamilyArcPanel a={a} data={data} bookId={data?.bookId} onClose={onClose} />
   return (
     <aside className="atlas-sheet atlas-reso-panel" aria-label={`Arco de ${a.name}`} aria-live="polite">
       <PanelHead title={`${a.name} · capítulo ${a.from + 1} → ${a.to + 1}`} onClose={onClose} />
@@ -663,6 +666,7 @@ export function ResonancePanel({ data, pick, detail, onClose, onOpen }) {
             </p>
           )}
           {detail.logicNote && <p className="atlas-proposal-rule">{detail.logicNote}</p>}
+          {onGemini && <GeminiDraft key={`${a.entity}-${a.from}-${a.to}`} label="Leer el eco con Gemini" run={(o) => onGemini(a, o)} renderResult={ResonanceResult} />}
         </>
       )}
     </aside>
@@ -675,5 +679,32 @@ function PanelHead({ title, onClose }) {
       <h3 className="atlas-name" style={{ margin: 0, fontSize: '1.5rem' }}>{title}</h3>
       <button type="button" className="atlas-btn is-sm" style={{ marginLeft: 'auto' }} onClick={onClose} aria-label="Cerrar el panel">×</button>
     </div>
+  )
+}
+
+/**
+ * Resonancias · an arc of a semantic family: the family comes back after chapters without it. It says which words appeared (each as
+ * the passage has it, with its type) and quotes the exact passage at both ends. Local rules, unconfirmed: nothing is stored.
+ */
+function FamilyArcPanel({ a, data, onClose }) {
+  const chapters = data?.chapters || []
+  const side = (q, i) => q && (
+    <blockquote className="atlas-quote is-small">«{q.cita}»
+      <small>cap. {i + 1} «{chapters[i]?.title}» · {wordLine(q)}</small>
+    </blockquote>
+  )
+  return (
+    <aside className="atlas-sheet atlas-reso-panel" aria-label={`Arco de la familia ${a.name}`} aria-live="polite">
+      <PanelHead title={`Familia «${a.name}» · capítulo ${a.from + 1} → ${a.to + 1}`} onClose={onClose} />
+      <div className="atlas-actions" style={{ marginTop: 0 }}>
+        <Method value={a.method} />
+        <span className="atlas-method">Generado · sin confirmar</span>
+        <span className="atlas-method">familia semántica</span>
+      </div>
+      <p className="atlas-proposal-rule">La familia aparece en el capítulo {a.from + 1} y vuelve en el {a.to + 1}, a {a.chapters} capítulo{a.chapters === 1 ? '' : 's'} y {a.words} palabras de distancia; su intensidad es la menor de las dos cuentas ({a.intensity}).</p>
+      {(a.terms || []).length > 0 && <p className="atlas-hint">Palabras de la familia: {a.terms.map((t) => `«${t.termino_texto}» (${typeLabel(t.tipo_coincidencia)}, ${t.count})`).join(', ')}.</p>}
+      {side(a.fromQuote, a.from)}
+      {side(a.toQuote, a.to)}
+    </aside>
   )
 }

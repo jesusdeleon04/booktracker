@@ -4,7 +4,8 @@ import { useAtlasRevision } from '../../lib/atlas/revision'
 import { footprintSummary } from '../../lib/atlas/geometry'
 import { CATEGORIES } from '../../lib/atlas/sky'
 import { kindLabel } from './Cards'
-import { OriginTag } from './Origin'
+import { Method, OriginTag } from './Origin'
+import { typeLabel } from '../../lib/atlas/families'
 import { GroupSelect, inGroup } from './Analysis'
 import { useAtlasConfig } from './Editing'
 
@@ -77,7 +78,53 @@ export default function Footprint({ bookId, onOpen }) {
           </table>
         </div>
       )}
+      <FamilyRows data={data} chapters={chapters} />
       <p className="atlas-hint">Cada columna es un capítulo, en orden de lectura; el número dice cuántas veces lo nombra el texto (regla: sus nombres y alias). «Vuelve» cuenta las reapariciones tras al menos un capítulo de ausencia.</p>
     </section>
+  )
+}
+
+/**
+ * Huella de las familias semánticas: one row per family of the author's, one cell per chapter with the places where its words
+ * appear (exacta, variante morfológica, campo semántico), the words that showed up with their type and a quote for each.
+ * Computed by rule in the local engine: «generado · sin confirmar», it never replaces the cards' own count above.
+ */
+export function FamilyRows({ data, chapters }) {
+  const rows = data?.families || []
+  if (!rows.length) return null
+  const max = Math.max(1, ...rows.flatMap((f) => f.counts))
+  return (
+    <div className="atlas-sheet atlas-foot-wrap" aria-label="Huella de las familias semánticas">
+      <table className="atlas-foot">
+        <caption className="atlas-eyebrow">Familias semánticas · <Method value="regla" /> generado · sin confirmar</caption>
+        <thead>
+          <tr>
+            <th scope="col">Familia</th>
+            {chapters.map((ch, i) => <th key={ch.writingId} scope="col" title={ch.title}>{i + 1}</th>)}
+            <th scope="col">Palabras que aparecieron</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f) => (
+            <tr key={f.key}>
+              <th scope="row">
+                <span className="atlas-foot-name">{f.label}</span>
+                <small>familia · {f.total} {f.total === 1 ? 'lugar' : 'lugares'}{f.cards?.length ? ` · de ${f.cards.map((c) => c.name).join(', ')}` : ''}</small>
+              </th>
+              {f.counts.map((n, i) => (
+                <td key={i} className={n ? 'is-on' : ''} style={n ? { '--a': (0.25 + 0.75 * (n / max)).toFixed(2) } : undefined}
+                  title={`${f.label} · capítulo ${i + 1} «${chapters[i]?.title || ''}»: ${n} ${n === 1 ? 'lugar' : 'lugares'}`}>
+                  {n || ''}
+                </td>
+              ))}
+              <td className="atlas-foot-sum">
+                {f.terms.map((t) => `«${t.termino_texto}» (${typeLabel(t.tipo_coincidencia)}, ${t.count})`).join(', ')}
+                {f.quotes?.[0] && <q className="atlas-evidence-quote">{f.quotes[0].cita}</q>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

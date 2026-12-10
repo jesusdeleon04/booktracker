@@ -4,6 +4,8 @@ import { bump, shared } from './revision'
 
 const B = (bookId) => `/atlas/books/${bookId}`
 
+const geminiBody = (opts) => ({ ...(opts?.force ? { force: true } : {}), ...(opts?.chapters?.length ? { chapters: opts.chapters } : {}) })
+
 const raw = {
   vocab: () => api.get('/atlas/vocab'),
   summary: (b) => api.get(B(b)),
@@ -25,6 +27,11 @@ const raw = {
   deleteOrder: (b, id) => api.del(`${B(b)}/order/${id}`),
   move: (b, id, kind) => api.post(`${B(b)}/entities/${id}/move`, { kind }),
   resonanceArc: (b, entity, from, to) => api.get(`${B(b)}/resonances/arc`, { entity, from, to }),
+  // Gemini (optional, on demand): a draft, never saved by the server; not a change, so no revision bump
+  // `opts.force` = «Reanalizar»: ignore the server's local cache and read the chapters again; `opts.chapters` = writing ids
+  geminiSymbol: (b, id, opts) => api.post(`${B(b)}/entities/${id}/gemini`, geminiBody(opts)),
+  geminiCharacter: (b, id, opts) => api.post(`${B(b)}/entities/${id}/gemini`, geminiBody(opts)),
+  geminiArc: (b, entity, from, to, opts) => api.post(`${B(b)}/resonances/arc/gemini`, { entity, from, to, ...geminiBody(opts) }),
   evidence: (b, collection, id) => api.get(`${B(b)}/${collection}/${id}/evidence`),
   findings: (b, params) => api.get(`${B(b)}/findings`, params),
   finding: (b, id, action, body) => api.post(`${B(b)}/findings/${id}/${action}`, body),
@@ -63,6 +70,8 @@ const raw = {
   kinDerived: (b, id) => api.get(`${B(b)}/kin/derived/${id}`),
   why: (b, id) => api.get(`${B(b)}/why/${id}`),
   whyLoop: (b, relationIds, group) => api.post(`${B(b)}/why/loop`, { relationIds, group }),
+  families: (b) => api.get(`${B(b)}/families`), // the author's families crossed with the text (local engine, computed on demand)
+  suggestFamily: (b, entityId) => api.post(`${B(b)}/families/suggest`, { entityId }), // a draft: never saved, so no revision bump
   corpus: () => api.get('/atlas/corpus'), // a read, though it goes by POST: it does not bump the revision
   pulse: (b) => api.get(B(b)), // the summary, never shared: to notice a reading finished elsewhere (the background thread)
   drawer: (writingId, bookId) => api.get(`/atlas/writings/${writingId}/drawer`, bookId ? { book: bookId } : undefined),
@@ -74,7 +83,7 @@ const CHANGES = ['createEntity', 'updateEntity', 'deleteEntity', 'act', 'addAlia
   'createOrder', 'updateOrder', 'deleteOrder', 'move', 'finding', 'place', 'scan', 'orphan', 'undo', 'addEvidence', 'moveEvidence',
   'unlinkEvidence', 'putConfig', 'tagRelation', 'updateRelation', 'deleteRelation', 'kinCreate', 'kinType', 'whyLoop']
 const READS = ['summary', 'entities', 'relations', 'order', 'findings', 'orphans', 'footprint', 'graph', 'resonances', 'timeline', 'poetry', 'quotes',
-  'writingQuotes', 'table', 'cell', 'config', 'changes', 'continuity', 'kin', 'kinDerived', 'why']
+  'writingQuotes', 'table', 'cell', 'config', 'changes', 'continuity', 'families', 'kin', 'kinDerived', 'why']
 
 export const atlasApi = { ...raw }
 for (const name of CHANGES) {

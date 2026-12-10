@@ -676,3 +676,14 @@ Todas fallan sin el cambio:
 ### Fuera
 
 Los ajustes 4 y 5, el buzón (que conserva su formulario libre) y el filtro por tipo en las vistas que ya filtraban por categoría (Fichas, Huella).
+
+## Familias semánticas en el motor local (10 dic 2026)
+
+Sin Gemini, sin red, sin migración (viven en `studio_books.extra["atlas"]["families"]`, como los grupos y las reglas: se editan por `PUT /config`, quedan en Historial y se deshacen).
+
+- **La familia es de la autora**: término canónico, variantes, campo semántico, «no confundir con», fichas (de cualquier tipo) y grupos de fichas. El motor nunca la escribe ni toca una ficha: `locked`, `author_fields`, notas y atributos quedan como estaban, y el manuscrito no se lee más que para cruzar.
+- **Cruce** (`services/atlas/semantic.py`, `services/atlas_families.py`): cada lugar del texto devuelve `termino_texto`, `familia` / `termino_canonico`, `tipo_coincidencia` (`exacta` | `variante_morfologica` | `campo_semantico`) y la cita exacta (`cita`, `citaStart`/`citaEnd` la recortan del escrito). Raíz léxica por reglas (plural, género, diminutivos y unas terminaciones derivativas; mínimo 5 letras de raíz: casa y caso no se encuentran; las confusiones como puerta/puerto se excluyen en «no confundir con»).
+- **Umbral**: se ignoran los términos de menos de 3 letras, las palabras vacías y los conectores (y la familia lo dice); un término de campo solo cuenta en un párrafo con 2 o más términos distintos de la familia; uno que llena más del 30 % de los párrafos de un libro largo es un conector, no un campo; una familia propone algo desde 2 lugares en 2 párrafos.
+- **Vistas**: Huella (una fila por familia, por capítulo, con sus palabras y una cita), Resonancias (arcos `familia` con las palabras y la cita de cada extremo), Relaciones (relación `coaparece` sin confirmar con etiqueta «familia «…»» + hallazgo `familia_relacion`: dos fichas de la misma familia, o una ficha nombrada en 2 o más párrafos donde habla la familia de otra), hallazgo `familia_huella` (la familia habla en capítulos donde su ficha no se nombra) y Consultas (`f:<clave>` como operando).
+- **Todo lo inferido** nace `generated_unconfirmed`, método regla; «Aceptar» confirma la relación por las mismas funciones de siempre. Pestaña **Familias** con el editor y «Sugerir borrador» desde una ficha (estadística sobre el propio libro; no se guarda hasta que la autora lo guarda).
+- Pruebas: `tests/test_atlas_familias.py` (16) y `lib/atlas/__tests__/familias.test.jsx` (13).

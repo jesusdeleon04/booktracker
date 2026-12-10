@@ -115,6 +115,23 @@ def entity_quotes(user, book, entity_id):
     return ok({"quotes": out, "total": len(rows)})
 
 
+@bp.post(BASE + "/entities/<int:entity_id>/gemini")
+@_book_route
+def entity_gemini(user, book, entity_id):
+    """On demand and optional: Gemini's structured reading of a Símbolo or Personaje card, as an unconfirmed draft. Saves nothing."""
+    from services import atlas_gemini
+
+    body = _body()
+    force = bool(body.get("force"))  # «Reanalizar»: ignore the local cache and read again
+    chapters = body.get("chapters")
+    if chapters is not None and not (isinstance(chapters, list) and all(isinstance(x, int) for x in chapters)):
+        return fail("Los capítulos deben ser una lista de identificadores.")
+    kind = store.entity_row(user, book, entity_id).kind
+    if kind == "personaje":
+        return ok(atlas_gemini.analizar_personaje(user, book, entity_id, force=force, chapters=chapters))
+    return ok(atlas_gemini.analizar_simbolo(user, book, entity_id, force=force, chapters=chapters))
+
+
 @bp.post(BASE + "/entities/<int:entity_id>/scan")
 @_book_route
 def scan_entity(user, book, entity_id):
@@ -409,6 +426,20 @@ def resonance_arc(user, book):
     return ok(atlas_graph.arc_detail(user.id, book.id, entity, a, b))
 
 
+@bp.post(BASE + "/resonances/arc/gemini")
+@_book_route
+def resonance_arc_gemini(user, book):
+    """On demand and optional: Gemini's structured reading of one arc, as an unconfirmed draft. Saves nothing."""
+    from services import atlas_gemini
+
+    body = _body()
+    try:
+        entity, a, b = (int(body.get(k)) for k in ("entity", "from", "to"))
+    except (TypeError, ValueError):
+        return fail("Faltan la ficha y los dos capítulos del arco.")
+    return ok(atlas_gemini.analizar_resonancia(user, book, entity, a, b, force=bool(body.get("force"))))
+
+
 # ── dual chronology (Fase 5) ────────────────────────────────────────────────
 
 
@@ -554,6 +585,28 @@ def continuity(user, book):
     from services import atlas_continuity
 
     return ok({"results": atlas_continuity.check(user, book)})
+
+
+# ── semantic families (local engine, no Gemini) ──
+
+
+@bp.get(BASE + "/families")
+@_book_route
+def families(user, book):
+    """The author's families crossed with the text: words found with their type and quote, per chapter, thresholds. Editing
+    them goes through PUT /config {families}."""
+    from services import atlas_families
+
+    return ok(atlas_families.payload(user, book))
+
+
+@bp.post(BASE + "/families/suggest")
+@_book_route
+def families_suggest(user, book):
+    """A draft family from one card, by statistics on the book's text. Unconfirmed; nothing is saved."""
+    from services import atlas_families
+
+    return ok(atlas_families.suggest(user, book, store.pick(_body(), "entityId", "entity_id")))
 
 
 # ── Bloque C: lineage, «¿Por qué?» ──────────────────────────────────────────

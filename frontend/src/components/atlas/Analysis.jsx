@@ -57,13 +57,14 @@ export function QueryBuilder({ bookId, cards = [] }) {
   const [err, setErr] = useState('')
   const operands = [
     ...(cfg.groups || []).filter((g) => g.type === 'fichas' && !g.hidden).map((g) => ({ value: `g:${g.key}`, label: `grupo · ${g.label}` })),
+    ...(cfg.families || []).filter((f) => !f.hidden).map((f) => ({ value: `f:${f.key}`, label: `familia · ${f.label}` })),
     ...cards.map((c) => ({ value: String(c.id), label: `${c.name} · ${kindLabel(c.kind)}` })),
   ]
-  const groupOptions = operands.filter((o) => o.value.startsWith('g:')).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
+  const groupOptions = operands.filter((o) => o.value.startsWith('g:') || o.value.startsWith('f:')).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)
   const pick = (value, set, aria) => (
     <CardSelect cards={cards} kinds={contextKinds('consultas')} value={value} onChange={set} label={aria} placeholder="elige…" extra={groupOptions} />
   )
-  const id = (v) => (v.startsWith('g:') ? v : Number(v))
+  const id = (v) => (v.startsWith('g:') || v.startsWith('f:') ? v : Number(v))
   const run = async (ev) => {
     ev.preventDefault()
     setErr('')

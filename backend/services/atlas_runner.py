@@ -330,6 +330,10 @@ def _findings(run):
     owner, book = db.session.get(User, run.user_id), db.session.get(StudioCategory, run.book_id)
     if owner is not None and book is not None:
         scope["stats"]["continuidad"] = atlas_continuity.sync(owner, book, run.id)
+    if owner is not None and book is not None:  # semantic families: the crossing of the author's families with the text
+        from services import atlas_families
+
+        scope["stats"]["familias"] = atlas_families.sync(owner, book, run.id)
     run.scope = scope
     run.stage = "done"
 
@@ -410,7 +414,15 @@ def footprint(user_id, book_id):
                           "depth": c["depth"], "words": c["words"], "included": c["included"]} for c in chapters],
             "entities": [{"id": e.id, "name": e.name, "kind": e.kind, "stage": e.stage, "origin": e.origin, "counts": counts[e.id],
                           "total": sum(counts[e.id])} for e in sorted(entities, key=lambda e: (-sum(counts[e.id]), e.name))],
-            "trashed": book["trashed"]}
+            "trashed": book["trashed"],
+            # semantic families (services/atlas_families.py): where the words of each family appear, per chapter (never stored)
+            "families": _family_rows(user_id, book_id, len(chapters))}
+
+
+def _family_rows(user_id, book_id, n):
+    from services import atlas_families
+
+    return atlas_families.footprint_rows(user_id, book_id, n)
 
 
 def drawer(user_id, book_id, writing_id):

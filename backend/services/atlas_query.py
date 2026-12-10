@@ -40,7 +40,16 @@ def _groups(user, book):
 
 
 def _members(user, book, operand, groups):
-    """An operand -> (label, set of entity ids)."""
+    """An operand -> (label, set of entity ids). «f:<key>» is a semantic family (a negative pseudo id: its places come from
+    the crossing of services/atlas_families.py, not from mentions)."""
+    if isinstance(operand, str) and operand.startswith("f:"):
+        from services import atlas_families
+
+        fams = atlas_families.families_of(user.id, book.id)
+        pid = atlas_families.pseudo_id(fams, operand[2:])
+        if pid is None:
+            raise store.AtlasError("Esa familia no existe.", 404)
+        return f"familia «{fams[-pid - 1]['label']}»", {pid}
     if isinstance(operand, str) and operand.startswith("g:"):
         g = groups.get(operand[2:])
         if not g or g.get("type") != "fichas":
@@ -79,6 +88,19 @@ def _places(book_id, ids, writings):
     return out
 
 
+def _with_families(user, book, places, ids, chapters, writings):
+    """Add the places of the families among `ids` (negative pseudo ids) to `places`."""
+    neg = [i for i in ids if i < 0]
+    if neg:
+        from services import atlas_families
+
+        for wid, lst in atlas_families.places_for(user, book, chapters, neg).items():
+            if writings is None or wid in writings:
+                places.setdefault(wid, []).extend(lst)
+                places[wid].sort()
+    return places
+
+
 def _units(text, scope):
     if scope == "capitulo":
         return [(0, len(text))]
@@ -113,7 +135,7 @@ def run(user, book, data):
         return _expr(user, book, data, scope, chapters, groups, writings)
     la, a = _members(user, book, store.pick(data, "a"), groups)
     lb, b = _members(user, book, store.pick(data, "b"), groups)
-    places = _places(book.id, a | b, writings)
+    places = _with_families(user, book, _places(book.id, a | b, writings), a | b, chapters, writings)
     if op == "prox":
         return _prox(data, chapters, places, a, b, la, lb)
     ua, ub, first_a, first_b, units = set(), set(), {}, {}, {}
@@ -205,7 +227,7 @@ def _expr(user, book, data, scope, chapters, groups, writings):
         sets.append((join, ids))
         labels.append(label if i == 0 else f"{join} {label}")
     all_ids = set().union(*[ids for _j, ids in sets])
-    places = _places(book.id, all_ids, writings)
+    places = _with_families(user, book, _places(book.id, all_ids, writings), all_ids, chapters, writings)
     units, present = {}, {}
     for ch in chapters:
         spans = _units(ch["text"], scope)
