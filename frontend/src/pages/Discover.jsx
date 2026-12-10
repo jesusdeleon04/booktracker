@@ -10,7 +10,7 @@ import Shelf from '../components/book/Shelf'
 import { PageTitle, SectionHead } from '../components/ui/Bits'
 import StringLights from '../components/ui/StringLights'
 import { authorsLine } from '../lib/format'
-import { discover as copy } from '../lib/copy'
+import { discover as copy, challenges as challengesCopy } from '../lib/copy'
 import PlansStrip from '../components/plans/PlansStrip'
 import ShareBookButton from '../components/social/ShareBookButton'
 import { useImpression } from '../hooks/useSignals'
@@ -197,6 +197,9 @@ export default function Discover() {
             <Link to="/descubrir/inmersivo" className="btn btn-ink">
               <Play size={14} /> Modo inmersivo
             </Link>
+            <Link to="/descubrir/retos" className="btn" title={challengesCopy.linkHint}>
+              {challengesCopy.link}
+            </Link>
             <button className="btn" onClick={() => reload(seed + 1)} title={copy.anotherHint}>
               <RefreshCw size={15} /> {copy.another}
             </button>
@@ -222,6 +225,13 @@ export default function Discover() {
       <MoodStrip />
 
       <PlansStrip version={libraryVersion} />
+
+      <p className="mb-14 text-sm text-ink-3">
+        <Link to="/descubrir/retos" className="underline decoration-line-strong underline-offset-4 hover:text-ink" title={challengesCopy.linkHint}>
+          {challengesCopy.link}
+        </Link>{' '}
+        · {challengesCopy.linkHint}
+      </p>
 
       {plan && plan.slice(2).map((s) => <DiscoverSection key={`${s.key}-${seed}`} section={s} seed={seed} />)}
 

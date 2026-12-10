@@ -404,5 +404,25 @@ class BookHighlight(db.Model):
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
 
+class ReaderChallenge(db.Model):
+    """A reading challenge the reader accepted. The catalog lives in code
+    (services/reading_challenges.py); this row only keeps the reader's side: state,
+    the date automatic challenges count from, manual marks and how many times it
+    was completed. Auto progress is computed on read, never stored."""
+
+    __tablename__ = "reader_challenges"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    challenge_key = db.Column(db.String(40), nullable=False)
+    state = db.Column(db.String(8), nullable=False, default="active")  # active | paused | done
+    since = db.Column(db.String(10))  # YYYY-MM-DD; null = the whole history
+    marks = db.Column(JSONText, default=list)  # [{at, bookId?, note?}]
+    cycles = db.Column(db.Integer, nullable=False, default=0)
+    started_at = db.Column(db.DateTime, default=_now)
+    paused_at = db.Column(db.DateTime)
+    completed_at = db.Column(db.DateTime)
+    __table_args__ = (db.UniqueConstraint("user_id", "challenge_key", name="uq_reader_challenge"),)
+
+
 # The Atlas narrativo lives in its own module too (see atlas_models.py); same metadata.
 import atlas_models  # noqa: E402,F401

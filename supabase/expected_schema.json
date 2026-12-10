@@ -180,9 +180,9 @@
      "poetry_notes.poetry_notes_touch": "CREATE TRIGGER poetry_notes_touch BEFORE UPDATE ON poetry_notes FOR EACH ROW EXECUTE FUNCTION poetry_touch_updated_at()"
     },
     "function": {
-     "poetry_ensure_default_categories()": "f1aadcdd5300f16cf9be8453d14e29e3",
-     "poetry_save_poem(p jsonb)": "872546756207a21a75c8fc7cf8b92b2c",
-     "poetry_touch_updated_at()": "d402a35d9f0ea25847e44e1ca67e419a"
+     "poetry_ensure_default_categories()": "2ce511c4dd629cce7e380ba00c33ef41",
+     "poetry_save_poem(p jsonb)": "1837fa1714b1f3537990adeb1ce292bf",
+     "poetry_touch_updated_at()": "9dd53cf95376eee172d7c5aced178e48"
     }
    },
    "removed": {
@@ -1370,7 +1370,7 @@
      "users.users_purge_author_books": "CREATE TRIGGER users_purge_author_books BEFORE DELETE ON users FOR EACH ROW EXECUTE FUNCTION purge_author_books()"
     },
     "function": {
-     "purge_author_books()": "2a1d1bd9f5ca934b9500639e5485e34d"
+     "purge_author_books()": "dfa15487d141a7e47afe7dfee135038f"
     }
    },
    "removed": {
@@ -2128,6 +2128,65 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261219120000_reader_challenges",
+   "items": {
+    "table": {
+     "reader_challenges": "existe"
+    },
+    "column": {
+     "reader_challenges.challenge_key": "character varying(40) | nulo=no | defecto=—",
+     "reader_challenges.completed_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "reader_challenges.cycles": "integer | nulo=no | defecto=—",
+     "reader_challenges.id": "integer | nulo=no | defecto=nextval('reader_challenges_id_seq'::regclass)",
+     "reader_challenges.marks": "text | nulo=sí | defecto=—",
+     "reader_challenges.paused_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "reader_challenges.since": "character varying(10) | nulo=sí | defecto=—",
+     "reader_challenges.started_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "reader_challenges.state": "character varying(8) | nulo=no | defecto=—",
+     "reader_challenges.user_id": "integer | nulo=no | defecto=—"
+    },
+    "index": {
+     "reader_challenges.ix_reader_challenges_user_id": "CREATE INDEX ix_reader_challenges_user_id ON reader_challenges USING btree (user_id)",
+     "reader_challenges.reader_challenges_pkey": "CREATE UNIQUE INDEX reader_challenges_pkey ON reader_challenges USING btree (id)",
+     "reader_challenges.uq_reader_challenge": "CREATE UNIQUE INDEX uq_reader_challenge ON reader_challenges USING btree (user_id, challenge_key)"
+    },
+    "constraint": {
+     "reader_challenges.reader_challenges_pkey": "p PRIMARY KEY (id)",
+     "reader_challenges.reader_challenges_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+     "reader_challenges.uq_reader_challenge": "u UNIQUE (user_id, challenge_key)"
+    },
+    "rls": {
+     "reader_challenges": "activado"
+    },
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
@@ -2168,6 +2227,7 @@
    "published_book_comments": "existe",
    "published_book_reactions": "existe",
    "published_books": "existe",
+   "reader_challenges": "existe",
    "reader_events": "existe",
    "reader_items": "existe",
    "reader_profiles": "existe",
@@ -2611,6 +2671,16 @@
    "published_books.source_category_id": "integer | nulo=sí | defecto=—",
    "published_books.updated_at": "timestamp without time zone | nulo=sí | defecto=—",
    "published_books.withdrawn_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "reader_challenges.challenge_key": "character varying(40) | nulo=no | defecto=—",
+   "reader_challenges.completed_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "reader_challenges.cycles": "integer | nulo=no | defecto=—",
+   "reader_challenges.id": "integer | nulo=no | defecto=nextval('reader_challenges_id_seq'::regclass)",
+   "reader_challenges.marks": "text | nulo=sí | defecto=—",
+   "reader_challenges.paused_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "reader_challenges.since": "character varying(10) | nulo=sí | defecto=—",
+   "reader_challenges.started_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "reader_challenges.state": "character varying(8) | nulo=no | defecto=—",
+   "reader_challenges.user_id": "integer | nulo=no | defecto=—",
    "reader_events.client_id": "character varying(80) | nulo=no | defecto=—",
    "reader_events.created_at": "timestamp without time zone | nulo=sí | defecto=—",
    "reader_events.id": "integer | nulo=no | defecto=nextval('reader_events_id_seq'::regclass)",
@@ -2991,6 +3061,9 @@
    "published_books.ix_published_books_source_category_id": "CREATE INDEX ix_published_books_source_category_id ON published_books USING btree (source_category_id)",
    "published_books.published_books_pkey": "CREATE UNIQUE INDEX published_books_pkey ON published_books USING btree (id)",
    "published_books.uq_published_book_once": "CREATE UNIQUE INDEX uq_published_book_once ON published_books USING btree (author_id, client_key)",
+   "reader_challenges.ix_reader_challenges_user_id": "CREATE INDEX ix_reader_challenges_user_id ON reader_challenges USING btree (user_id)",
+   "reader_challenges.reader_challenges_pkey": "CREATE UNIQUE INDEX reader_challenges_pkey ON reader_challenges USING btree (id)",
+   "reader_challenges.uq_reader_challenge": "CREATE UNIQUE INDEX uq_reader_challenge ON reader_challenges USING btree (user_id, challenge_key)",
    "reader_events.ix_reader_events_created_at": "CREATE INDEX ix_reader_events_created_at ON reader_events USING btree (created_at)",
    "reader_events.ix_reader_events_user_id": "CREATE INDEX ix_reader_events_user_id ON reader_events USING btree (user_id)",
    "reader_events.reader_events_pkey": "CREATE UNIQUE INDEX reader_events_pkey ON reader_events USING btree (id)",
@@ -3262,6 +3335,9 @@
    "published_books.published_books_pkey": "p PRIMARY KEY (id)",
    "published_books.published_books_source_category_id_fkey": "f FOREIGN KEY (source_category_id) REFERENCES studio_categories(id) ON DELETE SET NULL",
    "published_books.uq_published_book_once": "u UNIQUE (author_id, client_key)",
+   "reader_challenges.reader_challenges_pkey": "p PRIMARY KEY (id)",
+   "reader_challenges.reader_challenges_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
+   "reader_challenges.uq_reader_challenge": "u UNIQUE (user_id, challenge_key)",
    "reader_events.reader_events_pkey": "p PRIMARY KEY (id)",
    "reader_events.reader_events_user_id_fkey": "f FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
    "reader_events.uq_reader_event": "u UNIQUE (user_id, client_id)",
@@ -3359,6 +3435,7 @@
    "published_book_comments": "activado",
    "published_book_reactions": "activado",
    "published_books": "activado",
+   "reader_challenges": "activado",
    "reader_events": "activado",
    "reader_items": "activado",
    "reader_profiles": "activado",
@@ -3433,10 +3510,10 @@
   },
   "function": {
    "letters_immutable()": "302ce79d04466ca29b7c45757ef2a4bc",
-   "poetry_ensure_default_categories()": "f1aadcdd5300f16cf9be8453d14e29e3",
-   "poetry_save_poem(p jsonb)": "872546756207a21a75c8fc7cf8b92b2c",
-   "poetry_touch_updated_at()": "d402a35d9f0ea25847e44e1ca67e419a",
-   "purge_author_books()": "2a1d1bd9f5ca934b9500639e5485e34d"
+   "poetry_ensure_default_categories()": "2ce511c4dd629cce7e380ba00c33ef41",
+   "poetry_save_poem(p jsonb)": "1837fa1714b1f3537990adeb1ce292bf",
+   "poetry_touch_updated_at()": "9dd53cf95376eee172d7c5aced178e48",
+   "purge_author_books()": "dfa15487d141a7e47afe7dfee135038f"
   }
  }
 }
