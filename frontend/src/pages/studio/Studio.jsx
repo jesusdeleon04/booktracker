@@ -184,11 +184,11 @@ export default function Studio() {
       )}
 
       {resumeWriting && !q && !cat && (
-        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-12 grid items-center gap-6 md:grid-cols-[1fr_auto]">
+        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-12 grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="relative">
             <Link to={`/estudio/escrito/${resume.id}`} className="manuscript tw-sheet group relative mx-6 block overflow-hidden rounded-t-[4px] px-6 pt-6 pb-12 shadow-[0_24px_50px_-28px_rgba(0,0,0,0.85)] sm:mx-10 md:px-10">
-              <p className="typed mb-3 text-[11px] font-bold tracking-[0.16em] uppercase opacity-60">Continúa donde lo dejaste · {displayTitle(resumeWriting)}</p>
-              <p className="typed relative max-h-[7.5em] overflow-hidden text-[15px] leading-[1.85] whitespace-pre-line">
+              <p className="typed mb-3 break-words [overflow-wrap:anywhere] text-[11px] font-bold tracking-[0.16em] uppercase opacity-60">Continúa donde lo dejaste · {displayTitle(resumeWriting)}</p>
+              <p className="typed relative max-h-[7.5em] overflow-hidden break-words [overflow-wrap:anywhere] text-[15px] leading-[1.85] whitespace-pre-line">
                 {resume.before.length >= 260 ? '…' : ''}
                 {resume.before}
                 <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-[var(--ribbon)]" />
