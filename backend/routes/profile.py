@@ -18,6 +18,20 @@ from .studio import export_studio, import_studio
 bp = Blueprint("profile", __name__)
 
 AXES = ("complexity", "length", "pace", "focus", "era")
+# Perfil de escritor y funciones que despiertan curiosidad (paso «Escribir y descubrir» del test de inicio).
+# Mismas claves que frontend/src/lib/writerProfile.js.
+WRITER_WRITES = ("no", "sometimes", "yes")
+WRITER_FORMS = ("poesia", "relato", "cartas", "ensayo")
+WRITER_FUNCTIONS = ("estudio", "atlas", "poesia", "tertulia", "planes", "retos", "estanteria", "estadisticas")
+
+
+def _pick(values, allowed):
+    """The allowed strings of `values`, once each and in order; anything else is dropped."""
+    out = []
+    for v in values if isinstance(values, list) else []:
+        if isinstance(v, str) and v in allowed and v not in out:
+            out.append(v)
+    return out
 
 
 def _clean_prefs(raw, base=None):
@@ -40,6 +54,13 @@ def _clean_prefs(raw, base=None):
                 seen.add(w)
                 words.append(w)
         prefs["dictionary"] = words[:2000]
+    if "writer" in raw:
+        w = raw.get("writer") if isinstance(raw.get("writer"), dict) else {}
+        prefs["writer"] = {
+            "writes": w.get("writes") if w.get("writes") in WRITER_WRITES else None,
+            "forms": _pick(w.get("forms"), WRITER_FORMS),
+            "interests": _pick(w.get("interests"), WRITER_FUNCTIONS),
+        }
     return prefs
 
 

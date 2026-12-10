@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Feather,
   GraduationCap,
   Heart,
   Lightbulb,
@@ -23,6 +24,7 @@ import Motif from './onboarding/Motifs'
 import StringLights from '../components/ui/StringLights'
 import { Fleuron } from '../components/ui/BookPage'
 import { authorsLine } from '../lib/format'
+import { WRITES, FORMS, orderedFunctions, startSuggestions, writerArchetype } from '../lib/writerProfile'
 
 const QUESTIONS = [
   {
@@ -70,7 +72,7 @@ const LANGS = [
   { key: 'any', label: 'Me da igual', desc: 'Ediciones originales o la más conocida.' },
 ]
 
-const STEPS = ['genres', 'taste', 'swipe', 'favorites', 'reveal']
+const STEPS = ['genres', 'taste', 'swipe', 'favorites', 'writer', 'reveal']
 
 function useDebounced(value, delay = 350) {
   const [v, setV] = useState(value)
@@ -99,6 +101,7 @@ export default function Onboarding() {
   const [name, setName] = useState(profile?.displayName || '')
   const [genres, setGenres] = useState(profile?.genres || [])
   const [prefs, setPrefs] = useState({ complexity: 0, length: 0, pace: 0, focus: 0, era: 0, purposes: [], language: 'es', ...(profile?.preferences || {}) })
+  const [writer, setWriter] = useState({ writes: null, forms: [], interests: [], ...(profile?.preferences?.writer || {}) })
   const [swipes, setSwipes] = useState([])
   const [authors, setAuthors] = useState(profile?.favoriteAuthors || [])
   const [favBooks, setFavBooks] = useState([])
@@ -144,7 +147,7 @@ export default function Onboarding() {
     return completeOnboarding({
       displayName: name,
       genres,
-      preferences: prefs,
+      preferences: { ...prefs, writer },
       favoriteAuthors: authors,
       swipes: swipes.map(({ item, verdict }) => ({ item, verdict })),
       favoriteBooks: favBooks,
@@ -159,7 +162,7 @@ export default function Onboarding() {
       {step >= 0 && (
         <header className="fixed inset-x-0 top-0 z-30 bg-gradient-to-b from-bg via-bg/90 to-transparent">
           <div className="mx-auto flex max-w-5xl items-center gap-4 px-4 pt-4 pb-6 md:px-8">
-            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => go(step - 1)} aria-label="Atrás" disabled={step === 4}>
+            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => go(step - 1)} aria-label="Atrás" disabled={step === 5}>
               <ArrowLeft size={18} />
             </button>
             <div className="flex flex-1 gap-1.5">
@@ -170,7 +173,7 @@ export default function Onboarding() {
               ))}
             </div>
             <span className="kicker w-10 text-right">
-              {Math.min(step + 1, 5)}/5
+              {Math.min(step + 1, STEPS.length)}/{STEPS.length}
             </span>
           </div>
         </header>
@@ -215,7 +218,8 @@ export default function Onboarding() {
               onNext={() => go(4)}
             />
           )}
-          {step === 4 && <Reveal finish={finish} meta={meta} name={name} onBack={() => go(3)} />}
+          {step === 4 && <WriterStep writer={writer} setWriter={setWriter} onNext={() => go(5)} />}
+          {step === 5 && <Reveal finish={finish} meta={meta} name={name} writer={writer} onBack={() => go(4)} />}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -891,13 +895,13 @@ function AuthorPhoto({ src, name, size = 34 }) {
 
 /* ─── Reveal ──────────────────────────────────────────────────────────── */
 
-function Reveal({ finish, meta, name, onBack }) {
+function Reveal({ finish, meta, name, writer, onBack }) {
   const navigate = useNavigate()
   const [phase, setPhase] = useState('building')
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const started = useRef(false)
-  const lines = ['Mirando tus géneros…', 'Sopesando tus respuestas…', 'Cruzando autores y temas…', 'Escribiendo tu perfil…']
+  const lines = ['Mirando tus géneros…', 'Sopesando tus respuestas…', 'Cruzando autores y temas…', 'Mirando cómo escribes…', 'Escribiendo tu perfil…']
   const [line, setLine] = useState(0)
 
   useEffect(() => {
@@ -1030,6 +1034,7 @@ function Reveal({ finish, meta, name, onBack }) {
           </div>
         </div>
       </motion.div>
+      <WriterReveal writer={writer} />
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }} className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
         <button className="btn btn-primary h-12 px-6 text-base" onClick={() => navigate('/descubrir')}>
           Ver mis recomendaciones <ArrowRight size={18} />
@@ -1039,5 +1044,131 @@ function Reveal({ finish, meta, name, onBack }) {
         </button>
       </motion.div>
     </div>
+  )
+}
+
+/* ─── Escribir y descubrir ────────────────────────────────────────────── */
+
+function PickCard({ on, onClick, title, desc, icon: Icon }) {
+  return (
+    <motion.button
+      whileHover={{ y: -4 }}
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      aria-pressed={on}
+      className={`relative flex min-h-36 flex-col justify-between rounded-[26px] border p-5 text-left transition-colors ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'}`}
+    >
+      {Icon && <Icon size={26} strokeWidth={1.5} className={on ? 'text-accent' : 'text-ink-2'} />}
+      <div>
+        <p className="font-display text-2xl leading-tight">{title}</p>
+        <p className="mt-1 text-sm text-ink-2">{desc}</p>
+      </div>
+      {on && (
+        <span className="absolute top-4 right-4 grid h-7 w-7 place-items-center rounded-full bg-accent text-accent-ink">
+          <Check size={14} />
+        </span>
+      )}
+    </motion.button>
+  )
+}
+
+function WriterStep({ writer, setWriter, onNext }) {
+  const [i, setI] = useState(0) // 0 ¿escribes? · 1 ¿qué escribirías? · 2 ¿qué te da curiosidad?
+  const toggle = (key, value) =>
+    setWriter({ ...writer, [key]: writer[key].includes(value) ? writer[key].filter((x) => x !== value) : [...writer[key], value] })
+  const next = () => (i < 2 ? setI(i + 1) : onNext())
+  const titles = [
+    '¿Escribes?',
+    writer.writes === 'no' ? '¿Y si escribieras, qué sería?' : '¿Qué escribes, o quisieras escribir?',
+    '¿Qué te da curiosidad abrir primero?',
+  ]
+  const subs = [
+    'Sin juicio: lo que contestes solo cambia lo que te enseñamos primero.',
+    'Elige las que quieras, o ninguna.',
+    'Toca lo que te llame. Lo demás seguirá ahí cuando quieras.',
+  ]
+  return (
+    <StepFrame
+      kicker={`Paso 5 · Escribir y descubrir · ${i + 1} de 3`}
+      title={titles[i]}
+      sub={subs[i]}
+      footer={
+        <>
+          <button className="btn btn-ghost" onClick={() => (i > 0 ? setI(i - 1) : null)} disabled={i === 0}>
+            <ArrowLeft size={16} /> Anterior
+          </button>
+          {i > 0 && (
+            <button className="btn btn-primary h-12 px-6" onClick={next}>
+              {i === 2 ? 'Ver mi perfil' : 'Continuar'} <ArrowRight size={17} />
+            </button>
+          )}
+        </>
+      }
+    >
+      <AnimatePresence mode="wait">
+        <motion.div key={i} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }} transition={{ duration: 0.35 }}>
+          {i === 0 && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {WRITES.map((w) => (
+                <PickCard
+                  key={w.key}
+                  on={writer.writes === w.key}
+                  title={w.label}
+                  desc={w.desc}
+                  icon={Feather}
+                  onClick={() => {
+                    setWriter({ ...writer, writes: w.key })
+                    setTimeout(() => setI(1), 260)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {i === 1 && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {FORMS.map((f) => (
+                <PickCard key={f.key} on={writer.forms.includes(f.key)} title={f.label} desc={f.desc} onClick={() => toggle('forms', f.key)} />
+              ))}
+            </div>
+          )}
+          {i === 2 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {orderedFunctions(writer).map((f) => (
+                <PickCard key={f.key} on={writer.interests.includes(f.key)} title={f.label} desc={f.hook} onClick={() => toggle('interests', f.key)} />
+              ))}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </StepFrame>
+  )
+}
+
+function WriterReveal({ writer }) {
+  const navigate = useNavigate()
+  const arche = writerArchetype(writer)
+  const starts = startSuggestions(writer)
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.7, duration: 0.7 }}
+      className="paper-sheet mt-6 rounded-[10px] px-7 py-8 md:px-14"
+    >
+      <p className="kicker text-center">Capítulo segundo · tu lado escritor</p>
+      <h2 className="mt-4 text-center font-display text-[1.9rem] leading-[1] font-medium tracking-[0.04em] text-balance md:text-[2.6rem]" style={{ fontVariant: 'small-caps' }}>
+        {arche.name}
+      </h2>
+      <p className="prose-book mx-auto mt-4 max-w-2xl text-center !text-[17px] !text-[var(--paper-ink)] italic">{arche.description}</p>
+      <p className="kicker mt-8 mb-3">Para empezar</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {starts.map((f) => (
+          <button key={f.key} className="rounded-2xl border border-line bg-surface/60 p-4 text-left transition-colors hover:border-line-strong" onClick={() => navigate(f.to)}>
+            <p className="font-display text-xl">{f.label}</p>
+            <p className="mt-1 text-sm text-ink-2">{f.hook}</p>
+          </button>
+        ))}
+      </div>
+    </motion.div>
   )
 }
