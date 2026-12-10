@@ -5,8 +5,9 @@ Hecho el 9-12-2026, en local. Sin migraciones ni Supabase: los planes son datos 
 son libros y una lista normales.
 
 ## Cómo funciona
-- **Datos:** `backend/services/reading_plans.py` (6 planes: Distopías, Realismo mágico, Existencialismo, Los grandes rusos,
-  Ciencia ficción esencial, Filosofía: primeros pasos). Cada obra lleva título, autor, año y una línea de por qué está ahí.
+- **Datos:** `backend/services/reading_plans.py` (15 planes: Distopías, Realismo mágico, Existencialismo, Los grandes rusos, Ciencia ficción esencial,
+  Filosofía, Amores de novela, Fe y literatura católica, Detectives y enigmas, Mundos de fantasía, Terror, Poesía en español,
+  Novelas para crecer, Historia y Ciencia para curiosos). Cada obra lleva título, autor, año y una línea de por qué está ahí.
 - **Gusto:** el orden de los planes sale del mismo `Taste` del recomendador (géneros y temas, con su razón). Sin señales, orden escrito.
 - **Catálogo:** al abrir un plan o agregarlo, cada obra se busca en Open Library/Google Books (autor coincidente, portada preferida)
   y se guarda en memoria 6 h. Si no aparece, el libro se agrega igual con título y autor.
