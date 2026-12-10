@@ -2,25 +2,15 @@
    Everything lives under .atlas-root: nothing of the rest of the app changes.
    Ink sky, chalk lines, amber only for what can be acted on, violet for what the machine proposed.
    Cormorant Garamond for the literary, Courier Prime for coordinates, methods and origins, Instrument Sans for UI. */
+@import './tokens.css';
 .atlas-root {
   --ink: #06060b;
   --ink-2: #0c0c15;
   --ink-3: #14141f;
-  --amber: #e0b25a;
-  --amber-soft: #efd08f;
-  --violet: #9b8cf0;
-  --text: #ece8dc;
-  --muted: #a5a2b6; /* AA on ink (≥ 7:1) */
-  --line: rgba(236, 232, 220, 0.17);
-  --line-strong: rgba(236, 232, 220, 0.3);
-  --ok: #8fb38a;
-  --warn: #d98f4a;
   --rel-fam: #e0b25a;
   --rel-love: #c9706a;
   --rel-war: #b36b59;
   --rel-ally: #7fa3a0;
-  --display: 'Cormorant Garamond', 'EB Garamond Variable', Georgia, serif;
-  --mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
   --ui: 'Instrument Sans Variable', system-ui, sans-serif;
   --px: 0;
   --py: 0;
@@ -357,6 +347,21 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-kindfields { display: grid; gap: 8px; margin: 8px 0; }
 .atlas-kindfield label { display: grid; gap: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
 .atlas-kindfield textarea, .atlas-kindfield input { width: 100%; }
+.atlas-kindform { display: grid; gap: var(--sp-2); }
+.atlas-kindform-card { display: grid; gap: var(--sp-1); font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.atlas-kindform-label { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.atlas-kindform-more { margin-top: 2px; }
+.atlas-kindform-more > .atlas-kindfield { margin-top: 8px; }
+/* Nueva ficha (vista Fichas): una hoja del observatorio, que cabe a 375 px */
+.atlas-newcard { display: grid; gap: var(--sp-3); margin: var(--sp-3) 0; padding: var(--sp-4); border: 1px dashed var(--amber); border-radius: 4px; background: rgba(224, 178, 90, 0.05); max-width: 640px; }
+.atlas-newcard-kinds { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.atlas-newcard-kinds .atlas-btn[aria-pressed='true'] { border-color: var(--amber); color: var(--amber-soft); background: rgba(224, 178, 90, 0.12); }
+.atlas-newcard label { display: grid; gap: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.atlas-newcard-field, .atlas-newcard .atlas-kindfield input, .atlas-newcard .atlas-kindfield textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.atlas-newcard-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.atlas-newcard-quotes { display: grid; gap: 2px; }
+.atlas-newcard-quotes .atlas-hint { margin: 0; }
+.atlas-fichas-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .atlas-suggested { border: 1px dashed var(--violet); border-radius: 4px; padding: 8px 10px; font-size: 13px; }
 .atlas-suggested p { margin: 4px 0; }
 /* Ajuste 3 · the one order control: it wraps on a phone */
@@ -376,3 +381,28 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-family-cards legend { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 0 4px; }
 .atlas-family-draft { border-left: 2px solid var(--line-strong); padding-left: 10px; }
 .atlas-family-result details > summary { cursor: pointer; }
+.atlas-subsec { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: var(--sp-3) 0 var(--sp-1); }
+.atlas-datos > dl { margin-top: 8px; }
+/* Navegación en dos filas: secciones y, debajo, solo las vistas de la sección activa */
+.atlas-sections a[aria-current='true'] { border-color: var(--amber); color: var(--amber-soft); background: rgba(217, 164, 65, 0.1); }
+.atlas-views { margin-top: 6px; }
+.atlas-views a { font-size: 11.5px; padding: 4px 10px; }
+.atlas-views a[aria-current='page'] { border-color: var(--amber-soft); }
+
+/* 375 px · el retrato es una miniatura junto al nombre; los datos no se desbordan; todo cabe sin scroll lateral */
+@media (max-width: 640px) {
+  .atlas-cols.is-two > div:first-child { float: left; width: 72px; margin: 0 var(--sp-3) var(--sp-1) 0; }
+  .atlas-cols.is-two > div:first-child .atlas-hint { display: none; }
+  .atlas-cols.is-two > div:first-child + div { min-width: 0; }
+  .atlas-cols.is-two > div:first-child + div > .atlas-kindfields, .atlas-cols.is-two > div:first-child + div > .atlas-sec:first-of-type { clear: both; }
+  .atlas-cols.is-two { display: block; }
+  .atlas-dl { grid-template-columns: 1fr; gap: 0; overflow-wrap: anywhere; }
+  .atlas-dl dt { margin-top: var(--sp-2); }
+  .atlas-dl select { max-width: 100%; margin: 0 var(--sp-1) var(--sp-1) 0; }
+  .atlas-sheet { overflow-wrap: anywhere; }
+  .atlas-views a { padding: var(--sp-1) var(--sp-2); }
+}
+/* Citas y menciones: sus acciones se envuelven en vez de desbordar la ficha */
+.atlas-quote small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.atlas-cardselect { max-width: 100%; flex-wrap: wrap; }
+.atlas-cardselect select { max-width: 100%; }

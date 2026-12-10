@@ -7,6 +7,7 @@ import { OPEN_MESSAGES, classifyOpenError } from '../../lib/atlas/status'
 import Sky from '../../components/atlas/Sky'
 import Cover from '../../components/atlas/Cover'
 import { EntityCard, EntityList } from '../../components/atlas/Cards'
+import NewCard from '../../components/atlas/NewCard'
 import { FindingsTray, OrphansTray } from '../../components/atlas/Trays'
 import { LayerFilter, OriginLegend, inLayer } from '../../components/atlas/Origin'
 import '../../components/atlas/atlas.css'
@@ -33,6 +34,13 @@ export const TABS = [
   ['huerfanos', 'Huérfanos'],
   ['historial', 'Historial'],
   ['ajustes', 'Menús'],
+]
+// Navigation: the 17 views in 4 sections; a first row of sections and a second row with only the active section's views.
+export const SECTIONS = [
+  ['fichas', 'Fichas', ['', 'fichas']],
+  ['relaciones', 'Relaciones y tiempo', ['constelacion', 'cronologia', 'linaje', 'porque']],
+  ['lecturas', 'Lecturas', ['resonancias', 'huella', 'tabla', 'peso', 'consultas', 'continuidad', 'familias']],
+  ['revision', 'Revisión', ['hallazgos', 'huerfanos', 'historial', 'ajustes']],
 ]
 const HEADINGS = {
   fichas: ['Fichas', 'Personajes, lugares, temas, notas y símbolos'],
@@ -68,6 +76,7 @@ export default function Atlas() {
   const [runNote, setRunNote] = useState('')
   const [layer, setLayer] = useState('todo')
   const [poetry, setPoetry] = useState(null)
+  const [adding, setAdding] = useState(false)
   const cat = CATEGORIES.find((c) => c.key === params.get('cat'))
   const open = params.get('ficha')
   const base = `/estudio/libro/${bookId}/atlas`
@@ -154,6 +163,7 @@ export default function Atlas() {
   const counts = categoryCounts(summary)
   const current = open && byId[open]
   const heading = HEADINGS[vista]
+  const section = SECTIONS.find((x) => x[2].includes(vista)) || SECTIONS[0]
   const blocked = problem === 'missing' || problem === 'stale'
 
   return (
@@ -172,8 +182,16 @@ export default function Atlas() {
             </button>
           </header>
           <div className="atlas-body">
-            <nav className="atlas-tabs" aria-label="Vistas del Atlas" style={{ marginTop: 0 }}>
-              {TABS.map(([k, t]) => (
+            <nav className="atlas-tabs atlas-sections" aria-label="Secciones del Atlas" style={{ marginTop: 0 }}>
+              {SECTIONS.map(([key, title, views]) => (
+                <Link key={key} to={`${base}${views.includes(vista) ? (vista ? `/${vista}` : '') : views[0] ? `/${views[0]}` : ''}`} aria-current={section[0] === key ? 'true' : undefined}>
+                  {title}
+                  {key === 'revision' && summary?.findings ? ` · ${summary.findings}` : ''}
+                </Link>
+              ))}
+            </nav>
+            <nav className="atlas-tabs atlas-views" aria-label="Vistas del Atlas">
+              {TABS.filter(([k]) => section[2].includes(k)).map(([k, t]) => (
                 <Link key={k} to={`${base}${k ? `/${k}` : ''}`} aria-current={vista === k ? 'page' : undefined}>
                   {t}
                   {k === 'hallazgos' && summary?.findings ? ` · ${summary.findings}` : ''}
@@ -225,6 +243,18 @@ export default function Atlas() {
 
             {!current && !blocked && vista === 'fichas' && (
               <section>
+                <div className="atlas-fichas-bar">
+                  <button type="button" className="atlas-btn is-primary" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Nueva ficha</button>
+                </div>
+                {adding && (
+                  <NewCard key={cat?.key || 'todas'} bookId={bookId} cards={entities} kind={cat?.kinds?.[0]} onCancel={() => setAdding(false)}
+                    onCreated={async (card) => {
+                      setAdding(false)
+                      await load()
+                      setRunNote(`Ficha «${card?.name || 'nueva'}» creada. Es tuya.`)
+                      if (card?.id) setParams({ ficha: String(card.id) })
+                    }} />
+                )}
                 <div className="atlas-seg" role="group" aria-label="Categorías">
                   <button type="button" aria-pressed={!cat} onClick={() => setParams({})}>Todas</button>
                   {CATEGORIES.filter((c) => c.kinds.length).map((c) => (

@@ -10,7 +10,9 @@ import { scanSummary } from '../../lib/atlas/scan'
 import './drawer.css'
 import CardSelect from './CardSelect'
 import CharacterGemini from './CharacterGemini'
-import { KIND_FIELDS, contextKinds, kindPayload } from '../../lib/atlas/kinds'
+import { contextKinds, kindPayload } from '../../lib/atlas/kinds'
+import KindForm from './KindForm'
+import NewCard from './NewCard'
 
 const TABS = [
   ['capitulo', 'Capítulo'],
@@ -53,6 +55,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
   const [open, setOpen] = useState(null)
   const [quotes, setQuotes] = useState({})
   const [msg, setMsg] = useState('')
+  const [adding, setAdding] = useState(false)
   const [code, setCode] = useState(null) // the code being applied to the selection
   const rev = useAtlasRevision(bookId) // a change in the Atlas (another tab too) refreshes the drawer
   useEffect(() => {
@@ -149,6 +152,17 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
         )}
         {tab === 'fichas' && (
           <>
+            {book && !adding && (
+              <button type="button" className="atlas-drawer-btn is-primary" onClick={() => setAdding(true)}>+ Nueva ficha</button>
+            )}
+            {book && adding && (
+              <NewCard variant="drawer" bookId={book} cards={cards} kind={CATEGORIES.find((c) => c.key === cat)?.kinds?.[0]} onCancel={() => setAdding(false)}
+                onCreated={(card) => {
+                  setAdding(false)
+                  setMsg(`Ficha «${card?.name || 'nueva'}» creada. Es tuya: completa lo que quieras cuando quieras.`)
+                  atlasApi.entities(book).then((d) => setCards(d?.entities || [])).catch(() => {})
+                }} />
+            )}
             <input className="atlas-drawer-field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar una ficha…" aria-label="Buscar una ficha" />
             <div className="atlas-drawer-cats" role="group" aria-label="Categoría">
               <button type="button" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>
@@ -166,10 +180,10 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
                 </div>
                 {open === e.id && (quotes[e.id] || []).slice(0, 8).map((qt, i) => (
                   <button key={i} type="button" className="atlas-drawer-quote is-link" disabled={!qt.writingId} onClick={() => go(qt)}>
-                    {qt.mention ? '' : '⚓ '}{qt.quote}
+                    <small>{qt.mention ? 'Mención' : 'Cita'} · </small>{qt.quote}
                   </button>
                 ))}
-                {open === e.id && quotes[e.id] && quotes[e.id].length === 0 && <p className="atlas-drawer-hint">Sin citas.</p>}
+                {open === e.id && quotes[e.id] && quotes[e.id].length === 0 && <p className="atlas-drawer-hint">Sin citas ni menciones.</p>}
                 {open === e.id && e.kind === 'personaje' && <CharacterGemini key={e.id} bookId={book} entity={e} variant="drawer" />}
               </article>
             ))}
@@ -282,17 +296,7 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
           {code !== 'cita' && (
             <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(code) }}>
               <label>Nueva ficha <input className="atlas-drawer-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Nombre de la ficha nueva" /></label>
-              {(KIND_FIELDS[code] || []).filter((f) => !f.card).map((f) => (
-                <label key={f.key}>{f.label}
-                  {f.area ? (
-                    <textarea className="atlas-drawer-field" rows={2} value={extra[f.key] || ''} placeholder={f.hint} maxLength={4000}
-                      onChange={(e) => setExtra((x) => ({ ...x, [f.key]: e.target.value }))} />
-                  ) : (
-                    <input className="atlas-drawer-field" type={f.number ? 'number' : 'text'} value={extra[f.key] || ''} placeholder={f.hint} maxLength={300}
-                      onChange={(e) => setExtra((x) => ({ ...x, [f.key]: e.target.value }))} />
-                  )}
-                </label>
-              ))}
+              <KindForm kind={code} variant="drawer" values={extra} cards={cards} idPrefix="cs" onChange={(k, v) => setExtra((x) => ({ ...x, [k]: v }))} />
               <button type="submit" className="atlas-drawer-btn is-primary" disabled={busy || !name.trim()}>Crear y anclar</button>
               {code === 'simbolo' && (
                 <button type="button" className="atlas-drawer-btn" disabled={busy || !name.trim()} onClick={() => create(code, false)}>Crear sin cita</button>

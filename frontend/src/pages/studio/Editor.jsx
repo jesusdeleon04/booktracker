@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowLeft, Check, CloudOff, Download, Image as ImageIcon, Info, SpellCheck, Type, History, Columns2, Music2, Paperclip, LoaderCircle, Mail, Megaphone, Maximize2, MoonStar, Minimize2, PanelRight, Search, SeparatorHorizontal, SlidersHorizontal, Trash2, TriangleAlert, Volume2, VolumeX, X, Compass } from 'lucide-react'
+import { ArrowLeft, Check, CloudOff, Download, Image as ImageIcon, Info, SpellCheck, Type, History, Columns2, Music2, Paperclip, LoaderCircle, Mail, Megaphone, Maximize2, MoonStar, Minimize2, PanelRight, Search, SeparatorHorizontal, SlidersHorizontal, Trash2, TriangleAlert, Volume2, VolumeX, X, Compass, Ellipsis } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import { CategoryList, CategoryStamp, Popover, WritingCover, useWritingBooks } from '../../components/studio/StudioBits'
@@ -241,6 +241,7 @@ export default function StudioEditor() {
   const [away, setAway] = useState(null) // { trashed, version }: it changed somewhere else
   const ignoredAway = useRef(0)
   const [proofFound, setProofFound] = useState(null) // { data, at }: underlines only while the text is the one reviewed
+  const [moreOpen, setMoreOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(null) // null | { replace }
@@ -1059,19 +1060,73 @@ export default function StudioEditor() {
             <SaveBadge state={save} isNew={isNew} />
           </div>
           <div className="mx-auto sm:hidden" />
+          <button className={`btn btn-ghost btn-icon btn-sm ${findOpen ? 'bg-surface-2' : ''}`} onClick={() => setFindOpen(findOpen ? null : { replace: false, at: Date.now() })} disabled={!doc} aria-expanded={!!findOpen} aria-label={findCopy.open} title={`${findCopy.open} (Ctrl+F)`}>
+            <Search size={16} />
+          </button>
+          <button className={`btn btn-ghost btn-icon btn-sm ${atlasShown ? 'bg-surface-2' : ''}`} onClick={toggleAtlas} disabled={!doc} aria-expanded={atlasShown} aria-label="Atlas de este libro" title="Atlas (Ctrl+Mayús+A)">
+            <Compass size={16} />
+          </button>
           <button
-            className={`btn btn-ghost btn-icon btn-sm ${prefs.sound ? 'text-accent' : ''}`}
-            onClick={() => setPrefs({ sound: !prefs.sound })}
-            aria-label={prefs.sound ? 'Desactivar sonido de teclas' : 'Activar sonido de teclas'}
-            title={prefs.sound ? 'Sonido de máquina: activado' : 'Sonido de máquina: desactivado'}
-            aria-pressed={prefs.sound}
+            className={`btn btn-sm ${proofOpen ? 'bg-surface-2' : ''}`}
+            onClick={() => {
+              setProofOpen(!proofOpen)
+              setPanelOpen(false)
+            }}
+            aria-expanded={proofOpen}
+            aria-label={proofCopy.openLabel}
+            disabled={!doc}
           >
-            {prefs.sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            <SpellCheck size={15} /> <span className="hidden sm:inline">{proofCopy.open}</span>
+          </button>
+          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => toggleFocus()} aria-label={focusMode ? 'Salir del modo enfoque' : 'Modo enfoque sin distracciones'} title="Modo enfoque (Ctrl+Mayús+F)">
+            {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+          <button className={`btn btn-sm ${panelOpen ? 'bg-surface-2' : ''}`} onClick={() => (setPanelOpen(!panelOpen), setProofOpen(false))} aria-expanded={panelOpen}>
+            <PanelRight size={15} /> <span className="hidden sm:inline">Detalles</span>
           </button>
           <div className="relative">
-            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setSettingsOpen(!settingsOpen)} aria-label="Ajustes de escritura" aria-expanded={settingsOpen}>
-              <SlidersHorizontal size={16} />
+            <button className={`btn btn-ghost btn-sm ${moreOpen ? 'bg-surface-2' : ''}`} style={{ minHeight: 44 }} onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-haspopup="menu" aria-label="Más opciones del escrito" title="Más">
+              <Ellipsis size={16} /> <span className="hidden sm:inline">Más</span>
             </button>
+            <Popover open={moreOpen} onClose={() => setMoreOpen(false)} align="right" className="w-64 p-2">
+              <div role="menu" aria-label="Más opciones del escrito">
+                <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" onClick={() => (setMoreOpen(false), setSettingsOpen(true))}>
+                  <SlidersHorizontal size={16} /> Ajustes de escritura
+                </button>
+                <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" aria-pressed={prefs.sound} onClick={() => setPrefs({ sound: !prefs.sound })}>
+                  {prefs.sound ? <Volume2 size={16} className="text-accent" /> : <VolumeX size={16} />} Sonido de máquina: {prefs.sound ? 'activado' : 'desactivado'}
+                </button>
+                {!hideChrome && doc && (
+                  <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" disabled={!online} title={online ? mediaCopy.insertAria : mediaCopy.offline} onClick={() => (setMoreOpen(false), setInsertMenu(true))}>
+                    <Paperclip size={16} /> {mediaCopy.insert}
+                  </button>
+                )}
+                {doc?.contentRich && !hideChrome && (
+                  <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" aria-pressed={toolsPinned} onClick={() => setToolsPinned(!toolsPinned)}>
+                    <Type size={16} className={toolsPinned ? 'text-accent' : ''} /> {richCopy.tools}
+                  </button>
+                )}
+                <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" aria-expanded={anthologyOpen} onClick={() => (setMoreOpen(false), setAnthologyOpen(!anthologyOpen))}>
+                  <MoonStar size={16} /> Antología de poesía
+                </button>
+                <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" disabled={!doc} onClick={() => (setMoreOpen(false), setVersionsOpen(true))}>
+                  <History size={16} /> {versionsCopy.open}
+                </button>
+                <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" aria-expanded={refOpen} onClick={() => (setMoreOpen(false), setRefOpen(!refOpen))}>
+                  <Columns2 size={16} /> {referenceCopy.open}
+                </button>
+                {social && !letterMode && (
+                  <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" disabled={isNew || phase !== 'ready'} title={isNew ? 'Escribe algo primero: se publica un escrito guardado' : 'Publicar este escrito en la Tertulia'} onClick={() => (setMoreOpen(false), setPublishOpen(true))}>
+                    <Megaphone size={16} /> {publishCopy.action}
+                  </button>
+                )}
+                {social && (
+                  <button role="menuitem" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40" disabled={isNew || phase !== 'ready'} title={isNew ? 'Escribe algo primero: la carta sale de un borrador guardado' : 'Enviar este escrito como carta a tus amigos'} onClick={() => (setMoreOpen(false), setLetterOpen(true))}>
+                    <Mail size={16} /> Enviar carta
+                  </button>
+                )}
+              </div>
+            </Popover>
             <Popover open={settingsOpen} onClose={() => setSettingsOpen(false)} align="right" className="w-72 p-2">
               <p className="kicker px-3 pt-1 pb-2">Tamaño de la letra</p>
               <div className="mb-2 grid grid-cols-5 gap-1 px-2">
@@ -1104,13 +1159,7 @@ export default function StudioEditor() {
               <Toggle label="Escribir a la altura de los ojos" hint="La página sube sola para que no escribas al borde de la pantalla." checked={prefs.eyeLevel} onChange={(v) => setPrefs({ eyeLevel: v })} />
               <Toggle label="Mostrar contadores" hint="Palabras, caracteres y tiempo de lectura." checked={prefs.counters} onChange={(v) => setPrefs({ counters: v })} />
             </Popover>
-          </div>
-          {!hideChrome && doc && (
-            <div className="relative">
-              <button className="btn btn-ghost btn-sm" onClick={() => setInsertMenu(!insertMenu)} aria-label={mediaCopy.insertAria} aria-expanded={insertMenu} title={online ? mediaCopy.insertAria : mediaCopy.offline}>
-                <Paperclip size={16} /> <span className="hidden sm:inline">{mediaCopy.insert}</span>
-              </button>
-              <Popover open={insertMenu} onClose={() => setInsertMenu(false)} align="right" className="w-60 p-2">
+            <Popover open={insertMenu} onClose={() => setInsertMenu(false)} align="right" className="w-60 p-2">
                 {!online && <p className="px-3 py-2 text-xs text-ink-2">{mediaCopy.offline}</p>}
                 <button
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition hover:bg-surface-2 disabled:opacity-40"
@@ -1143,74 +1192,7 @@ export default function StudioEditor() {
                   <SeparatorHorizontal size={16} /> {mediaCopy.insertBreak}
                 </button>
               </Popover>
-            </div>
-          )}
-          {doc?.contentRich && !hideChrome && (
-            <button className={`btn btn-ghost btn-icon btn-sm ${toolsPinned ? 'bg-surface-2 text-accent' : ''}`} onClick={() => setToolsPinned(!toolsPinned)} aria-pressed={toolsPinned} aria-label={richCopy.tools} title={richCopy.tools}>
-              <Type size={16} />
-            </button>
-          )}
-          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => toggleFocus()} aria-label={focusMode ? 'Salir del modo enfoque' : 'Modo enfoque sin distracciones'} title="Modo enfoque (Ctrl+Mayús+F)">
-            {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
-          <button
-            className={`btn btn-ghost btn-icon btn-sm ${anthologyOpen ? 'bg-surface-2 text-dusk' : ''}`}
-            onClick={() => setAnthologyOpen(!anthologyOpen)}
-            aria-expanded={anthologyOpen}
-            aria-label="Antología: consultar tus poemas guardados"
-            title="Antología de poesía"
-          >
-            <MoonStar size={16} />
-          </button>
-          {social && !letterMode && (
-            <button
-              className="btn btn-sm btn-share"
-              onClick={() => setPublishOpen(true)}
-              disabled={isNew || phase !== 'ready'}
-              aria-label={publishCopy.action}
-              title={isNew ? 'Escribe algo primero: se publica un escrito guardado' : 'Publicar este escrito en la Tertulia'}
-            >
-              <Megaphone size={15} /> <span className="hidden sm:inline">{publishCopy.action}</span>
-            </button>
-          )}
-          {social && (
-            <button
-              className={`btn btn-sm ${letterMode ? 'btn-primary' : ''}`}
-              onClick={() => setLetterOpen(true)}
-              disabled={isNew || phase !== 'ready'}
-              aria-label="Enviar como carta"
-              title={isNew ? 'Escribe algo primero: la carta sale de un borrador guardado' : 'Enviar este escrito como carta a tus amigos'}
-            >
-              <Mail size={15} /> <span className="hidden sm:inline">Enviar carta</span>
-            </button>
-          )}
-          <button className={`btn btn-ghost btn-icon btn-sm ${findOpen ? 'bg-surface-2' : ''}`} onClick={() => setFindOpen(findOpen ? null : { replace: false, at: Date.now() })} disabled={!doc} aria-expanded={!!findOpen} aria-label={findCopy.open} title={`${findCopy.open} (Ctrl+F)`}>
-            <Search size={16} />
-          </button>
-          <button className="btn btn-ghost btn-icon btn-sm max-sm:hidden" onClick={() => setVersionsOpen(true)} disabled={!doc} aria-label={versionsCopy.open} title={versionsCopy.open}>
-            <History size={16} />
-          </button>
-          <button className={`btn btn-ghost btn-icon btn-sm max-sm:hidden ${refOpen ? 'bg-surface-2' : ''}`} onClick={() => setRefOpen(!refOpen)} aria-expanded={refOpen} aria-label={referenceCopy.open} title={referenceCopy.open}>
-            <Columns2 size={16} />
-          </button>
-          <button className={`btn btn-ghost btn-icon btn-sm ${atlasShown ? 'bg-surface-2' : ''}`} onClick={toggleAtlas} disabled={!doc} aria-expanded={atlasShown} aria-label="Atlas de este libro" title="Atlas (Ctrl+Mayús+A)">
-            <Compass size={16} />
-          </button>
-          <button
-            className={`btn btn-sm ${proofOpen ? 'bg-surface-2' : ''}`}
-            onClick={() => {
-              setProofOpen(!proofOpen)
-              setPanelOpen(false)
-            }}
-            aria-expanded={proofOpen}
-            aria-label={proofCopy.openLabel}
-            disabled={!doc}
-          >
-            <SpellCheck size={15} /> <span className="hidden sm:inline">{proofCopy.open}</span>
-          </button>
-          <button className={`btn btn-sm ${panelOpen ? 'bg-surface-2' : ''}`} onClick={() => (setPanelOpen(!panelOpen), setProofOpen(false))} aria-expanded={panelOpen}>
-            <PanelRight size={15} /> <span className="hidden sm:inline">Detalles</span>
-          </button>
+          </div>
         </div>
       </header>
 
@@ -1648,16 +1630,6 @@ export default function StudioEditor() {
               <h2 className="font-display text-2xl">Detalles</h2>
               <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setPanelOpen(false)} aria-label="Cerrar detalles">
                 <X size={16} />
-              </button>
-            </div>
-
-            {/* on a phone the top bar has no room for these two: they live here */}
-            <div className="mb-4 flex flex-wrap gap-2 sm:hidden">
-              <button className="btn btn-sm min-h-11" onClick={() => (setPanelOpen(false), setVersionsOpen(true))}>
-                <History size={15} /> {versionsCopy.open}
-              </button>
-              <button className="btn btn-sm min-h-11" onClick={() => (setPanelOpen(false), setRefOpen(true))}>
-                <Columns2 size={15} /> {referenceCopy.open}
               </button>
             </div>
 

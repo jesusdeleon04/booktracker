@@ -68,7 +68,7 @@ describe('1 · filtro por tipo en los selectores de ficha', () => {
 describe('2 · cada tipo con sus campos', () => {
   it('un símbolo se crea con su nombre y su significado, y también sin cita', async () => {
     render(<CodeStrip book={3} writingId={9} selection={{ start: 0, end: 4, text: 'faro' }} cards={CARDS} code="simbolo" onCode={() => {}} onDone={() => {}} />)
-    fireEvent.change(screen.getByLabelText('Significado / lectura simbólica'), { target: { value: 'la espera' } })
+    fireEvent.change(screen.getByLabelText('Qué significa'), { target: { value: 'la espera' } })
     fireEvent.click(screen.getByRole('button', { name: 'Crear sin cita' }))
     await waitFor(() => expect(atlasApi.createEntity).toHaveBeenCalledWith(3, { name: 'faro', kind: 'simbolo', attrs: { significado: 'la espera' } }))
     expect(atlasApi.addEvidence).not.toHaveBeenCalled()
@@ -76,10 +76,10 @@ describe('2 · cada tipo con sus campos', () => {
   it('un personaje pide su rol, un lugar su descripción y dónde está, un hito su fecha', () => {
     const { unmount } = render(<CodeStrip book={3} writingId={9} selection={{ start: 0, end: 4, text: 'Nilo' }} cards={CARDS} code="personaje" onCode={() => {}} />)
     expect(screen.getByLabelText('Rol en la historia')).toBeTruthy()
-    expect(screen.queryByLabelText('Significado / lectura simbólica')).toBeNull()
+    expect(screen.queryByLabelText('Qué significa')).toBeNull()
     unmount()
     render(<KindFields entity={{ id: 9, name: 'El puerto', kind: 'lugar', attrs: {} }} cards={CARDS} />)
-    expect(screen.getByLabelText('Descripción breve')).toBeTruthy()
+    expect(screen.getByLabelText('Descripción')).toBeTruthy()
     expect(options(screen.getByLabelText('Está dentro de'))).toEqual(['Lisboa'])
     expect(kindPayload('hito', { fecha: '1931', relato: '2' })).toEqual({ attrs: { fecha: '1931', relato: 2 } })
     expect(kindPayload('nota', { notes: 'Apunte' })).toEqual({ notes: 'Apunte' })
@@ -93,7 +93,7 @@ describe('2 · cada tipo con sus campos', () => {
     expect(within(sug).getByText('Regla · inferencia')).toBeTruthy()
     expect(within(sug).getByText('Dato del texto')).toBeTruthy()
     expect(within(sug).getByText(/confianza 60 %/)).toBeTruthy()
-    const mine = screen.getByLabelText('Significado / lectura simbólica')
+    const mine = screen.getByLabelText('Qué significa')
     expect(mine.value).toBe('')
     fireEvent.change(mine, { target: { value: 'La espera de Lena.' } })
     fireEvent.blur(mine)

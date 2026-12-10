@@ -1,0 +1,23 @@
+/* Observatorio · variables compartidas por el Atlas y por su cajón junto a la máquina de escribir.
+   Un solo sitio para el color (ámbar para lo que se puede accionar, violeta para lo que propuso la máquina) y para
+   la escala de espaciado 4·8·12·16·24. Atlas (.atlas-root) y cajón (.atlas-drawer) las usan; nada sale de ellos. */
+.atlas-root, .atlas-drawer {
+  --amber: #e0b25a;
+  --amber-soft: #efd08f;
+  --violet: #9b8cf0;
+  --text: #ece8dc;
+  --muted: #a5a2b6; /* AA sobre tinta (≥ 7:1) */
+  --line: rgba(236, 232, 220, 0.17);
+  --line-strong: rgba(236, 232, 220, 0.3);
+  --ok: #8fb38a;
+  --warn: #d98f4a;
+  --display: 'Cormorant Garamond', 'EB Garamond Variable', Georgia, serif;
+  --mono: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+  --font-display: var(--display);
+  --font-mono: var(--mono);
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+}

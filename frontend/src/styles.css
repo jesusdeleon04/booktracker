@@ -1431,3 +1431,8 @@ input[type="range"].slider::-moz-range-thumb {
     transition: none !important;
   }
 }
+
+/* Barra superior del editor: objetivos táctiles de 44 px (el menú «Más» recoge lo que no se usa de continuo) */
+@media (pointer: coarse) {
+  .studio-top .btn { min-height: 44px; min-width: 44px; }
+}

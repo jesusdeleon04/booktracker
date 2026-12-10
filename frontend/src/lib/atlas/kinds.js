@@ -39,19 +39,55 @@ export function filterCards(cards, { kinds = null, all = false, query = '', excl
     && (!q || c.name.toLowerCase().includes(q) || (c.aliases || []).some((a) => a.form.toLowerCase().includes(q))))
 }
 
-// Ajuste 2 · what each kind of card asks for first, so that a symbol is not a character's form. Every field is the
-// author's, optional, and lives in the card's `attrs` (or `notes` for a note): no migration. A card can be created with
-// its name alone and completed later; quotes are added one by one from the writing machine («Como cita»).
+// Ajuste 2 · what each kind of card asks for, one form per kind shared by the card, the drawer's strip and «Nueva ficha».
+// Every field is the author's, optional, and lives in the card's `attrs` (or `notes` for a note): no migration, nothing is
+// filled in by itself. `group`: «esencial» shows when creating; «mas» waits under «Más detalles». `card`: a selector of an
+// existing card (the kinds it offers first; [] = any kind), saved as its numeric id. A card can be created with its name
+// alone and completed later; quotes are added one by one from the writing machine («Como cita»).
 export const KIND_FIELDS = {
-  simbolo: [{ key: 'significado', label: 'Significado / lectura simbólica', hint: 'Tuyo y opcional: puedes escribirlo después.', area: true }],
-  personaje: [{ key: 'rol', label: 'Rol en la historia', hint: 'Opcional: protagonista, testigo, antagonista…' }],
-  lugar: [{ key: 'descripcion', label: 'Descripción breve', hint: 'Opcional.' }, { key: 'dentroDe', label: 'Está dentro de', card: ['lugar'] }],
-  hito: [{ key: 'fecha', label: 'Fecha', hint: 'AAAA, AAAA-MM o AAAA-MM-DD' }, { key: 'relato', label: 'Posición en el relato', number: true }],
-  tema: [{ key: 'formulacion', label: 'Formulación', hint: 'El tema en tus palabras.' }],
-  idea: [{ key: 'formulacion', label: 'Formulación', hint: 'La idea en tus palabras.' }],
-  concepto: [{ key: 'formulacion', label: 'Formulación', hint: 'El concepto en tus palabras.' }],
-  nota: [{ key: 'notes', label: 'Texto de la nota', area: true, notes: true }],
+  personaje: [
+    { key: 'rol', label: 'Rol en la historia', hint: 'Opcional: protagonista, testigo, antagonista…', group: 'esencial' },
+    { key: 'descripcion', label: 'Descripción', hint: 'Quién es, en pocas palabras.', area: true, group: 'esencial' },
+    { key: 'quiere', label: 'Qué quiere', hint: 'Lo que persigue en la historia.', area: true, group: 'mas' },
+    { key: 'impide', label: 'Qué se lo impide', hint: 'El obstáculo, dentro o fuera de él.', area: true, group: 'mas' },
+    { key: 'cambia', label: 'Cómo cambia', hint: 'Qué es distinto en él al final.', area: true, group: 'mas' },
+  ],
+  lugar: [
+    { key: 'descripcion', label: 'Descripción', hint: 'Cómo es este lugar, en pocas palabras.', area: true, group: 'esencial' },
+    { key: 'dentroDe', label: 'Está dentro de', card: ['lugar'], group: 'esencial' },
+    { key: 'atmosfera', label: 'Atmósfera', hint: 'Qué se siente al estar allí.', group: 'mas' },
+  ],
+  hito: [
+    { key: 'fecha', label: 'Fecha', hint: 'AAAA, AAAA-MM o AAAA-MM-DD', group: 'esencial' },
+    { key: 'relato', label: 'Posición en el relato', hint: 'Un número: 1 es lo primero que se cuenta.', number: true, group: 'esencial' },
+    { key: 'ocurre', label: 'Qué ocurre', hint: 'El acontecimiento, con tus palabras.', area: true, group: 'esencial' },
+    { key: 'lugarId', label: 'Dónde', card: ['lugar'], group: 'mas' },
+  ],
+  tema: [
+    { key: 'formulacion', label: 'Formulación', hint: 'El tema en tus palabras.', area: true, group: 'esencial' },
+    { key: 'pregunta', label: 'La pregunta que plantea', hint: 'Qué se pregunta el libro con este tema.', group: 'mas' },
+  ],
+  idea: [
+    { key: 'formulacion', label: 'Formulación', hint: 'La idea en tus palabras.', area: true, group: 'esencial' },
+    { key: 'importa', label: 'Por qué importa', hint: 'Qué cambia en el libro si esta idea está o no.', area: true, group: 'mas' },
+  ],
+  concepto: [
+    { key: 'formulacion', label: 'Definición en tus palabras', hint: 'Qué significa este concepto para ti.', area: true, group: 'esencial' },
+    { key: 'ejemplo', label: 'Ejemplo en el libro', hint: 'Dónde o cómo se ve en tu texto.', area: true, group: 'mas' },
+  ],
+  simbolo: [
+    { key: 'significado', label: 'Qué significa', hint: 'Tuyo y opcional: puedes escribirlo después.', area: true, group: 'esencial' },
+    { key: 'representa', label: 'Qué representa', hint: 'La cosa, persona o idea a la que apunta.', group: 'mas' },
+  ],
+  nota: [
+    { key: 'notes', label: 'Texto', hint: 'Lo que quieres recordar.', area: true, notes: true, group: 'esencial' },
+    { key: 'sobre', label: 'Sobre qué ficha trata', card: [], group: 'mas' },
+  ],
+  sin_asignar: [],
 }
+
+/** The kinds whose card carries quotes anchored one by one from the writing machine (a symbol's «Citas donde aparece»). */
+export const KINDS_WITH_QUOTES = ['simbolo']
 
 /** The body of a create / update call for these field values ({key: text}): attrs merged, a note's text in `notes`. */
 export function kindPayload(kind, values, attrs = {}) {
@@ -62,7 +98,11 @@ export function kindPayload(kind, values, attrs = {}) {
     if (v === undefined) continue
     if (f.notes) out.notes = v
     else if (v === '' || v == null) delete next[f.key]
-    else next[f.key] = f.number || f.card ? Number(v) : v
+    else if (f.number || f.card) {
+      const n = Number(v)
+      if (Number.isFinite(n)) next[f.key] = n
+      else delete next[f.key]
+    } else next[f.key] = v
   }
   if (Object.keys(next).length || Object.keys(attrs).length) out.attrs = next
   return out

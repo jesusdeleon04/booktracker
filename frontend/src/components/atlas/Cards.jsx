@@ -85,6 +85,44 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
       setMsg(err?.payload?.conflict ? `${err.message}` : err?.message || 'No se pudo añadir.')
     }
   }
+  const citasBlock = (
+    <>
+          <div className="atlas-sec">Citas</div>
+          <div className="atlas-subsec">Ancladas</div>
+          {quotes.length === 0 && <p className="atlas-hint">Sin citas ancladas todavía. Selecciona un pasaje en la máquina de escribir y pulsa «Como cita».</p>}
+          {quotes.map((q) => (
+            <blockquote key={q.id} className="atlas-quote">
+              «{q.quote}»
+              <small>
+                <OriginTag row={q} /> <SyncTag row={q} />
+                {cards.length > 1 && (
+                  <CardSelect cards={cards} kinds={contextKinds('mover_cita', e)} exclude={[e.id]} value="" label="Pasar la cita a otra ficha" placeholder="Pasar a otra ficha…" onChange={async (v) => {
+                    if (!v) return
+                    await atlasApi.moveEvidence(bookId, q.id, Number(v))
+                    setMsg('Cita pasada a otra ficha. Puedes deshacerlo en Historial.')
+                  }} />
+                )}
+                <button type="button" className="atlas-btn is-sm" onClick={async () => { await atlasApi.unlinkEvidence(bookId, q.id); setMsg('Cita quitada. Puedes deshacerlo en Historial.') }}>Quitar</button>
+              </small>
+            </blockquote>
+          ))}
+          <div className="atlas-subsec">Menciones del texto</div>
+          {!seen?.quotes?.length && <p className="atlas-hint">El texto aún no la nombra (o falta «Leer libro»).</p>}
+          {(seen?.quotes || []).slice(0, 5).map((q, i) => (
+            <blockquote key={i} className="atlas-quote is-small">«{q.quote}»
+              <small>cap. {q.chapter} · {q.title} · {q.method}
+                <button type="button" className="atlas-btn is-sm" onClick={async () => {
+                  try {
+                    await atlasApi.addEvidence(bookId, 'entities', e.id, { writingId: q.writingId, start: q.start, end: q.end })
+                    setMsg('Cita anclada: es tuya y sigue al pasaje si el texto cambia.')
+                  } catch (err) { setMsg(err?.message || 'No se pudo anclar.') }
+                }}>Anclar</button>
+              </small>
+            </blockquote>
+          ))}
+          {seen?.total > 5 && <p className="atlas-hint">Y {seen.total - 5} menciones más.</p>}
+    </>
+  )
   const initial = (e.name || '?').trim().charAt(0).toUpperCase()
   const ring = quotes.map((q) => `«${q.quote.slice(0, 60)}»`).join(' · ') || `«${e.name}» · ${kindLabel(e.kind)} · `
   const pathId = `atlas-pq-${e.id}`
@@ -131,35 +169,6 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
             <input className="atlas-name atlas-name-edit" value={name} onChange={(ev) => setName(ev.target.value)} aria-label="Nombre de la ficha" maxLength={200}
               onBlur={async () => name.trim() && name.trim() !== e.name && done(await atlasApi.updateEntity(bookId, e.id, { name: name.trim() }), 'Nombre guardado: ahora es tuyo.')} />
           </form>
-          <dl className="atlas-dl">
-            <dt>Tipo</dt>
-            <dd>
-              <select aria-label="Tipo de ficha" value={e.kind} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { kind: ev.target.value }), 'Tipo guardado.')}>
-                {values('entity_kind').map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
-              </select>
-            </dd>
-            <dt>Etapa</dt>
-            <dd>
-              <select aria-label="Etapa" value={e.stage} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { stage: ev.target.value }), 'Etapa guardada.')}>
-                {values('stage').map((k) => <option key={k} value={k}>{BASE_STAGE[k] || k}</option>)}
-              </select>
-              {(cfg.stages || []).some((x) => !x.hidden) && (
-                <select aria-label="Etapa de trabajo" value={e.attrs?.etapaTrabajo || ''} onChange={async (ev) => {
-                  const own = (cfg.stages || []).find((x) => x.key === ev.target.value)
-                  done(await atlasApi.updateEntity(bookId, e.id, { attrs: { ...(e.attrs || {}), etapaTrabajo: ev.target.value || undefined }, ...(own ? { stage: own.base } : {}) }), 'Etapa de trabajo guardada.')
-                }}>
-                  <option value="">sin etapa propia</option>
-                  {cfg.stages.filter((x) => !x.hidden || x.key === e.attrs?.etapaTrabajo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-                </select>
-              )}
-            </dd>
-            {e.presence?.of ? (<><dt>Aparece</dt><dd>en {e.presence.writings} de {e.presence.of} escritos · {e.presence.mentions} {e.presence.mentions === 1 ? 'mención' : 'menciones'}</dd></>)
-              : e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
-            {e.presence ? (<><dt>Enraizamiento</dt><dd title="lugares en el texto: menciones por regla y pasajes que anclaste">{e.presence.grounded ?? e.presence.mentions} · {e.presence.mentions} menciones, {e.presence.anchored || 0} citas ancladas</dd>
-              <dt>Densidad</dt><dd title="fichas distintas unidas por una relación tuya o confirmada">{e.presence.density ?? 0}{e.presence.densityAll > (e.presence.density || 0) ? ` (${e.presence.densityAll} con las propuestas)` : ''}</dd></>) : null}
-            <dt>Versión</dt>
-            <dd>{e.version}</dd>
-          </dl>
           {e.origin === 'generated_unconfirmed' && (
             <div className="atlas-sugg">
               <span>
@@ -170,28 +179,11 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
                 onDismiss={() => act('dismiss', 'Descartada: no volverá.').then(() => onClose?.())} />
             </div>
           )}
-          <div className="atlas-actions">
-            {e.stage === 'semilla' && (
-              <button type="button" className="atlas-btn is-sm" onClick={async () => done(await atlasApi.updateEntity(bookId, e.id, { stage: 'activa' }), 'La semilla ya es una ficha activa.')}>
-                Activar semilla
-              </button>
-            )}
-            {e.kind === 'sin_asignar' && e.origin !== 'generated_unconfirmed' && (
-              <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
-                <option value="" disabled>Mover a…</option>
-                {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (
-                  <option key={k} value={k}>{kindLabel(k)}</option>
-                ))}
-              </select>
-            )}
-            <button type="button" className="atlas-btn is-sm" onClick={() => act(e.locked ? 'unlock' : 'lock', e.locked ? 'Soltada: el Atlas puede proponer cambios en lo que no es tuyo.' : 'Fijada: el Atlas no la tocará.')}>
-              {e.locked ? 'Soltar' : 'Fijar'}
-            </button>
-          </div>
           <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
           <KindFields entity={e} cards={cards} onSave={async (body) => done(await atlasApi.updateEntity(bookId, e.id, body), 'Guardado: ahora es tuyo.')} />
+          {e.kind === 'simbolo' && citasBlock}
           {e.kind === 'simbolo' && (
-            <GeminiDraft label="Analizar símbolo con Gemini" run={() => atlasApi.geminiSymbol(bookId, e.id)} renderResult={SymbolResult}
+            <GeminiDraft label="Analizar símbolo con Gemini" run={(o) => atlasApi.geminiSymbol(bookId, e.id, o)} renderResult={SymbolResult}
               onAccept={async (r) => done(await atlasApi.updateEntity(bookId, e.id, { notes: [e.notes || '', symbolDraftText(r)].filter(Boolean).join('\n\n') }), 'Guardado en tus notas: ahora es tuyo.')} />
           )}
           {e.kind === 'personaje' && <CharacterGemini bookId={bookId} entity={e} />}
@@ -221,40 +213,60 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
               <RelationForm bookId={bookId} cards={cards} cfg={cfg} source={e.id} onDone={setMsg} />
             </details>
           )}
-          <div className="atlas-sec">Dónde la nombra el texto</div>
-          {!seen?.quotes?.length && <p className="atlas-hint">El texto aún no la nombra (o falta «Leer libro»).</p>}
-          {(seen?.quotes || []).slice(0, 5).map((q, i) => (
-            <blockquote key={i} className="atlas-quote is-small">«{q.quote}»
-              <small>cap. {q.chapter} · {q.title} · {q.method}
-                <button type="button" className="atlas-btn is-sm" onClick={async () => {
-                  try {
-                    await atlasApi.addEvidence(bookId, 'entities', e.id, { writingId: q.writingId, start: q.start, end: q.end })
-                    setMsg('Cita anclada: es tuya y sigue al pasaje si el texto cambia.')
-                  } catch (err) { setMsg(err?.message || 'No se pudo anclar.') }
-                }}>Anclar</button>
-              </small>
-            </blockquote>
-          ))}
-          {seen?.total > 5 && <p className="atlas-hint">Y {seen.total - 5} menciones más.</p>}
-          <div className="atlas-sec">Citas ancladas</div>
-          {quotes.length === 0 && <p className="atlas-hint">Sin citas ancladas todavía.</p>}
-          {quotes.map((q) => (
-            <blockquote key={q.id} className="atlas-quote">
-              «{q.quote}»
-              <small>
-                <OriginTag row={q} /> <SyncTag row={q} />
-                {cards.length > 1 && (
-                  <CardSelect cards={cards} kinds={contextKinds('mover_cita', e)} exclude={[e.id]} value="" label="Pasar la cita a otra ficha" placeholder="Pasar a otra ficha…" onChange={async (v) => {
-                    if (!v) return
-                    await atlasApi.moveEvidence(bookId, q.id, Number(v))
-                    setMsg('Cita pasada a otra ficha. Puedes deshacerlo en Historial.')
-                  }} />
-                )}
-                <button type="button" className="atlas-btn is-sm" onClick={async () => { await atlasApi.unlinkEvidence(bookId, q.id); setMsg('Cita quitada. Puedes deshacerlo en Historial.') }}>Quitar</button>
-              </small>
-            </blockquote>
-          ))}
+          {e.kind !== 'simbolo' && citasBlock}
           <p className="atlas-hint">{label('origin', 'author_written')}: lo escribiste tú. Lo que el Atlas propone espera tu confirmación.</p>
+          <details className="atlas-more atlas-datos" open={e.kind === 'sin_asignar' || e.stage === 'semilla' || undefined}>
+            <summary>Datos del Atlas</summary>
+          <dl className="atlas-dl">
+            <dt>Tipo</dt>
+            <dd>
+              <select aria-label="Tipo de ficha" value={e.kind} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { kind: ev.target.value }), 'Tipo guardado.')}>
+                {values('entity_kind').map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
+              </select>
+            </dd>
+            <dt>Etapa</dt>
+            <dd>
+              <select aria-label="Etapa" value={e.stage} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { stage: ev.target.value }), 'Etapa guardada.')}>
+                {values('stage').map((k) => <option key={k} value={k}>{BASE_STAGE[k] || k}</option>)}
+              </select>
+              {(cfg.stages || []).some((x) => !x.hidden) && (
+                <select aria-label="Etapa de trabajo" value={e.attrs?.etapaTrabajo || ''} onChange={async (ev) => {
+                  const own = (cfg.stages || []).find((x) => x.key === ev.target.value)
+                  done(await atlasApi.updateEntity(bookId, e.id, { attrs: { ...(e.attrs || {}), etapaTrabajo: ev.target.value || undefined }, ...(own ? { stage: own.base } : {}) }), 'Etapa de trabajo guardada.')
+                }}>
+                  <option value="">sin etapa propia</option>
+                  {cfg.stages.filter((x) => !x.hidden || x.key === e.attrs?.etapaTrabajo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                </select>
+              )}
+            </dd>
+            {e.presence?.of ? (<><dt>Aparece</dt><dd>en {e.presence.writings} de {e.presence.of} escritos · {e.presence.mentions} {e.presence.mentions === 1 ? 'mención' : 'menciones'}</dd></>)
+              : e.attrs?.apariciones ? (<><dt>Aparece</dt><dd>{e.attrs.apariciones} veces</dd></>) : null}
+            {e.presence ? (<><dt>Enraizamiento</dt><dd title="lugares en el texto: menciones por regla y pasajes que anclaste">{e.presence.grounded ?? e.presence.mentions} · {e.presence.mentions} menciones, {e.presence.anchored || 0} citas ancladas</dd>
+              <dt>Densidad</dt><dd title="fichas distintas unidas por una relación tuya o confirmada">{e.presence.density ?? 0}{e.presence.densityAll > (e.presence.density || 0) ? ` (${e.presence.densityAll} con las propuestas)` : ''}</dd></>) : null}
+            <dt>Versión</dt>
+            <dd>{e.version}</dd>
+          </dl>
+          <div className="atlas-actions">
+            {e.stage === 'semilla' && (
+              <button type="button" className="atlas-btn is-sm" onClick={async () => done(await atlasApi.updateEntity(bookId, e.id, { stage: 'activa' }), 'La semilla ya es una ficha activa.')}>
+                Activar semilla
+              </button>
+            )}
+            {e.kind === 'sin_asignar' && e.origin !== 'generated_unconfirmed' && (
+              <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
+                <option value="" disabled>Mover a…</option>
+                {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (
+                  <option key={k} value={k}>{kindLabel(k)}</option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="atlas-btn is-sm" onClick={() => act(e.locked ? 'unlock' : 'lock', e.locked ? 'Soltada: el Atlas puede proponer cambios en lo que no es tuyo.' : 'Fijada: el Atlas no la tocará.')}>
+              {e.locked ? 'Soltar' : 'Fijar'}
+            </button>
+          </div>
+          </details>
+          <details className="atlas-more">
+            <summary>Más</summary>
           {cards.length > 1 && (
             <details className="atlas-more">
               <summary>Unir con otra ficha</summary>
@@ -272,6 +284,7 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
               <button type="button" className="atlas-btn is-sm" onClick={() => setSure(true)}>Borrar la ficha</button>
             )}
           </div>
+          </details>
         </div>
       </div>
     </article>

@@ -1,15 +1,10 @@
 /* Bloque A · the Atlas beside the writing machine keeps the observatory's own look: ink, a faint grid, chalk lines,
    amber for what can be acted on, violet for what the machine proposed (AA contrast). Everything here is scoped to
    .atlas-drawer and .atlas-code: the writing machine itself receives nothing. */
+@import './tokens.css';
 .atlas-drawer {
   --ink: #0a0a12;
-  --text: #ece8dc;
   --text-2: #b9b6c8; /* AA on ink */
-  --amber: #e0b25a;
-  --amber-soft: #efd08f;
-  --violet: #9b8cf0;
-  --line: rgba(236, 232, 220, 0.17);
-  --line-strong: rgba(236, 232, 220, 0.32);
   --surface: #0a0a12;
   --surface-2: #14141f;
   --accent-soft: rgba(224, 178, 90, 0.16);
@@ -103,3 +98,15 @@
 .atlas-drawer .atlas-kin-quote { font-family: var(--font-mono); font-style: italic; font-size: 12px; }
 .atlas-drawer-sec { margin-top: 8px; }
 
+/* Nueva ficha y formulario por tipo en el cajón: con scroll interno para que el teclado virtual no lo tape */
+.atlas-newcard.is-drawer { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px dashed rgba(224, 178, 90, 0.55); border-radius: 6px; background: rgba(224, 178, 90, 0.05); max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 40vh; }
+.atlas-newcard-kinds { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.atlas-newcard.is-drawer .atlas-newcard-kinds button { font-family: var(--font-mono); font-size: 11.5px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0.25rem 0.55rem; color: var(--text); background: transparent; }
+.atlas-newcard.is-drawer .atlas-newcard-kinds button[aria-pressed='true'] { border-color: var(--amber); color: var(--amber-soft); background: var(--accent-soft); }
+.atlas-newcard.is-drawer label, .atlas-kindform.is-drawer label { display: grid; gap: 0.2rem; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }
+.atlas-kindform.is-drawer { display: grid; gap: var(--sp-2); }
+.atlas-kindform.is-drawer .atlas-kindform-card { display: grid; gap: 0.2rem; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }
+.atlas-kindform.is-drawer .atlas-more > summary { font-family: var(--font-mono); font-size: 11.5px; color: var(--amber-soft); cursor: pointer; }
+.atlas-newcard-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.atlas-newcard-quotes { display: grid; gap: 0.15rem; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); }
+.atlas-newcard-quotes .atlas-hint { margin: 0; }
