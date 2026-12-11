@@ -289,7 +289,7 @@ PLANS = [
         "emoji": "🏅",
         "color": "#8A6B2F",
         "days": 365,
-        "blurb": "Una obra de cada uno de 27 premios Nobel de Literatura, en el orden en que se concedieron, para recorrer un siglo de literatura mundial en doce meses. Te decimos cuántas páginas leer cada día para llegar al final.",
+        "blurb": "Una obra de cada uno de 28 premios Nobel de Literatura, en el orden en que se concedieron, para recorrer un siglo de literatura mundial en doce meses. Te decimos cuántas páginas leer cada día para llegar al final.",
         "genres": ["clasicos", "contemporanea"],
         "themes": ["identidad", "sociedad", "memoria", "libertad"],
         "works": [
@@ -306,6 +306,7 @@ PLANS = [
             ("De ratones y hombres", "John Steinbeck", 1937, "Nobel 1962. Dos jornaleros, un sueño pequeño y un final que duele.", 130),
             ("El señor presidente", "Miguel Ángel Asturias", 1946, "Nobel 1967. La dictadura como pesadilla, con lenguaje mágico.", 350),
             ("País de nieve", "Yasunari Kawabata", 1948, "Nobel 1968. Un amor sin salida en un pueblo de montaña japonés.", 190),
+            ("Veinte poemas de amor y una canción desesperada", "Pablo Neruda", 1924, "Nobel 1971. El libro de amor más leído en español, para un respiro entre novelas.", 90),
             ("Cien años de soledad", "Gabriel García Márquez", 1967, "Nobel 1982. Macondo y los Buendía: la novela del siglo en español.", 400),
             ("El señor de las moscas", "William Golding", 1954, "Nobel 1983. Niños en una isla y lo que queda de la civilización.", 250),
             ("El callejón de los milagros", "Naguib Mahfuz", 1947, "Nobel 1988. Un callejón de El Cairo y las vidas que lo habitan.", 300),
