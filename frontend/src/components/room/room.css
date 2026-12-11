@@ -93,16 +93,21 @@
 /* the pointed object: a brighter copy of itself at the same size (no scaling), a warm glow, and sparks around it */
 .room-lit {
   pointer-events: none;
-  filter: brightness(1.28) saturate(1.1) drop-shadow(0 0 14px rgba(255, 196, 120, 0.85)) drop-shadow(0 0 36px rgba(255, 170, 80, 0.45));
+  filter: brightness(1.45) saturate(1.12);
   animation: room-glow 0.35s var(--room-ease) both;
 }
 .room-lit.is-down {
   animation: none;
-  filter: brightness(0.95) drop-shadow(0 0 8px rgba(255, 196, 120, 0.5));
+  filter: brightness(1.02);
   transition: filter 0.1s;
 }
+.room-halo {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: room-glow 0.35s var(--room-ease) both;
+}
 @keyframes room-glow {
-  from { opacity: 0; filter: brightness(1) drop-shadow(0 0 0 rgba(255, 196, 120, 0)); }
+  from { opacity: 0; }
   to { opacity: 1; }
 }
 .room-sparks {
