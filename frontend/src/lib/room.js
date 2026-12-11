@@ -82,3 +82,47 @@ export function thumbStyle(poly) {
     backgroundPosition: `${px.toFixed(1)}% ${py.toFixed(1)}%`,
   }
 }
+
+/**
+ * Sparks around an object: points along its outline, pushed outwards, with a fixed (deterministic)
+ * size, drift and delay so the effect looks alive but renders the same every time.
+ */
+export function sparkPoints(poly, count = 28) {
+  const n = poly.length
+  const edges = poly.map((p, i) => {
+    const q = poly[(i + 1) % n]
+    return { p, q, len: Math.hypot(q[0] - p[0], q[1] - p[1]) }
+  })
+  const total = edges.reduce((a, e) => a + e.len, 0)
+  const b = polyBox(poly)
+  const cx = b.x + b.w / 2
+  const cy = b.y + b.h / 2
+  const out = []
+  for (let i = 0; i < count; i++) {
+    let d = ((i + 0.5) / count) * total
+    let e = edges[0]
+    for (const edge of edges) {
+      if (d <= edge.len) {
+        e = edge
+        break
+      }
+      d -= edge.len
+    }
+    const t = e.len ? d / e.len : 0
+    const x = e.p[0] + (e.q[0] - e.p[0]) * t
+    const y = e.p[1] + (e.q[1] - e.p[1]) * t
+    const dist = Math.hypot(x - cx, y - cy) || 1
+    const push = 8 + ((i * 37) % 34)
+    const r = 4 + ((i * 53) % 5)
+    out.push({
+      x: Math.round(x + ((x - cx) / dist) * push),
+      y: Math.round(y + ((y - cy) / dist) * push),
+      r,
+      dx: ((i * 29) % 40) - 20,
+      dy: -(24 + ((i * 41) % 40)),
+      delay: ((i * 0.37) % 1.6).toFixed(2),
+      dur: (1.3 + ((i * 17) % 10) / 10).toFixed(2),
+    })
+  }
+  return out
+}

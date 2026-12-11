@@ -80,8 +80,9 @@
   transition: stroke 0.25s, fill 0.25s;
 }
 .room-spot.is-hot .room-poly {
-  stroke: var(--accent-2);
-  fill: rgba(255, 196, 120, 0.06);
+  /* sin contorno al apuntar: solo la luz y las chispas (el aro de foco de teclado se conserva) */
+  stroke: transparent;
+  fill: transparent;
 }
 .room-spot:focus-visible .room-poly {
   stroke: var(--accent);
@@ -89,21 +90,34 @@
   stroke-dasharray: 10 6;
 }
 
-/* the pointed object: a lit, enlarged copy of itself, with a warm halo, rising above the picture */
-.room-lift {
+/* the pointed object: a brighter copy of itself at the same size (no scaling), a warm glow, and sparks around it */
+.room-lit {
   pointer-events: none;
-  filter: brightness(1.2) saturate(1.08) drop-shadow(0 22px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 26px rgba(255, 190, 100, 0.55));
-  animation: room-rise 0.3s var(--room-ease) both;
+  filter: brightness(1.28) saturate(1.1) drop-shadow(0 0 14px rgba(255, 196, 120, 0.85)) drop-shadow(0 0 36px rgba(255, 170, 80, 0.45));
+  animation: room-glow 0.35s var(--room-ease) both;
 }
-.room-lift.is-down {
+.room-lit.is-down {
   animation: none;
-  transform: scale(0.992);
-  filter: brightness(0.92) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
-  transition: transform 0.1s, filter 0.1s;
+  filter: brightness(0.95) drop-shadow(0 0 8px rgba(255, 196, 120, 0.5));
+  transition: filter 0.1s;
 }
-@keyframes room-rise {
-  from { transform: scale(1); }
-  to { transform: scale(1.045); }
+@keyframes room-glow {
+  from { opacity: 0; filter: brightness(1) drop-shadow(0 0 0 rgba(255, 196, 120, 0)); }
+  to { opacity: 1; }
+}
+.room-sparks {
+  pointer-events: none;
+}
+.room-spark {
+  fill: #ffe7b0;
+  filter: drop-shadow(0 0 5px #ffb347) drop-shadow(0 0 12px rgba(255, 170, 80, 0.9));
+  opacity: 0;
+  animation: room-spark 1.6s ease-out infinite;
+}
+@keyframes room-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  20% { opacity: 1; transform: translate(calc(var(--dx) * 0.2), calc(var(--dy) * 0.2)) scale(1.3); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
 }
 
 /* plaque that appears: wood and brass, like the ones in the picture */
@@ -115,14 +129,13 @@
   width: max-content;
   max-width: 240px;
   margin: 0;
-  padding: 8px 20px;
-  border-radius: 28px;
+  padding: 8px 16px;
+  border-radius: 8px;
   text-align: center;
   color: var(--room-ink);
-  background: radial-gradient(ellipse at center, rgba(34, 20, 11, 0.9), rgba(34, 20, 11, 0.72));
-  border: 0;
-  box-shadow: 0 14px 28px -8px rgba(0, 0, 0, 0.8), 0 0 24px rgba(255, 190, 100, 0.18);
-  backdrop-filter: blur(6px);
+  background: linear-gradient(180deg, #5a3720, #2e1a0d);
+  border: 1.5px solid var(--room-brass);
+  box-shadow: 0 14px 24px -8px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 220, 160, 0.25);
   transform: translate(-50%, calc(-100% - 12px));
   pointer-events: none;
   animation: room-pop-in 0.25s var(--room-ease) both;
@@ -132,12 +145,11 @@
 }
 .room-pop strong {
   font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.1;
-  color: #f3dc98;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0d98e;
 }
 .room-pop span {
   font-size: 12px;
@@ -203,32 +215,16 @@
 }
 .room-plaque {
   align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 2px 0 0;
+  padding: 4px 12px;
+  border-radius: 8px;
   font-family: var(--font-display);
-  font-size: clamp(1.15rem, 5vw, 1.45rem);
-  font-style: italic;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  color: #f3dc98;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7), 0 0 14px rgba(255, 190, 100, 0.3);
-}
-/* a small lamp-lit rule on each side instead of a box */
-.room-plaque::before,
-.room-plaque::after {
-  content: '';
-  flex: 0 0 auto;
-  width: clamp(8px, 3vw, 16px);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--room-brass));
-}
-.room-plaque::after {
-  transform: scaleX(-1);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0d98e;
+  background: linear-gradient(180deg, #5a3720, #2e1a0d);
+  border: 1.5px solid var(--room-brass);
 }
 .room-hint {
   padding: 0 4px;
@@ -250,8 +246,12 @@
     transition: none;
     animation: none;
   }
-  .room-lift,
+  .room-lit,
   .room-pop {
     animation: none;
+  }
+  .room-spark {
+    animation: none;
+    opacity: 0.8;
   }
 }

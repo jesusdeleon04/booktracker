@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Room from '../../components/room/Room'
-import { ROOM_IMG, ROOM_OBJECTS, polyBox, roomGroups, roomObjects, thumbStyle } from '../room'
+import { ROOM_IMG, ROOM_OBJECTS, polyBox, roomGroups, roomObjects, sparkPoints, thumbStyle } from '../room'
 
 afterEach(() => {
   cleanup()
@@ -59,6 +59,21 @@ describe('room objects', () => {
   })
 })
 
+describe('sparks', () => {
+  it('are deterministic and sit around the object, never scaling it', () => {
+    const o = ROOM_OBJECTS[3]
+    const a = sparkPoints(o.poly)
+    expect(sparkPoints(o.poly)).toEqual(a)
+    expect(a).toHaveLength(28)
+    const b = polyBox(o.poly)
+    for (const p of a) {
+      expect(p.x).toBeGreaterThan(b.x - 80)
+      expect(p.x).toBeLessThan(b.x + b.w + 80)
+      expect(p.y).toBeLessThan(b.y + b.h + 80)
+    }
+  })
+})
+
 describe('room scene (desktop)', () => {
   it('each object is a real link with its name, reachable by keyboard', () => {
     mount(roomObjects({ social: true, atlasBookId: 2 }))
@@ -76,7 +91,8 @@ describe('room scene (desktop)', () => {
     expect(container.querySelector('.room-pop')).toBeNull()
     fireEvent.pointerEnter(lamp)
     expect(container.querySelector('.room-pop').textContent).toContain('Libros y planes a tu medida')
-    expect(container.querySelector('.room-lift')).toBeTruthy()
+    expect(container.querySelector('.room-lit')).toBeTruthy()
+    expect(container.querySelectorAll('.room-spark').length).toBeGreaterThan(8)
     fireEvent.pointerLeave(lamp)
     expect(container.querySelector('.room-pop')).toBeNull()
     fireEvent.focus(lamp)

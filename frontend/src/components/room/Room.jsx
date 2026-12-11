@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ROOM_IMG, polyBox, roomCopy, roomGroups, thumbStyle } from '../../lib/room'
+import { ROOM_IMG, polyBox, roomCopy, roomGroups, sparkPoints, thumbStyle } from '../../lib/room'
 import './room.css'
 
 const WIDE = '(min-width: 720px)'
@@ -82,6 +82,7 @@ function Scene({ objects }) {
   }
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
+  const sparks = useMemo(() => (hot ? sparkPoints(hot.poly) : []), [hot])
   const cx = box ? box.x + box.w / 2 : 0
   const cy = box ? box.y + box.h / 2 : 0
   const below = box && box.y / ROOM_IMG.h < 0.3 // objects near the ceiling show the plaque underneath
@@ -99,9 +100,23 @@ function Scene({ objects }) {
             )}
           </defs>
           {hot && (
-            <g className={`room-lift${down ? ' is-down' : ''}`} style={{ transformOrigin: `${cx}px ${cy}px` }} aria-hidden="true">
-              <g clipPath="url(#room-clip)">
-                <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
+            <g aria-hidden="true">
+              <g className={`room-lit${down ? ' is-down' : ''}`}>
+                <g clipPath="url(#room-clip)">
+                  <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
+                </g>
+              </g>
+              <g className="room-sparks">
+                {sparks.map((s, i) => (
+                  <circle
+                    key={i}
+                    className="room-spark"
+                    cx={s.x}
+                    cy={s.y}
+                    r={s.r}
+                    style={{ '--dx': `${s.dx}px`, '--dy': `${s.dy}px`, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }}
+                  />
+                ))}
               </g>
             </g>
           )}
