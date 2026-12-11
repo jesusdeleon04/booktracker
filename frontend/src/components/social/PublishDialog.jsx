@@ -4,7 +4,7 @@ import { Feather, Send } from 'lucide-react'
 import { Dialog } from '../ui/Dialog'
 import { Spinner } from '../ui/Bits'
 import { CategoryStamp } from '../studio/StudioBits'
-import { AUDIENCES, newKey, publicationsApi, when } from '../../lib/social'
+import { AUDIENCES, FORMATS, newKey, publicationsApi, when } from '../../lib/social'
 import { studioApi } from '../../lib/studio'
 import { useStore } from '../../store/useStore'
 import { useStudio } from '../../store/useStudio'
@@ -26,6 +26,8 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
   const [title, setTitle] = useState('')
   const [intro, setIntro] = useState('')
   const [audience, setAudience] = useState(null)
+  const [kind, setKind] = useState('escrito')
+  const [isPublic, setIsPublic] = useState(false)
   const [busy, setBusy] = useState(null)
   const [done, setDone] = useState(null)
   const key = useRef(newKey())
@@ -47,6 +49,8 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
     key.current = newKey()
     setDone(null)
     setIntro('')
+    setKind('escrito')
+    setIsPublic(false)
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, writingId])
@@ -72,7 +76,7 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
   const hasMedia = !!writing && (writing.content || '').includes('[[')
 
   const publishNow = async () => {
-    const res = await run('publish', () => publicationsApi.publish({ writingId, audience, title, intro, clientKey: key.current }))
+    const res = await run('publish', () => publicationsApi.publish({ writingId, audience, title, intro, clientKey: key.current, kind, public: isPublic && audience === 'friends' }))
     if (res) setDone(res)
   }
 
@@ -90,7 +94,7 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
       <div className="py-4 text-center" role="status">
         <Feather className="mx-auto mb-3 text-accent" size={26} />
         <p className="font-display text-2xl">{copy.done}</p>
-        <p className="mt-2 text-sm text-ink-2">{done.audience === 'friends' ? copy.doneFriends : copy.donePrivate}</p>
+        <p className="mt-2 text-sm text-ink-2">{done.public ? copy.donePublic : done.audience === 'friends' ? copy.doneFriends : copy.donePrivate}</p>
       </div>
     )
     footer = (
@@ -114,6 +118,29 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
         </div>
         <p className="kicker mb-2">{copy.audience}</p>
         <AudienceChoice value={audience} onChange={setAudience} />
+        {publication.audience === 'friends' && (
+          <p className="mt-4 text-sm text-ink-2">
+            Formato: <strong>{FORMATS[publication.kind || 'escrito']?.label}</strong>
+          </p>
+        )}
+        {publication.audience === 'friends' && (
+          <label className="mt-4 flex items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 accent-[var(--accent)]"
+              checked={!!publication.public}
+              disabled={!!busy}
+              onChange={async (e) => {
+                await run('public', () => publicationsApi.update(publication.id, { public: e.target.checked }), e.target.checked ? copy.publicPoemOn : 'Ya no está en la selección de poesía.')
+                load()
+              }}
+            />
+            <span>
+              <span className="block text-sm font-medium">{copy.publicPoem}</span>
+              <span className="block text-xs text-ink-3">{publication.kind === 'poema' ? copy.publicPoemHint : copy.publicHint}</span>
+            </span>
+          </label>
+        )}
         {changed && (
           <button className="btn btn-sm mt-3" disabled={!!busy} onClick={async () => { await run('audience', () => publicationsApi.update(publication.id, { audience }), 'Audiencia cambiada.'); load() }}>
             {busy === 'audience' && <Spinner size={13} />} {copy.saveAudience}
@@ -174,6 +201,24 @@ export default function PublishDialog({ open, onClose, writingId, flush, onChang
         <p className="kicker mt-5 mb-2">{copy.audience}</p>
         <AudienceChoice value={audience} onChange={setAudience} />
         <p className="mt-2 text-xs text-ink-3">{copy.audienceNote}</p>
+        <p className="kicker mt-5 mb-2">Formato</p>
+        <div role="radiogroup" aria-label="Formato" className="flex flex-wrap gap-1.5">
+          {Object.entries(FORMATS).map(([k, f]) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} className="chip" data-active={kind === k} title={f.hint} onClick={() => setKind(k)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-3">{FORMATS[kind].hint}</p>
+        {audience === 'friends' && (
+          <label className="mt-4 flex items-start gap-3 rounded-2xl border border-line bg-surface-2/50 p-3">
+            <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+            <span>
+              <span className="block text-sm font-medium">{copy.publicPoem}</span>
+              <span className="block text-xs text-ink-3">{kind === 'poema' ? copy.publicPoemHint : copy.publicHint}</span>
+            </span>
+          </label>
+        )}
       </div>
     )
     footer = (

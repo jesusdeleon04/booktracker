@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChartColumn, Compass, Feather, House, Library, Mail, MoonStar, Plus, Search } from 'lucide-react'
+import { ChartColumn, Compass, Feather, House, Library, Mail, MoonStar, Plus, Search, Users } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import { useSocial } from '../../store/useSocial'
 import BookPreview from '../book/BookPreview'
@@ -14,10 +14,11 @@ import ShareBookHost from '../social/ShareBookHost'
 const NAV = [
   { to: '/', label: 'Inicio', icon: House, end: true },
   { to: '/descubrir', label: 'Descubrir', icon: Compass },
-  { to: '/biblioteca', label: 'Biblioteca', icon: Library },
+  { to: '/lectores', label: 'Lectores', icon: Users, social: true, space: true },
+  { to: '/tertulia/feed', label: 'Tertulia', icon: Mail, social: true, space: true, match: '/tertulia' },
+  { to: '/biblioteca', label: 'Biblioteca', mine: 'Mi biblioteca', icon: Library },
   { to: '/poesia', label: 'Poesía', icon: MoonStar },
   { to: '/estudio', label: 'Estudio', icon: Feather },
-  { to: '/tertulia', label: 'Tertulia', icon: Mail, social: true },
   { to: '/estadisticas', label: 'Estadísticas', short: 'Datos', icon: ChartColumn },
 ]
 const NAV_BY = Object.fromEntries(NAV.map((n) => [n.to, n]))
@@ -63,7 +64,9 @@ function TopBar() {
   const openPalette = useStore((s) => s.openPalette)
   const social = useStore((s) => s.authRequired)
   const waiting = useTertuliaWaiting()
-  const nav = NAV.filter((n) => social || !n.social)
+  const { pathname } = useLocation()
+  // With accounts the five spaces come first (Inicio, Descubrir, Lectores, Tertulia, Mi biblioteca), then Poesía and Estudio.
+  const nav = NAV.filter((n) => (social ? n.to !== '/estadisticas' : !n.social))
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/75 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-4 px-4 md:px-8">
@@ -75,10 +78,12 @@ function TopBar() {
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `relative py-2 text-sm font-medium transition-colors ${social ? 'px-2.5 xl:px-3' : 'px-3'} ${isActive ? 'text-ink' : 'text-ink-2 hover:text-ink'}`
+                `relative py-2 text-sm font-medium transition-colors ${social ? 'px-2.5 xl:px-3' : 'px-3'} ${isActive || (n.match && pathname.startsWith(n.match)) ? 'text-ink' : 'text-ink-2 hover:text-ink'}`
               }
             >
-              {({ isActive }) => (
+              {({ isActive: active }) => {
+                const isActive = active || !!(n.match && pathname.startsWith(n.match))
+                return (
                 <>
                   {social && n.short ? (
                     <>
@@ -86,12 +91,13 @@ function TopBar() {
                       <span className="hidden xl:inline">{n.label}</span>
                     </>
                   ) : (
-                    n.label
+                    (social && n.mine) || n.label
                   )}
                   {n.social && waiting && <span className="letter-unread-dot absolute top-1.5 right-0.5 h-1.5 w-1.5 rounded-full bg-accent" aria-label="Tienes algo esperando" />}
                   {isActive && <motion.span layoutId="nav-underline" className="absolute inset-x-3 -bottom-[17px] h-[2px] bg-accent" />}
                 </>
-              )}
+                )
+              }}
             </NavLink>
           ))}
         </nav>
@@ -127,7 +133,7 @@ function MobileNav() {
   const social = useStore((s) => s.authRequired)
   const waiting = useTertuliaWaiting()
   // With accounts, the last slot belongs to the Tertulia; statistics stay one tap away from Inicio and the profile.
-  const items = [NAV_BY['/'], NAV_BY['/descubrir'], NAV_BY['/biblioteca'], null, NAV_BY['/poesia'], NAV_BY['/estudio'], social ? NAV_BY['/tertulia'] : NAV_BY['/estadisticas']]
+  const items = [NAV_BY['/'], NAV_BY['/descubrir'], NAV_BY['/biblioteca'], null, NAV_BY['/poesia'], NAV_BY['/estudio'], social ? NAV_BY['/tertulia/feed'] : NAV_BY['/estadisticas']]
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur-xl lg:hidden" aria-label="Principal móvil">
       <div className="mx-auto grid max-w-xl grid-cols-7 items-center px-1 pt-1.5">
@@ -137,9 +143,11 @@ function MobileNav() {
               key={n.to}
               to={n.to}
               end={n.end}
-              className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 py-1.5 text-[10px] font-medium ${isActive ? 'text-ink' : 'text-ink-3'}`}
+              className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 py-1.5 text-[10px] font-medium ${isActive || (n.match && pathname.startsWith(n.match)) ? 'text-ink' : 'text-ink-3'}`}
             >
-              {({ isActive }) => (
+              {({ isActive: active }) => {
+                const isActive = active || !!(n.match && pathname.startsWith(n.match))
+                return (
                 <>
                   <span className="relative">
                     <n.icon size={21} strokeWidth={isActive ? 2.2 : 1.7} />
@@ -147,7 +155,8 @@ function MobileNav() {
                   </span>
                   <span className="max-w-full truncate">{n.short || n.label}</span>
                 </>
-              )}
+                )
+              }}
             </NavLink>
           ) : (
             <div key={i} className="flex justify-center">

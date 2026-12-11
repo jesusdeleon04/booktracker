@@ -23,7 +23,7 @@ from sqlalchemy import and_, or_
 import config
 from models import Book, ReaderProfile, User, db
 from services.users import current_user
-from social_models import BookGift, BookGiftRecipient, FriendLink, Notification, Publication, PublishedBook, SocialProfile, UserBlock
+from social_models import BookGift, BookGiftRecipient, Follow, FriendLink, Notification, Report, UserMute, Publication, PublishedBook, SocialProfile, UserBlock
 
 VISIBILITY = ("everyone", "friends", "nobody")
 USERNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_.]{1,22})[a-z0-9]$")
@@ -35,6 +35,8 @@ LIMITS = {
     "share": (120, timedelta(days=1)),
     "letter": (60, timedelta(days=1)),
     "publication": (30, timedelta(days=1)),
+    "follow": (200, timedelta(days=1)),
+    "report": (20, timedelta(days=1)),
     "book_publication": (10, timedelta(days=1)),
     "book_gift": (30, timedelta(days=1)),
     "comment": (100, timedelta(days=1)),
@@ -162,6 +164,56 @@ def friend_ids(me):
     return {r.user_high if r.user_low == me else r.user_low for r in rows}
 
 
+# ── following (one-way, public side of the Tertulia) ──────────────────────
+
+
+def follow_row(follower, followed):
+    return Follow.query.filter_by(follower_id=follower, followed_id=followed).first()
+
+
+def follow_state(me, other):
+    """none | active | pending: how `me` follows `other`."""
+    row = follow_row(me, other)
+    return row.status if row else "none"
+
+
+def is_private_profile(user_id):
+    profile = db.session.get(SocialProfile, user_id)
+    return bool(profile and profile.is_private)
+
+
+def follower_count(user_id):
+    return Follow.query.filter_by(followed_id=user_id, status="active").count()
+
+
+def following_count(user_id):
+    return Follow.query.filter_by(follower_id=user_id, status="active").count()
+
+
+REPORT_THRESHOLD = 3  # distinct readers whose open reports take a public publication out of circulation
+
+
+def flagged_publication_ids(ids=None):
+    """Publications with enough open reports from different readers (they stay with their author and friends)."""
+    q = db.session.query(Report.publication_id).filter(Report.status == "open")
+    if ids is not None:
+        q = q.filter(Report.publication_id.in_(list(ids)))
+    rows = q.group_by(Report.publication_id).having(db.func.count(db.func.distinct(Report.reporter_id)) >= REPORT_THRESHOLD).all()
+    return {r[0] for r in rows}
+
+
+def can_see_public_work(me_id, author_id):
+    """Public poems of `author`: anyone signed in, unless the profile is private (then friends and approved
+    followers) or either person blocked the other."""
+    if me_id == author_id:
+        return True
+    if blocked_between(me_id, author_id):
+        return False
+    if are_friends(me_id, author_id) or not is_private_profile(author_id):
+        return True
+    return follow_state(me_id, author_id) == "active"
+
+
 def relationship(me, other):
     """self | friends | pending_out | pending_in | none | blocked (I blocked them)."""
     if me == other:
@@ -193,8 +245,11 @@ def can_read_publication(pub, me_id):
     has not been withdrawn, and they are an accepted, unblocked friend."""
     if pub.author_id == me_id:
         return True
-    return (pub.audience == "friends" and pub.withdrawn_at is None
-            and not blocked_between(me_id, pub.author_id) and are_friends(me_id, pub.author_id))
+    if pub.audience != "friends" or pub.withdrawn_at is not None or blocked_between(me_id, pub.author_id):
+        return False
+    if are_friends(me_id, pub.author_id):
+        return True
+    return bool(pub.is_public) and can_see_public_work(me_id, pub.author_id) and pub.id not in flagged_publication_ids([pub.id])
 
 
 def readable_publications(me_id, author_id=None, as_others_see=False):
@@ -202,9 +257,13 @@ def readable_publications(me_id, author_id=None, as_others_see=False):
     `as_others_see` limits the author's own list to what friends can read."""
     q = Publication.query
     if author_id is not None and author_id != me_id:
-        if blocked_between(me_id, author_id) or not are_friends(me_id, author_id):
+        if blocked_between(me_id, author_id):
             return q.filter(db.false())
         q = q.filter(Publication.author_id == author_id)
+        if not are_friends(me_id, author_id):  # not a friend: only what the author made public
+            if not can_see_public_work(me_id, author_id):
+                return q.filter(db.false())
+            q = q.filter(Publication.is_public.is_(True))
     elif author_id == me_id:
         q = q.filter(Publication.author_id == me_id)
     else:
@@ -278,6 +337,9 @@ def person_card(me, user, profile=None, rel=None):
         "bio": profile.bio or "",
         "relationship": rel,
         "affinity": affinity(me.id, user.id, profile, rel == "friends") if rel != "self" else [],
+        "kind": "user",
+        "following": follow_state(me.id, user.id) if rel != "self" else "none",
+        "isPrivate": bool(profile.is_private),
     }
 
 
@@ -305,6 +367,7 @@ def publication_card(pub):
         "id": pub.id, "title": pub.title, "intro": pub.intro or "", "preview": preview, "truncated": truncated,
         "category": {"name": pub.category_name, "color": pub.category_color} if pub.category_name else None,
         "wordCount": pub.word_count, "audience": pub.audience, "hasCover": pub.cover_data is not None,
+        "kind": pub.kind or "escrito", "public": bool(pub.is_public),
         "publishedAt": pub.published_at.isoformat() + "Z" if pub.published_at else None,
         "updatedAt": pub.updated_at.isoformat() + "Z" if pub.updated_at else None,
         "withdrawn": pub.withdrawn_at is not None,
@@ -336,10 +399,24 @@ def full_profile(me, user):
         card["writings"] = [publication_card(r) for r in rows]
     elif is_self:
         card["writings"] = []
+    card["followers"], card["followingCount"] = follower_count(user.id), following_count(user.id)
+    card["muted"] = UserMute.query.filter_by(user_id=me.id, muted_id=user.id).first() is not None if not is_self else False
+    card["followsMe"] = follow_state(user.id, me.id) == "active" if not is_self else False
+    poems = readable_publications(me.id, user.id, as_others_see=True).filter(Publication.kind == "poema").limit(12).all()
+    card["poems"] = [publication_card(r) for r in poems]  # public poems stay visible whatever "show_writings" says
+    card["isPoet"] = poet_public_count(user.id) > 0
     if _visible(profile.show_reading, is_friend, is_self):
         reading = Book.query.filter_by(user_id=user.id, status="reading").order_by(Book.updated_at.desc()).limit(4).all()
         card["reading"] = [{"title": b.title, "authors": (b.authors or [])[:2], "coverUrl": b.cover_url} for b in reading]
     return card
+
+
+def poet_public_count(user_id):
+    q = Publication.query.filter_by(author_id=user_id, kind="poema", is_public=True, audience="friends", withdrawn_at=None)
+    flagged = flagged_publication_ids()
+    if flagged:
+        q = q.filter(Publication.id.notin_(flagged))
+    return q.count()
 
 
 def can_view_profile(me, user):

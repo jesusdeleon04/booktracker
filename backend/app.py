@@ -19,7 +19,7 @@ import config  # noqa: E402
 from models import db  # noqa: E402
 from services import signals as activity  # noqa: E402
 from services import schema_guard  # noqa: E402
-from routes import atlas, book_files, book_gifts, book_publications, challenges, discover, letters, library, plans, poetry, profile, publications, signals, social, studio, studio_audio, studio_books, studio_import, studio_versions  # noqa: E402
+from routes import atlas, book_files, book_gifts, book_publications, challenges, discover, feed, letters, library, plans, poetry, follows, profile, publications, signals, social, studio, studio_audio, studio_books, studio_import, studio_versions  # noqa: E402
 
 
 def _add_missing_columns():
@@ -34,7 +34,9 @@ def _add_missing_columns():
         "users": {"supabase_uid": "VARCHAR(40)", "email": "VARCHAR(255)"},
         "studio_images": {"data": "BLOB", "token": "VARCHAR(40)"},
         "social_profiles": {"show_writings": "VARCHAR(8) NOT NULL DEFAULT 'friends'",
-                            "share_taste": "BOOLEAN NOT NULL DEFAULT FALSE"},
+                            "share_taste": "BOOLEAN NOT NULL DEFAULT FALSE",
+                            "is_private": "BOOLEAN NOT NULL DEFAULT FALSE"},
+        "publications": {"kind": "VARCHAR(12) NOT NULL DEFAULT 'escrito'", "is_public": "BOOLEAN NOT NULL DEFAULT FALSE"},
         "reader_profiles": {"learn_from_activity": "BOOLEAN NOT NULL DEFAULT TRUE", "signals_since": "TIMESTAMP"},
     }
     insp = inspect(db.engine)
@@ -99,6 +101,8 @@ def create_app(database_url=None):
     app.register_blueprint(studio_versions.bp)
     app.register_blueprint(poetry.bp)
     app.register_blueprint(social.bp)
+    app.register_blueprint(follows.bp)
+    app.register_blueprint(feed.bp)
     app.register_blueprint(letters.bp)
     app.register_blueprint(publications.bp)
     app.register_blueprint(book_publications.bp)

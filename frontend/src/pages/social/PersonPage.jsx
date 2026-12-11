@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
-import { Ban, Check, Feather, UserMinus, UserPlus, X } from 'lucide-react'
+import { Ban, Check, Feather, UserMinus, UserPlus, Volume2, VolumeX, X } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import Cover from '../../components/book/Cover'
 import { Avatar } from '../../components/social/SocialBits'
 import { BookShelf } from '../../components/social/FavoriteShelf'
 import PublicationCard from '../../components/social/PublicationCard'
-import { socialApi, when } from '../../lib/social'
+import { FollowPersonButton } from '../../components/social/FollowButtons'
+import { feedApi, socialApi, when } from '../../lib/social'
 import { useSocial } from '../../store/useSocial'
 import { useStore } from '../../store/useStore'
 import { startLetter } from './Correspondence'
@@ -78,12 +79,17 @@ export default function PersonPage() {
             <h1 className="font-display text-[2.4rem] leading-none">{p.name}</h1>
             <p className="mt-1 font-mono text-sm opacity-70">@{p.username}</p>
             {p.bio && <p className="mt-4 font-serif text-[1.1rem] leading-relaxed whitespace-pre-wrap">{p.bio}</p>}
+            <p className="mt-3 font-mono text-[11px] opacity-70">
+              {p.followers} {p.followers === 1 ? 'seguidor' : 'seguidores'} · sigue a {p.followingCount}
+              {p.followsMe && rel !== 'self' ? ' · te sigue' : ''}
+            </p>
             {p.friendsSince && <p className="mt-3 font-mono text-[11px] opacity-60">Amigos desde {when(p.friendsSince)}</p>}
             {p.affinity?.length > 0 && <p className="mt-3 text-sm">Os une: {p.affinity.join(', ')}</p>}
           </div>
         </div>
         {rel !== 'self' && (
           <div className="mt-6 flex flex-wrap justify-center gap-2 sm:justify-start">
+            {rel !== 'blocked' && <FollowPersonButton person={{ ...p, relationship: rel }} onChanged={() => load()} />}
             {rel === 'friends' && (
               <>
                 <button className="btn btn-primary" onClick={() => act('letter', () => startLetter(navigate, { to: p.id }))} disabled={!!busy}>
@@ -113,6 +119,11 @@ export default function PersonPage() {
                   Ahora no
                 </button>
               </>
+            )}
+            {rel !== 'blocked' && (
+              <button className="btn btn-ghost text-ink-3" onClick={() => act('mute', () => (p.muted ? feedApi.unmute(p.id) : feedApi.mute(p.id)), p.muted ? 'Ya verás de nuevo lo que publica.' : 'Silenciado: no verás lo que publica en tus feeds.')} disabled={!!busy}>
+                {p.muted ? <Volume2 size={15} /> : <VolumeX size={15} />} {p.muted ? 'Dejar de silenciar' : 'Silenciar'}
+              </button>
             )}
             {rel === 'blocked' ? (
               <button className="btn btn-ghost" onClick={() => act('unblock', () => socialApi.unblock(p.id), 'Desbloqueado.')} disabled={!!busy}>
@@ -165,6 +176,18 @@ export default function PersonPage() {
               <p className="font-serif text-[1.1rem] leading-relaxed italic">{p.authors.join(' · ')}</p>
             </div>
           )}
+        </section>
+      )}
+
+      {rel !== 'friends' && rel !== 'self' && p.poems?.length > 0 && (
+        <section className="mb-12">
+          <p className="kicker mb-1">Poesía</p>
+          <h2 className="mb-4 font-display text-2xl">Sus poemas</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {p.poems.map((w) => (
+              <PublicationCard key={w.id} pub={w} showAuthor={false} />
+            ))}
+          </div>
         </section>
       )}
 

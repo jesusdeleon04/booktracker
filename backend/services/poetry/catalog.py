@@ -791,7 +791,7 @@ def poets(keys, jurisdiction="intl", errors=None):
         r = author_rights(card, jurisdiction) if qid in people else {"status": "unknown",
                                                                      "label": rights.STATUS_LABELS["unknown"]}
         out.append({
-            "qid": qid, "key": k, "name": name, "lang": lang, "region": region,
+            "qid": qid, "key": k, "name": name, "lang": lang, "region": region, "kind": "classic",
             "birthYear": card.get("birthYear"), "deathYear": card.get("deathYear"), "image": card.get("image"),
             "description": card.get("description") or "",
             "movements": [{"key": m, "label": curated.MOVEMENTS[m]["label"]} for m in movements],

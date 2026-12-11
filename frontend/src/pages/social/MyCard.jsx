@@ -162,6 +162,15 @@ export default function MyCard() {
           </span>
         </label>
         <label className="flex items-start gap-3 py-2">
+          <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={!!form.privacy.isPrivate} onChange={(e) => setPrivacy({ isPrivate: e.target.checked })} />
+          <span>
+            <span className="block font-medium">Perfil privado: aprobar quién me sigue</span>
+            <span className="block text-sm text-ink-3">
+              Por defecto cualquiera puede seguirte. Con el perfil privado cada seguidor espera tu aprobación y tus poemas públicos solo los leen tus amigos y quien apruebes.
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 py-2">
           <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={form.privacy.emailLookup} onChange={(e) => setPrivacy({ emailLookup: e.target.checked })} />
           <span>
             <span className="block font-medium">Permitir que me encuentren escribiendo mi correo exacto</span>

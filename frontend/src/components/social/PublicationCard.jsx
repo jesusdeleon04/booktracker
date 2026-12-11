@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Avatar } from './SocialBits'
 import { CategoryStamp } from '../studio/StudioBits'
-import { AUDIENCES, when } from '../../lib/social'
+import { AUDIENCES, FORMATS, when } from '../../lib/social'
 
 /**
  * A published writing in a list: a typed page with its category stamp and the first
@@ -16,6 +16,7 @@ export default function PublicationCard({ pub, showAuthor = true }) {
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <span className="typed text-[11.5px] opacity-70">
+          {pub.kind && pub.kind !== 'escrito' && <span className="mr-2 font-bold tracking-[0.1em] uppercase">{FORMATS[pub.kind]?.label}</span>}
           {when(pub.publishedAt)}
           {pub.updatedAt ? ' · actualizado' : ''}
         </span>
@@ -23,7 +24,8 @@ export default function PublicationCard({ pub, showAuthor = true }) {
       </div>
       <h3 className="typed text-[15px] leading-snug font-bold tracking-[0.08em] uppercase">{pub.title}</h3>
       {pub.intro && <p className="typed mt-2 text-[12.5px] italic opacity-75 line-clamp-2">{pub.intro}</p>}
-      <p className="typed relative mt-3 max-h-36 overflow-hidden text-[13.5px] leading-[1.7] break-words whitespace-pre-line">
+      <p className={`typed relative mt-3 max-h-36 overflow-hidden text-[13.5px] leading-[1.7] break-words whitespace-pre-line ${pub.kind === 'momento' ? '!font-serif text-[15px] italic' : ''}`}>
+        {pub.kind === 'momento' && <span aria-hidden="true">« </span>}
         {pub.preview}
         {pub.truncated && <span className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[var(--sheet)] to-transparent" aria-hidden="true" />}
       </p>
@@ -34,7 +36,7 @@ export default function PublicationCard({ pub, showAuthor = true }) {
             <span className="typed truncate text-[12px]">{pub.author.name}</span>
           </span>
         ) : (
-          <span className="typed text-[12px] opacity-70">{pub.withdrawn || pub.audience === 'private' ? AUDIENCES.private.label : AUDIENCES.friends.label}</span>
+          <span className="typed text-[12px] opacity-70">{pub.withdrawn || pub.audience === 'private' ? AUDIENCES.private.label : pub.public ? (pub.kind === 'poema' ? 'Selección de poesía' : 'Público') : AUDIENCES.friends.label}</span>
         )}
         <span className="typed shrink-0 text-[12px] underline-offset-4 group-hover:underline">{pub.truncated ? 'Leer completo' : 'Leer'}</span>
       </div>

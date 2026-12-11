@@ -381,6 +381,13 @@ export const publish = {
   withdrawn: 'Publicación retirada: ya nadie más puede leerla.',
   upToDate: 'La publicación está al día con tu escrito.',
   saveAudience: 'Guardar audiencia',
+  isPoem: 'Es un poema',
+  isPoemHint: 'Se publica como poema: con sus versos y saltos de línea tal cual.',
+  publicPoem: 'Hacerlo público en la Tertulia',
+  publicHint: 'Cualquier lector con cuenta podrá leerlo y verlo en los feeds. Puedes retirarlo cuando quieras.',
+  publicPoemHint: 'Cualquier lector con cuenta podrá leerlo y tu nombre aparecerá junto a los poetas, con el sello «Poeta de Lectio». Puedes retirarlo cuando quieras.',
+  publicPoemOn: 'En la selección de poesía: cualquier lector puede leerlo.',
+  donePublic: 'Ya es público: lo verán los lectores en la Tertulia.',
 }
 
 export const writings = {
