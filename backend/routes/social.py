@@ -18,7 +18,7 @@ from services import signals
 from services import social as S
 from services.http_client import SourceUnavailable
 from services.serializers import iso
-from social_models import Follow, FriendLink, Notification, SharedBook, SharedPoem, SocialLookup, SocialProfile, UserBlock
+from social_models import PublishedBook, Follow, FriendLink, Notification, SharedBook, SharedPoem, SocialLookup, SocialProfile, UserBlock
 
 from .common import fail, ok
 
@@ -332,7 +332,36 @@ def person(username):
     other = db.session.get(User, profile.user_id) if profile else None
     if not other or not S.can_view_profile(user, other):
         return fail("Este perfil no existe o no es visible.", 404)
-    return ok(S.full_profile(user, other))
+    card = S.full_profile(user, other)
+    card.update(_profile_shelves(user, other))
+    return ok(card)
+
+
+def _profile_shelves(me, other):
+    """Extra rows of a profile: the books they published and the poems by other authors they chose to share.
+    Books follow the rule of a published book (the author, or a friend while it is addressed to friends).
+    A shared poem was sent to specific friends, so a visitor sees only the ones sent to them; the author sees all."""
+    from routes.book_publications import card as book_card
+
+    self_view = me.id == other.id
+    if self_view:
+        pubs = PublishedBook.query.filter_by(author_id=other.id).order_by(PublishedBook.published_at.desc(), PublishedBook.id.desc())
+    else:
+        pubs = S.readable_published_books(me.id, other.id)
+    books = [book_card(pb) for pb in pubs.limit(40).all()]
+    q = SharedPoem.query.filter_by(sender_id=other.id, sender_hidden_at=None)
+    if not self_view:
+        q = q.filter_by(recipient_id=me.id)
+    seen, poems = set(), []
+    for row in q.order_by(SharedPoem.created_at.desc(), SharedPoem.id.desc()).limit(200).all():
+        if row.poem_id in seen:
+            continue
+        seen.add(row.poem_id)
+        poems.append({
+            "id": row.poem_id, "title": row.title, "author": row.author_name or "", "year": row.year,
+            "lines": row.text.split("\n")[:8] if row.text else None, "sharedAt": iso(row.created_at),
+        })
+    return {"books": books, "sharedPoems": poems[:60]}
 
 
 # ── friendships ───────────────────────────────────────────────────────────

@@ -418,3 +418,13 @@ def test_deleting_the_authors_account_removes_published_books_but_keeps_sent_gif
     assert c.get(BEA, media_urls(after)[0]).status_code == 200
     # the gift's sender name survives account deletion
     assert data(c.get(BEA, f"/api/book-gifts/{gid}"))["sender"]["name"]
+
+
+def test_profile_lists_published_books(c):
+    cat, _img, _aud = make_book(c, ANA, with_media=False)
+    data(c.post(ANA, "/api/book-publications", json={"categoryId": cat, "audience": "friends", "clientKey": "bk1"}), 201)
+    username = me(c, ANA)["username"]
+    assert len(data(c.get(ANA, f"/api/social/people/{username}"))["books"]) == 1
+    befriend(c, BEA, ANA)
+    assert len(data(c.get(BEA, f"/api/social/people/{username}"))["books"]) == 1
+    assert data(c.get(CARO, f"/api/social/people/{username}"))["books"] == []  # a stranger sees none

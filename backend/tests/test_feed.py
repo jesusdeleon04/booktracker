@@ -156,3 +156,22 @@ def test_profile_grid_lists_what_the_viewer_may_read(c):
     assert own["postCount"] == 3 and {p["audience"] for p in own["posts"]} == {"friends", "private"}  # the owner sees their private ones
     data(c.patch(BEA, "/api/social/me", json={"privacy": {"isPrivate": True}}))
     assert data(c.get(CARO, f"/api/social/people/{username}"))["posts"] == []
+
+
+def test_profile_shows_chosen_poems(app, c):
+    from models import db
+    from social_models import SharedPoem
+
+    ana_id, bea_id, caro_id = (me(c, t)["id"] for t in (ANA, BEA, CARO))
+    with app.app_context():
+        for rid, text in ((ana_id, "Verso uno\nverso dos"), (caro_id, None)):
+            db.session.add(SharedPoem(sender_id=bea_id, recipient_id=rid, client_key=f"k{rid}", poem_id="gutenberg:1", title="Rima",
+                                      author_name="Becquer", rights_status="public_domain", text=text))
+        db.session.commit()
+    username = me(c, BEA)["username"]
+    own = data(c.get(BEA, f"/api/social/people/{username}"))
+    assert [p["title"] for p in own["sharedPoems"]] == ["Rima"] and own["books"] == []  # one per poem, however many friends got it
+    befriend(c, ANA, BEA)
+    assert data(c.get(ANA, f"/api/social/people/{username}"))["sharedPoems"][0]["lines"] == ["Verso uno", "verso dos"]
+    befriend(c, ERNA, BEA)
+    assert data(c.get(ERNA, f"/api/social/people/{username}"))["sharedPoems"] == []  # only what was sent to them

@@ -10,6 +10,7 @@ import { ManualAddDialog } from '../book/BookForm'
 import NotificationBell from '../social/NotificationBell'
 import { brand } from '../../lib/copy'
 import ShareBookHost from '../social/ShareBookHost'
+import InstallShortcut from './InstallShortcut'
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: House, end: true },
@@ -196,6 +197,7 @@ export default function AppShell() {
           className="mx-auto max-w-[1320px] px-4 pt-8 pb-32 md:px-8 md:pt-12 lg:pb-24"
         >
           {outlet}
+          <InstallShortcut />
         </motion.main>
       </AnimatePresence>
       <MobileNav />

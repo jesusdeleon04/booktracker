@@ -9,7 +9,7 @@ import { Avatar } from '../../components/social/SocialBits'
 import { BookShelf } from '../../components/social/FavoriteShelf'
 import { FollowPersonButton } from '../../components/social/FollowButtons'
 import ComposeDialog from '../../components/social/ComposeDialog'
-import PostTile from '../../components/social/PostTile'
+import PostTile, { BookTile, SharedPoemTile } from '../../components/social/PostTile'
 import { PoetSeal } from '../../components/poetry/PoetSeal'
 import { feedApi, socialApi, when } from '../../lib/social'
 import { useSocial } from '../../store/useSocial'
@@ -79,10 +79,12 @@ export default function PersonPage() {
   const tabs = useMemo(() => {
     if (!p) return []
     const count = (k) => posts.filter((x) => (x.kind || 'escrito') === k).length
-    const out = [{ key: 'todo', label: 'Publicaciones', n: p.postCount ?? posts.length }]
+    const out = [{ key: 'todo', label: 'Publicaciones', n: (p.postCount ?? posts.length) + (p.books?.length || 0) + (p.sharedPoems?.length || 0) }]
     for (const [k, label] of [['poema', 'Poemas'], ['resena', 'Recomendaciones'], ['momento', 'Lecturas'], ['carta', 'Cartas'], ['escrito', 'Notas']]) {
       if (count(k)) out.push({ key: k, label, n: count(k) })
     }
+    if (p.sharedPoems?.length) out.push({ key: 'elegidos', label: 'Poemas que comparto', n: p.sharedPoems.length })
+    if (p.books?.length) out.push({ key: 'libros', label: 'Libros', n: p.books.length })
     out.push({ key: 'sobre', label: 'Sobre' })
     return out
   }, [p, posts])
@@ -105,7 +107,13 @@ export default function PersonPage() {
     )
   const rel = p.relationship
   const self = rel === 'self'
-  const shown = tab === 'todo' ? posts : posts.filter((x) => (x.kind || 'escrito') === tab)
+  const books = p.books || []
+  const chosen = p.sharedPoems || []
+  // «Publicaciones» mixes everything that is theirs to show; the other tabs narrow it down.
+  const shown = tab === 'todo' ? posts : tab === 'libros' || tab === 'elegidos' ? [] : posts.filter((x) => (x.kind || 'escrito') === tab)
+  const showBooks = tab === 'todo' || tab === 'libros'
+  const showChosen = tab === 'todo' || tab === 'elegidos'
+  const total = shown.length + (showBooks ? books.length : 0) + (showChosen ? chosen.length : 0)
   const locked = p.isPrivate && !self && rel !== 'friends' && p.following !== 'active'
   const poet = { kind: 'user' }
 
@@ -129,7 +137,7 @@ export default function PersonPage() {
             <p className="mt-1 font-mono text-sm text-ink-3">@{p.username}</p>
 
             <div className="mt-4 flex justify-center divide-x divide-line sm:justify-start" aria-label="Cifras del perfil">
-              <Stat value={p.postCount ?? posts.length} label="publicaciones" />
+              <Stat value={(p.postCount ?? posts.length) + (p.books?.length || 0) + (p.sharedPoems?.length || 0)} label="publicaciones" />
               <Stat value={p.followers} label="seguidores" to={self ? '/tertulia/amigos' : undefined} />
               <Stat value={p.followingCount} label="siguiendo" to={self ? '/tertulia/amigos' : undefined} />
             </div>
@@ -237,11 +245,13 @@ export default function PersonPage() {
       </nav>
 
       {tab !== 'sobre' ? (
-        shown.length ? (
+        total ? (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
             {shown.map((w) => (
               <PostTile key={w.id} pub={w} mine={self} />
             ))}
+            {showBooks && books.map((b) => <BookTile key={`b${b.id}`} book={b} mine={self} />)}
+            {showChosen && chosen.map((m) => <SharedPoemTile key={`m${m.id}`} poem={m} />)}
           </div>
         ) : locked ? (
           <div className="rounded-2xl border border-dashed border-line-strong p-8 text-center">
@@ -320,7 +330,7 @@ export default function PersonPage() {
           )}
         </div>
       )}
-      {self && tab !== 'sobre' && shown.length > 0 && <p className="mt-8 text-center text-xs text-ink-3">Así ven tu perfil los demás. Lo que lleva candado solo lo ves tú.</p>}
+      {self && tab !== 'sobre' && total > 0 && <p className="mt-8 text-center text-xs text-ink-3">Así ven tu perfil los demás. Lo que lleva candado solo lo ves tú.</p>}
 
       <ComposeDialog open={compose} onClose={() => setCompose(false)} onPublished={load} />
       <ConfirmDialog
