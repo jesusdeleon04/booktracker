@@ -41,6 +41,19 @@ export const socialApi = {
   react: (kind, id, body) => api.post(`/social/shared/${kind}/${id}/react`, body),
   markSaved: (kind, id, body = {}) => api.post(`/social/shared/${kind}/${id}/saved`, body),
   hideShared: (kind, id) => api.post(`/social/shared/${kind}/${id}/hide`),
+  // Following (people and classic poets)
+  follow: (userId) => api.post('/social/follow', { userId }),
+  unfollow: (userId) => api.del(`/social/follow/${userId}`),
+  following: (params) => api.get('/social/following', params),
+  followers: (params) => api.get('/social/followers', params),
+  followRequests: () => api.get('/social/follow-requests'),
+  acceptFollow: (id) => api.post(`/social/follow-requests/${id}/accept`),
+  declineFollow: (id) => api.post(`/social/follow-requests/${id}/decline`),
+  removeFollower: (userId) => api.del(`/social/followers/${userId}`),
+  poetFollows: () => api.get('/social/poet-follows'),
+  followPoet: (qid) => api.post('/social/poet-follows', { qid }),
+  unfollowPoet: (qid) => api.del(`/social/poet-follows/${qid}`),
+  poets: () => api.get('/social/poets'),
 }
 
 export const lettersApi = {
@@ -115,6 +128,26 @@ export async function downloadSharedEpub(kind, id, title = 'libro') {
   a.download = `${String(title).replace(/[\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'libro'}.epub`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+}
+
+/** Formats a publication can have. `public` readers see them in the feeds of the Tertulia. */
+export const FORMATS = {
+  escrito: { label: 'Escrito', hint: 'Un texto tal como lo escribiste.' },
+  poema: { label: 'Poema', hint: 'Con sus versos y saltos de línea.' },
+  resena: { label: 'Reseña', hint: 'Lo que pensaste de un libro.' },
+  carta: { label: 'Carta mecanografiada', hint: 'Una carta abierta, en papel de máquina.' },
+  momento: { label: 'Momento de lectura', hint: 'Un pasaje, un subrayado, un instante.' },
+}
+
+export const feedApi = {
+  feed: (params) => api.get('/feed', params),
+  hide: (publicationId) => api.post('/feed/hide', { publicationId }),
+  unhide: (publicationId) => api.del(`/feed/hide/${publicationId}`),
+  mute: (userId) => api.post('/social/mutes', { userId }),
+  unmute: (userId) => api.del(`/social/mutes/${userId}`),
+  reasons: () => api.get('/reports/reasons'),
+  report: (body) => api.post('/reports', body),
+  suggested: () => api.get('/social/readers/suggested'),
 }
 
 export const AUDIENCES = {
@@ -195,6 +228,12 @@ export function noticeText(n) {
       return { who, text: 'quiere sumarte a su tertulia.', to: '/tertulia/amigos' }
     case 'friend_accept':
       return { who, text: 'aceptó tu solicitud. Ya sois amigos.', to: n.actor?.username ? `/tertulia/lector/${n.actor.username}` : '/tertulia/amigos' }
+    case 'follow':
+      return { who, text: 'te sigue.', to: n.actor?.username ? `/tertulia/lector/${n.actor.username}` : '/tertulia/amigos' }
+    case 'follow_request':
+      return { who, text: 'quiere seguirte.', to: '/tertulia/amigos' }
+    case 'follow_accept':
+      return { who, text: 'ha aceptado que le sigas.', to: n.actor?.username ? `/tertulia/lector/${n.actor.username}` : '/tertulia/amigos' }
     case 'book':
       return { who, text: 'te recomienda un libro.', to: `/tertulia/obsequios?abrir=book-${n.refId}` }
     case 'poem':

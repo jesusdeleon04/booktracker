@@ -18,7 +18,7 @@ from services import signals
 from services import social as S
 from services.http_client import SourceUnavailable
 from services.serializers import iso
-from social_models import FriendLink, Notification, SharedBook, SharedPoem, SocialLookup, SocialProfile, UserBlock
+from social_models import Follow, FriendLink, Notification, SharedBook, SharedPoem, SocialLookup, SocialProfile, UserBlock
 
 from .common import fail, ok
 
@@ -102,6 +102,7 @@ def _my_profile(user, profile):
             "showReading": profile.show_reading,
             "showWritings": profile.show_writings,
             "shareTaste": bool(profile.share_taste),
+            "isPrivate": bool(profile.is_private),
         },
     }
 
@@ -152,6 +153,11 @@ def update_me():
                       ("shareTaste", "share_taste")):
         if key in privacy:
             setattr(profile, attr, bool(privacy[key]))
+    if "isPrivate" in privacy:
+        profile.is_private = bool(privacy["isPrivate"])
+        if not profile.is_private:  # opening the profile accepts whoever was waiting
+            Follow.query.filter_by(followed_id=user.id, status="pending").update(
+                {"status": "active", "responded_at": datetime.utcnow()}, synchronize_session=False)
     if "showWritings" in privacy:
         if privacy["showWritings"] not in ("friends", "nobody"):  # a writing is never more public than its audience
             return fail("Valor de privacidad no válido.")
@@ -229,8 +235,9 @@ def summary():
         FriendLink.status == "pending", FriendLink.requested_by != user.id,
         or_(FriendLink.user_low == user.id, FriendLink.user_high == user.id),
     ).count()
+    follow_requests = Follow.query.filter_by(followed_id=user.id, status="pending").count()
     return ok({"username": profile.username, "notifications": unread.count(), "letters": letters,
-               "requests": requests_in})
+               "requests": requests_in, "followRequests": follow_requests})
 
 
 @bp.get("/notifications")
@@ -495,6 +502,8 @@ def block():
     link = S.link_between(user.id, other_id)
     if link:
         db.session.delete(link)  # ends the friendship and any pending request
+    Follow.query.filter(or_((Follow.follower_id == user.id) & (Follow.followed_id == other_id),
+                            (Follow.follower_id == other_id) & (Follow.followed_id == user.id))).delete(synchronize_session=False)
     db.session.commit()
     return ok({"blocked": True})
 

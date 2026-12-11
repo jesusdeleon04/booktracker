@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'motion/react'
 import { CloudOff, Heart, Scale } from 'lucide-react'
+import { PoetSeal } from './PoetSeal'
 import { JURISDICTIONS, RIGHTS_TONE, authorPath, getJurisdiction, lifespan, poemPath, setJurisdiction, splitIndent, stanzas } from '../../lib/poetry'
 
 /** Current jurisdiction, kept in sync across the app. */
@@ -67,13 +68,18 @@ export function Portrait({ poet, size = 64, className = '' }) {
 }
 
 export function PoetCard({ poet, compact = false }) {
+  const user = poet.kind === 'user'
+  const to = user ? `/tertulia/lector/${poet.username}` : authorPath(poet.qid)
   return (
-    <Link to={authorPath(poet.qid)} className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-surface/60 p-3 pr-4 transition hover:border-line-strong hover:bg-surface">
-      <Portrait poet={poet} size={compact ? 44 : 54} />
+    <Link to={to} className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-surface/60 p-3 pr-4 transition hover:border-line-strong hover:bg-surface">
+      <Portrait poet={user ? { name: poet.name, image: poet.avatar } : poet} size={compact ? 44 : 54} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-[1.2rem] leading-tight group-hover:text-dusk">{poet.name}</p>
-        <p className="mt-0.5 font-mono text-[11px] text-ink-3">{lifespan(poet)}</p>
-        {!compact && poet.rights && <RightsBadge rights={poet.rights} short className="mt-1.5" />}
+        <p className="mt-0.5">
+          <PoetSeal poet={poet} />
+        </p>
+        {user && !compact && poet.poemCount > 0 && <p className="mt-1 text-xs text-ink-3">{poet.poemCount === 1 ? '1 poema' : `${poet.poemCount} poemas`}</p>}
+        {!user && !compact && poet.rights && <RightsBadge rights={poet.rights} short className="mt-1.5" />}
       </div>
     </Link>
   )

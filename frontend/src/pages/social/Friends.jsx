@@ -4,6 +4,7 @@ import { AtSign, Check, Feather, Mail, RefreshCw, Search, UserMinus, UserPlus, X
 import { SectionHead, Spinner } from '../../components/ui/Bits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { PersonLine } from '../../components/social/SocialBits'
+import { FollowPersonButton } from '../../components/social/FollowButtons'
 import { socialApi, when } from '../../lib/social'
 import { useSocial } from '../../store/useSocial'
 import { useStore } from '../../store/useStore'
@@ -149,6 +150,7 @@ function FindPeople({ onChanged }) {
             {results.map((p) => (
               <li key={p.id} className="py-3">
                 <PersonLine person={p} to={p.username ? `/tertulia/lector/${p.username}` : undefined} sub={p.affinity?.length ? `Os une: ${p.affinity.join(', ')}` : p.bio}>
+                  <FollowPersonButton person={p} size="sm" onChanged={update} />
                   <RelationButton person={p} onChanged={update} />
                 </PersonLine>
               </li>
@@ -157,6 +159,83 @@ function FindPeople({ onChanged }) {
         )}
       </div>
     </section>
+  )
+}
+
+/** Who follows me / whom I follow, and the follow requests of a private profile. */
+function Following({ onChanged }) {
+  const [busy, run] = useAction()
+  const [reqs, setReqs] = useState([])
+  const [lists, setLists] = useState(null) // { following, followers }
+  const load = useCallback(() => {
+    socialApi.followRequests().then(setReqs).catch(() => setReqs([]))
+    if (lists) Promise.all([socialApi.following({ limit: 50 }), socialApi.followers({ limit: 50 })]).then(([a, b]) => setLists({ following: a.items, followers: b.items })).catch(() => {})
+  }, [lists])
+  useEffect(() => {
+    socialApi.followRequests().then(setReqs).catch(() => setReqs([]))
+  }, [])
+  const open = () =>
+    Promise.all([socialApi.following({ limit: 50 }), socialApi.followers({ limit: 50 })])
+      .then(([a, b]) => setLists({ following: a.items, followers: b.items }))
+      .catch(() => setLists({ following: [], followers: [] }))
+  const answer = (r, accept) =>
+    run(`f${r.id}`, () => (accept ? socialApi.acceptFollow(r.id) : socialApi.declineFollow(r.id)), accept ? `${r.person.name} ya te sigue.` : null).then(() => {
+      load()
+      onChanged?.()
+    })
+  return (
+    <>
+      {reqs.length > 0 && (
+        <section className="mb-10">
+          <SectionHead kicker="Seguidores" title="Quieren seguirte" />
+          <ul className="space-y-3">
+            {reqs.map((r) => (
+              <li key={r.id} className="rounded-2xl border border-accent/40 bg-accent-soft p-3">
+                <PersonLine person={r.person} to={r.person.username ? `/tertulia/lector/${r.person.username}` : undefined} sub={when(r.createdAt)}>
+                  <button className="btn btn-sm btn-primary" onClick={() => answer(r, true)} disabled={!!busy}>
+                    {busy === `f${r.id}` ? <Spinner size={13} /> : <Check size={14} />} Aprobar
+                  </button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => answer(r, false)} disabled={!!busy}>
+                    <X size={14} /> <span className="hidden sm:inline">Ahora no</span>
+                  </button>
+                </PersonLine>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-3">Si no apruebas una solicitud, la otra persona no recibe ningún aviso.</p>
+        </section>
+      )}
+      <details className="mb-10 rounded-2xl border border-line p-4" onToggle={(e) => e.currentTarget.open && !lists && open()}>
+        <summary className="cursor-pointer text-sm text-ink-2">Seguidores y seguidos</summary>
+        <div className="mt-4 grid gap-6 md:grid-cols-2">
+          {lists === null ? (
+            <Spinner size={14} />
+          ) : (
+            [
+              ['Sigues a', lists.following, 'Aún no sigues a nadie. Sigue a un lector desde su ficha.'],
+              ['Te siguen', lists.followers, 'Todavía nadie te sigue.'],
+            ].map(([title, items, empty]) => (
+              <div key={title}>
+                <p className="kicker mb-2">{title}</p>
+                {items.length ? (
+                  <ul className="space-y-2">
+                    {items.map((p) => (
+                      <li key={p.id}>
+                        <PersonLine person={p} to={p.username ? `/tertulia/lector/${p.username}` : undefined} size={32}>
+                          {title === 'Sigues a' && <FollowPersonButton person={p} size="sm" onChanged={() => open()} />}
+                        </PersonLine>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-ink-3">{empty}</p>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </details>
+    </>
   )
 }
 
@@ -261,6 +340,8 @@ export default function Friends() {
           </button>
         )}
       </section>
+
+      <Following onChanged={refreshSummary} />
 
       <FindPeople onChanged={reload} />
 

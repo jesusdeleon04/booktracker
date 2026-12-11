@@ -1,27 +1,30 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { Bell, BookOpen, Feather, Gift, Mail, UserRound, Users } from 'lucide-react'
+import { Bell, BookOpen, Feather, Gift, Mail, Newspaper, UserRound, Users } from 'lucide-react'
 import { useSocial } from '../../store/useSocial'
 
 const TABS = [
+  { to: '/tertulia/feed', label: 'Para ti', icon: Newspaper },
   { to: '/tertulia', end: true, label: 'Correspondencia', icon: Mail, badge: 'letters' },
   { to: '/tertulia/obsequios', label: 'Obsequios', icon: Gift },
   { to: '/tertulia/escritos', label: 'Escritos', icon: Feather },
   { to: '/tertulia/libros', label: 'Libros', icon: BookOpen },
   { to: '/tertulia/amigos', label: 'Amigos', icon: Users, badge: 'requests' },
+  { to: '/lectores', label: 'Lectores', icon: Users },
   { to: '/tertulia/avisos', label: 'Avisos', icon: Bell, badge: 'notifications' },
-  { to: '/tertulia/ficha', label: 'Tu ficha', icon: UserRound },
+  { to: '/tertulia/ficha', label: 'Editar perfil', icon: UserRound },
 ]
 
 /** The Tertulia: correspondence first, then gifts, friends and notices. */
 export default function Tertulia() {
   const summary = useSocial((s) => s.summary)
+  const tabs = summary.username ? [...TABS.slice(0, 1), { to: `/tertulia/lector/${summary.username}`, label: 'Mi perfil', icon: UserRound }, ...TABS.slice(1)] : TABS
   const startPolling = useSocial((s) => s.startPolling)
   useEffect(() => startPolling(), [startPolling])
   return (
     <div>
       <nav className="no-scrollbar -mx-4 mb-8 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0" aria-label="Tertulia">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}

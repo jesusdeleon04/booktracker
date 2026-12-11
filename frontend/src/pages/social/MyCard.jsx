@@ -25,6 +25,7 @@ export default function MyCard() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [uploading, setUploading] = useState(false)
+  const [view, setView] = useState('perfil')
   const fileRef = useRef(null)
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export default function MyCard() {
     <form onSubmit={save} className="mx-auto max-w-3xl">
       <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="kicker mb-3">Tu ficha</p>
+          <p className="kicker mb-3">Editar perfil</p>
           <h1 className="font-display text-[2.4rem] leading-[1] font-light md:text-[3.2rem]">
             Cómo te <em className="display-wonk">presentas</em>
           </h1>
@@ -90,6 +91,16 @@ export default function MyCard() {
         </Link>
       </header>
 
+      <div className="mb-8 flex gap-1.5" role="tablist" aria-label="Qué editar">
+        {[['perfil', 'Perfil'], ['privacidad', 'Privacidad']].map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} className="chip" data-active={view === k} onClick={() => setView(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'perfil' && (
+      <>
       <section className="mb-10 rounded-3xl border border-line bg-surface/50 p-5 md:p-6">
         <div className="flex flex-col gap-6 sm:flex-row">
           <div className="flex flex-col items-center gap-3">
@@ -152,6 +163,10 @@ export default function MyCard() {
         </p>
       </section>
 
+      </>
+      )}
+
+      {view === 'privacidad' && (
       <section className="mb-10 rounded-3xl border border-line bg-surface/50 p-5 md:p-6">
         <SectionHead kicker="Privacidad" title="Quién te encuentra y qué ve" />
         <label className="flex items-start gap-3 py-2">
@@ -159,6 +174,15 @@ export default function MyCard() {
           <span>
             <span className="block font-medium">Aparecer en la búsqueda por nombre y @usuario</span>
             <span className="block text-sm text-ink-3">Si lo desactivas, solo te verán tus amigos y quien tenga una solicitud contigo.</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 py-2">
+          <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={!!form.privacy.isPrivate} onChange={(e) => setPrivacy({ isPrivate: e.target.checked })} />
+          <span>
+            <span className="block font-medium">Perfil privado: aprobar quién me sigue</span>
+            <span className="block text-sm text-ink-3">
+              Por defecto cualquiera puede seguirte. Con el perfil privado cada seguidor espera tu aprobación y tus poemas públicos solo los leen tus amigos y quien apruebes.
+            </span>
           </span>
         </label>
         <label className="flex items-start gap-3 py-2">
@@ -202,6 +226,7 @@ export default function MyCard() {
         </div>
         <p className="mt-4 text-xs text-ink-3">Tu nombre, tu @usuario, tu foto y tu presentación los ve quien puede ver tu ficha. Tus cartas nunca aparecen en ningún perfil.</p>
       </section>
+      )}
 
       <div className="sticky bottom-24 z-10 flex justify-end lg:bottom-6">
         <button className="btn btn-primary h-11 px-6 shadow-[var(--shadow-pop)]" disabled={saving}>
