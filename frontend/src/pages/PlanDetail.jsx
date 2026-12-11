@@ -79,6 +79,17 @@ export default function PlanDetail() {
             </h1>
             <p className="mt-3 max-w-2xl text-ink-2">{plan.blurb}</p>
             {plan.reason && <p className="font-hand mt-3 text-[21px] leading-tight text-accent">{plan.reason}</p>}
+            {plan.schedule && (
+              <div className="mt-6 max-w-xl rounded-2xl border border-line bg-surface/70 p-4">
+                <p className="font-display text-3xl leading-none">
+                  {plan.schedule.perDay} <span className="text-base text-ink-2">páginas al día</span>
+                </p>
+                <p className="mt-2 text-sm text-ink-2">
+                  {plan.schedule.books} libros y unas {plan.schedule.totalPages.toLocaleString('es-ES')} páginas en total, repartidos en {plan.schedule.days} días.
+                  Con unos 2 minutos por página, son cerca de {Math.round((plan.schedule.perDay * 2) / 5) * 5} minutos diarios.
+                </p>
+              </div>
+            )}
             <p className="kicker mt-6">{copy.progress(plan.inLibrary, plan.items.length)}</p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {complete ? (
@@ -119,8 +130,13 @@ export default function PlanDetail() {
                   <p className="font-display text-xl leading-tight md:text-2xl">{w.title}</p>
                   <p className="mt-0.5 text-sm text-ink-2">
                     {w.author}{w.year ? ` · ${copy.year(w.year)}` : ''}
-                    {w.pageCount ? ` · ${w.pageCount} págs.` : ''}
+                    {(w.pages || w.pageCount) ? ` · ${w.pages || w.pageCount} págs.` : ''}
                   </p>
+                  {w.fromDay && (
+                    <p className="kicker mt-1">
+                      {w.fromDay === w.toDay ? `Día ${w.fromDay}` : `Días ${w.fromDay} a ${w.toDay}`}
+                    </p>
+                  )}
                   <p className="font-hand mt-2 text-[19px] leading-[1.2] text-ink">{w.note}</p>
                   {w.reason && <p className="mt-1 text-xs text-accent">{w.reason}</p>}
                   {w.startHere && (

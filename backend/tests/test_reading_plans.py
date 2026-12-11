@@ -173,3 +173,18 @@ def test_plans_are_made_from_the_readers_profile_and_can_be_added(client, monkey
     # after adding, the same plan still opens and shows what you have
     again = body(client.get(f"/api/plans/{key}"))
     assert again["inLibrary"] == len(d["items"])
+
+
+def test_the_nobel_year_tells_how_many_pages_a_day(client):
+    plan = reading_plans.PLAN_BY_KEY["nobel-en-un-ano"]
+    assert plan["days"] == 365 and len(plan["works"]) >= 20
+    d = body(client.get("/api/plans/nobel-en-un-ano"))
+    sc = d["schedule"]
+    assert sc["days"] == 365 and sc["books"] == len(plan["works"])
+    assert sc["perDay"] == -(-sc["totalPages"] // 365) and 8 <= sc["perDay"] <= 40
+    assert d["perDay"] == -(-sum(w[4] for w in plan["works"]) // 365)  # also known without opening the plan
+    days = [(i["fromDay"], i["toDay"]) for i in d["items"]]
+    assert days[0][0] == 1 and days[-1][1] == 365
+    assert all(a[1] < b[0] or a[1] + 1 >= b[0] for a, b in zip(days, days[1:]))  # one book after another
+    # an ordinary plan has no schedule
+    assert "schedule" not in body(client.get("/api/plans/distopias"))

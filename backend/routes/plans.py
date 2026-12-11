@@ -146,6 +146,8 @@ def get_plan(key):
         score, reasons = reading_plans.fit(plan, taste) if personal else (0, [])
         out = reading_plans.summary(plan)
         out["reason"] = reasons[0] if reasons else None
+        if plan.get("days"):  # a plan with a deadline: pages per day and which days each book takes
+            out["schedule"] = reading_plans.schedule(items, plan["days"])
     out.update(items=items, shelfId=shelf.id if shelf else None,
                inLibrary=sum(1 for i in items if i["bookId"]), read=sum(1 for i in items if i["status"] == "read"))
     return ok(out)

@@ -283,22 +283,67 @@ PLANS = [
             ("Una breve historia de casi todo", "Bill Bryson", 2003, "Un recorrido ameno por toda la ciencia, con mucho humor."),
         ],
     },
+    {
+        "key": "nobel-en-un-ano",
+        "title": "Un año de Nobel de Literatura",
+        "emoji": "🏅",
+        "color": "#8A6B2F",
+        "days": 365,
+        "blurb": "Una obra de cada uno de 27 premios Nobel de Literatura, en el orden en que se concedieron, para recorrer un siglo de literatura mundial en doce meses. Te decimos cuántas páginas leer cada día para llegar al final.",
+        "genres": ["clasicos", "contemporanea"],
+        "themes": ["identidad", "sociedad", "memoria", "libertad"],
+        "works": [
+            ("Gitanjali", "Rabindranath Tagore", 1910, "Nobel 1913. Poemas de devoción y de vida cotidiana, para empezar el año con calma.", 120),
+            ("Hambre", "Knut Hamsun", 1890, "Nobel 1920. Un escritor pobre y su orgullo, contado desde dentro.", 200),
+            ("La muerte en Venecia", "Thomas Mann", 1912, "Nobel 1929. Belleza, deseo y decadencia en una ciudad de agua.", 100),
+            ("El difunto Matías Pascal", "Luigi Pirandello", 1904, "Nobel 1934. Un hombre declarado muerto que prueba a vivir otra vida.", 300),
+            ("Siddhartha", "Hermann Hesse", 1922, "Nobel 1946. La búsqueda espiritual de un joven en la India antigua.", 150),
+            ("La puerta estrecha", "André Gide", 1909, "Nobel 1947. Un amor que se pierde por exceso de virtud.", 130),
+            ("El ruido y la furia", "William Faulkner", 1929, "Nobel 1949. Una familia del Sur contada por cuatro voces. Exigente y deslumbrante.", 350),
+            ("El viejo y el mar", "Ernest Hemingway", 1952, "Nobel 1954. Un pescador, un pez enorme y una prosa sin adornos.", 120),
+            ("Platero y yo", "Juan Ramón Jiménez", 1914, "Nobel 1956. Prosa poética sobre un burro y un pueblo andaluz.", 150),
+            ("El extranjero", "Albert Camus", 1942, "Nobel 1957. El absurdo en una novela breve y seca.", 130),
+            ("De ratones y hombres", "John Steinbeck", 1937, "Nobel 1962. Dos jornaleros, un sueño pequeño y un final que duele.", 130),
+            ("El señor presidente", "Miguel Ángel Asturias", 1946, "Nobel 1967. La dictadura como pesadilla, con lenguaje mágico.", 350),
+            ("País de nieve", "Yasunari Kawabata", 1948, "Nobel 1968. Un amor sin salida en un pueblo de montaña japonés.", 190),
+            ("Cien años de soledad", "Gabriel García Márquez", 1967, "Nobel 1982. Macondo y los Buendía: la novela del siglo en español.", 400),
+            ("El señor de las moscas", "William Golding", 1954, "Nobel 1983. Niños en una isla y lo que queda de la civilización.", 250),
+            ("El callejón de los milagros", "Naguib Mahfuz", 1947, "Nobel 1988. Un callejón de El Cairo y las vidas que lo habitan.", 300),
+            ("La familia de Pascual Duarte", "Camilo José Cela", 1942, "Nobel 1989. Un campesino que cuenta sus crímenes. Cruda y breve.", 170),
+            ("Beloved", "Toni Morrison", 1987, "Nobel 1993. La memoria de la esclavitud como una casa con fantasma.", 350),
+            ("Ensayo sobre la ceguera", "José Saramago", 1995, "Nobel 1998. Una epidemia de ceguera y la fragilidad de lo humano.", 340),
+            ("Desgracia", "J. M. Coetzee", 1999, "Nobel 2003. Un profesor cae y se enfrenta a la nueva Sudáfrica.", 220),
+            ("La hierba canta", "Doris Lessing", 1950, "Nobel 2007. Una granja en Rodesia y un matrimonio que se hunde.", 250),
+            ("Pantaleón y las visitadoras", "Mario Vargas Llosa", 1973, "Nobel 2010. Un capitán, un servicio secreto y mucho humor negro.", 300),
+            ("Los restos del día", "Kazuo Ishiguro", 1989, "Nobel 2017. Un mayordomo repasa una vida de lealtad mal empleada.", 270),
+            ("Sobre los huesos de los muertos", "Olga Tokarczuk", 2009, "Nobel 2018. Una vecina excéntrica, un crimen y una mirada distinta al mundo.", 250),
+            ("Paraíso", "Abdulrazak Gurnah", 1994, "Nobel 2021. Un niño en la costa de África oriental a comienzos del siglo XX.", 250),
+            ("Los años", "Annie Ernaux", 2008, "Nobel 2022. Una vida y una época contadas en «nosotros».", 250),
+            ("La vegetariana", "Han Kang", 2007, "Nobel 2024. Una mujer deja de comer carne y su entorno no lo soporta.", 190),
+        ],
+    },
 ]
 
 PLAN_BY_KEY = {p["key"]: p for p in PLANS}
 
 
 def _work(w):
-    title, author, year, note = w
-    return {"title": title, "author": author, "year": year, "note": note}
+    title, author, year, note, *rest = w
+    return {"title": title, "author": author, "year": year, "note": note, "pages": rest[0] if rest else None}
 
 
 def works_of(plan):
     return [_work(w) for w in plan["works"]]
 
 
+def _plan_pages(plan):
+    return sum(w[4] for w in plan["works"] if len(w) > 4)
+
+
 def summary(plan):
-    return {
+    days = plan.get("days")
+    extra = {"days": days, "totalPages": _plan_pages(plan), "perDay": -(-_plan_pages(plan) // days)} if days else {}
+    return extra | {
         "key": plan["key"], "title": plan["title"], "emoji": plan["emoji"], "color": plan["color"],
         "blurb": plan["blurb"], "count": len(plan["works"]),
         "genres": plan["genres"], "themes": plan["themes"],
@@ -461,9 +506,12 @@ def resolve(work, lang="es"):
     return picked
 
 
-def resolve_many(works, lang="es"):
-    results = catalog.run_parallel([(resolve, (w, lang), {}) for w in works])
-    return list(results)
+def resolve_many(works, lang="es", batch=6):
+    """Resolve in small batches: a long plan (27 books) must not flood the sources at once."""
+    out = []
+    for i in range(0, len(works), batch):
+        out += catalog.run_parallel([(resolve, (w, lang), {}) for w in works[i:i + batch]])
+    return out
 
 
 # ─── plans made for one reader ───────────────────────────────────────────────
@@ -543,3 +591,22 @@ def generate(taste):
 
 def public_summary(plan):
     return {k: plan[k] for k in ("key", "title", "emoji", "color", "blurb", "count", "authors")} | {"personal": True}
+
+
+def schedule(items, days):
+    """Pages per day to finish the plan in `days` days, and the stretch of days each book takes.
+
+    A book's length is the catalog's page count when it is close to the estimate (editions
+    vary a lot), otherwise the estimate; nothing is invented when neither exists."""
+    for it in items:
+        est, got = it.get("pages"), it.get("pageCount")
+        it["pages"] = got if got and (not est or 0.6 * est <= got <= 1.6 * est) else est
+    total = sum(it["pages"] or 0 for it in items)
+    per_day = -(-total // days) if total else 0
+    done = 0
+    for it in items:
+        pages = it["pages"] or 0
+        it["fromDay"] = int(done / total * days) + 1 if total else None
+        done += pages
+        it["toDay"] = max(it["fromDay"] or 0, int(done / total * days)) if total else None
+    return {"days": days, "totalPages": total, "perDay": per_day, "books": len(items)}

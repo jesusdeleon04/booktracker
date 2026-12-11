@@ -82,7 +82,10 @@ function PlanRow({ items }) {
                 <p className="font-display text-2xl leading-tight">{p.title}</p>
                 <p className="mt-1 text-xs leading-snug text-ink-2">{p.authors.join(' · ')}…</p>
                 {p.reason && <p className="font-hand mt-2 text-[17px] leading-[1.15] text-accent">{p.reason}</p>}
-                <p className="kicker mt-3">{copy.progress(p.inLibrary, p.count)}</p>
+                <p className="kicker mt-3">
+                  {copy.progress(p.inLibrary, p.count)}
+                  {p.perDay ? ` · ${p.perDay} págs. al día` : ''}
+                </p>
               </div>
             </Link>
           </motion.div>
