@@ -94,17 +94,28 @@ function Scene({ objects }) {
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
           <defs>
             {hot && (
-              <clipPath id="room-clip">
-                <polygon points={pts(hot.poly)} />
-              </clipPath>
+              <>
+                {/* a feathered mask: the light fades out softly, with no hard outline around the object */}
+                <filter id="room-feather" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="16" />
+                </filter>
+                <mask id="room-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={ROOM_IMG.w} height={ROOM_IMG.h}>
+                  <g filter="url(#room-feather)">
+                    <polygon points={pts(hot.poly)} fill="#fff" />
+                  </g>
+                </mask>
+                <radialGradient id="room-halo">
+                  <stop offset="0" stopColor="#ffc47a" stopOpacity="0.65" />
+                  <stop offset="1" stopColor="#ffc47a" stopOpacity="0" />
+                </radialGradient>
+              </>
             )}
           </defs>
           {hot && (
             <g aria-hidden="true">
-              <g className={`room-lit${down ? ' is-down' : ''}`}>
-                <g clipPath="url(#room-clip)">
-                  <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
-                </g>
+              <ellipse className="room-halo" cx={cx} cy={cy} rx={box.w * 0.8} ry={box.h * 0.8} fill="url(#room-halo)" />
+              <g className={`room-lit${down ? ' is-down' : ''}`} mask="url(#room-mask)">
+                <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
               </g>
               <g className="room-sparks">
                 {sparks.map((s, i) => (

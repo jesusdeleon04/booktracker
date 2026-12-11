@@ -404,6 +404,14 @@ def full_profile(me, user):
     card["followsMe"] = follow_state(user.id, me.id) == "active" if not is_self else False
     poems = readable_publications(me.id, user.id, as_others_see=True).filter(Publication.kind == "poema").limit(12).all()
     card["poems"] = [publication_card(r) for r in poems]  # public poems stay visible whatever "show_writings" says
+    # The grid of the profile: everything this viewer may read, newest first (the owner also sees their private ones).
+    posts_q = readable_publications(me.id, user.id, as_others_see=not is_self)
+    if not is_self:
+        flagged = flagged_publication_ids()
+        if flagged:
+            posts_q = posts_q.filter(Publication.id.notin_(flagged))
+    card["postCount"] = posts_q.count()
+    card["posts"] = [publication_card(r) for r in posts_q.limit(60).all()]
     card["isPoet"] = poet_public_count(user.id) > 0
     if _visible(profile.show_reading, is_friend, is_self):
         reading = Book.query.filter_by(user_id=user.id, status="reading").order_by(Book.updated_at.desc()).limit(4).all()

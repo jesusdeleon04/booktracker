@@ -1,20 +1,38 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
-import { Ban, Check, Feather, UserMinus, UserPlus, Volume2, VolumeX, X } from 'lucide-react'
+import { Ban, Check, Feather, Lock, MoreHorizontal, PenLine, Plus, Settings2, UserMinus, UserPlus, Volume2, VolumeX, X } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import Cover from '../../components/book/Cover'
 import { Avatar } from '../../components/social/SocialBits'
 import { BookShelf } from '../../components/social/FavoriteShelf'
-import PublicationCard from '../../components/social/PublicationCard'
 import { FollowPersonButton } from '../../components/social/FollowButtons'
+import ComposeDialog from '../../components/social/ComposeDialog'
+import PostTile from '../../components/social/PostTile'
+import { PoetSeal } from '../../components/poetry/PoetSeal'
 import { feedApi, socialApi, when } from '../../lib/social'
 import { useSocial } from '../../store/useSocial'
 import { useStore } from '../../store/useStore'
 import { startLetter } from './Correspondence'
 
-/** A reader's card, as its owner lets you see it. */
+function Stat({ value, label, to }) {
+  const inner = (
+    <>
+      <span className="block font-display text-[1.6rem] leading-none md:text-[2rem]">{value}</span>
+      <span className="mt-1 block font-mono text-[10.5px] tracking-[0.12em] text-ink-3 uppercase">{label}</span>
+    </>
+  )
+  return to ? (
+    <Link to={to} className="px-4 text-center transition first:pl-0 hover:text-accent md:px-6">
+      {inner}
+    </Link>
+  ) : (
+    <div className="px-4 text-center first:pl-0 md:px-6">{inner}</div>
+  )
+}
+
+/** A reader's profile: header with figures and actions, then their publications as a grid of typed sheets. */
 export default function PersonPage() {
   const { username } = useParams()
   const navigate = useNavigate()
@@ -24,6 +42,9 @@ export default function PersonPage() {
   const [state, setState] = useState({ status: 'loading' })
   const [busy, setBusy] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [menu, setMenu] = useState(false)
+  const [compose, setCompose] = useState(false)
+  const [tab, setTab] = useState('todo')
 
   const load = useCallback(() => {
     socialApi
@@ -33,11 +54,13 @@ export default function PersonPage() {
   }, [username])
   useEffect(() => {
     setState({ status: 'loading' })
+    setTab('todo')
     load()
   }, [load])
 
   const act = async (key, fn, msg) => {
     setBusy(key)
+    setMenu(false)
     try {
       await fn()
       if (msg) toast(msg, { tone: 'success' })
@@ -51,180 +74,255 @@ export default function PersonPage() {
     }
   }
 
+  const p = state.p
+  const posts = p?.posts || []
+  const tabs = useMemo(() => {
+    if (!p) return []
+    const count = (k) => posts.filter((x) => (x.kind || 'escrito') === k).length
+    const out = [{ key: 'todo', label: 'Publicaciones', n: p.postCount ?? posts.length }]
+    for (const [k, label] of [['poema', 'Poemas'], ['resena', 'Recomendaciones'], ['momento', 'Lecturas'], ['carta', 'Cartas'], ['escrito', 'Notas']]) {
+      if (count(k)) out.push({ key: k, label, n: count(k) })
+    }
+    out.push({ key: 'sobre', label: 'Sobre' })
+    return out
+  }, [p, posts])
+
   if (state.status === 'loading')
     return (
       <div className="flex items-center gap-2 py-16 text-ink-2">
-        <Spinner /> Buscando la ficha…
+        <Spinner /> Abriendo el perfil…
       </div>
     )
   if (state.status === 'error')
     return (
       <div className="py-16 text-center">
-        <p className="font-display text-2xl">Esta ficha no está disponible</p>
+        <p className="font-display text-2xl">Este perfil no está disponible</p>
         <p className="mt-2 text-ink-2">{state.error}</p>
         <Link to="/tertulia/amigos" className="btn mt-6">
           Volver a amigos
         </Link>
       </div>
     )
-  const p = state.p
   const rel = p.relationship
+  const self = rel === 'self'
+  const shown = tab === 'todo' ? posts : posts.filter((x) => (x.kind || 'escrito') === tab)
+  const locked = p.isPrivate && !self && rel !== 'friends' && p.following !== 'active'
+  const poet = { kind: 'user' }
+
   return (
-    <div className="mx-auto max-w-3xl">
-      <motion.header initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="paper-sheet mb-10 rounded-[6px] px-6 py-8 md:px-10">
-        <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-start sm:text-left">
-          <Avatar person={p} size={104} />
-          <div className="min-w-0 flex-1">
-            <p className="kicker mb-1">Ficha de lector</p>
-            <h1 className="font-display text-[2.4rem] leading-none">{p.name}</h1>
-            <p className="mt-1 font-mono text-sm opacity-70">@{p.username}</p>
-            {p.bio && <p className="mt-4 font-serif text-[1.1rem] leading-relaxed whitespace-pre-wrap">{p.bio}</p>}
-            <p className="mt-3 font-mono text-[11px] opacity-70">
-              {p.followers} {p.followers === 1 ? 'seguidor' : 'seguidores'} · sigue a {p.followingCount}
-              {p.followsMe && rel !== 'self' ? ' · te sigue' : ''}
+    <div className="mx-auto max-w-4xl">
+      <motion.header initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-8 pt-2">
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+          <div className="rounded-full p-1 ring-2 ring-accent/60 ring-offset-4 ring-offset-bg">
+            <Avatar person={p} size={112} className="sm:!h-[136px] sm:!w-[136px]" />
+          </div>
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+              <h1 className="font-display text-[2.2rem] leading-none md:text-[2.8rem]">{p.name}</h1>
+              {p.isPoet && <PoetSeal poet={poet} />}
+              {p.isPrivate && (
+                <span className="inline-flex items-center gap-1 font-mono text-[10.5px] tracking-wide text-ink-3 uppercase">
+                  <Lock size={11} /> Perfil privado
+                </span>
+              )}
+            </div>
+            <p className="mt-1 font-mono text-sm text-ink-3">@{p.username}</p>
+
+            <div className="mt-4 flex justify-center divide-x divide-line sm:justify-start" aria-label="Cifras del perfil">
+              <Stat value={p.postCount ?? posts.length} label="publicaciones" />
+              <Stat value={p.followers} label="seguidores" to={self ? '/tertulia/amigos' : undefined} />
+              <Stat value={p.followingCount} label="siguiendo" to={self ? '/tertulia/amigos' : undefined} />
+            </div>
+
+            {p.bio && <p className="mt-4 font-serif text-[1.1rem] leading-relaxed whitespace-pre-wrap text-ink-2">{p.bio}</p>}
+            <p className="mt-2 font-mono text-[11px] text-ink-3">
+              {p.followsMe && !self ? 'Te sigue' : ''}
+              {p.followsMe && p.friendsSince && !self ? ' · ' : ''}
+              {p.friendsSince ? `Amigos desde ${when(p.friendsSince)}` : ''}
             </p>
-            {p.friendsSince && <p className="mt-3 font-mono text-[11px] opacity-60">Amigos desde {when(p.friendsSince)}</p>}
-            {p.affinity?.length > 0 && <p className="mt-3 text-sm">Os une: {p.affinity.join(', ')}</p>}
+            {p.affinity?.length > 0 && <p className="mt-1 text-sm text-ink-2">Os une: {p.affinity.join(', ')}</p>}
+
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              {self ? (
+                <>
+                  <Link to="/tertulia/ficha" className="btn">
+                    <Settings2 size={15} /> Editar perfil
+                  </Link>
+                  <button className="btn btn-primary" onClick={() => setCompose(true)}>
+                    <Plus size={15} /> Nueva publicación
+                  </button>
+                </>
+              ) : (
+                <>
+                  {rel !== 'blocked' && <FollowPersonButton person={{ ...p, relationship: rel }} onChanged={() => load()} />}
+                  {rel === 'friends' && (
+                    <button className="btn" onClick={() => act('letter', () => startLetter(navigate, { to: p.id }))} disabled={!!busy}>
+                      {busy === 'letter' ? <Spinner size={14} /> : <Feather size={15} />} Correspondencia
+                    </button>
+                  )}
+                  {rel === 'none' && (
+                    <button className="btn" onClick={() => act('send', () => socialApi.sendRequest(p.id), 'Solicitud enviada.')} disabled={!!busy}>
+                      {busy === 'send' ? <Spinner size={14} /> : <UserPlus size={15} />} Añadir amigo
+                    </button>
+                  )}
+                  {rel === 'pending_out' && (
+                    <button className="btn" onClick={() => act('cancel', () => socialApi.cancel(p.requestId), 'Solicitud cancelada.')} disabled={!!busy || !p.requestId}>
+                      <X size={15} /> Cancelar solicitud de amistad
+                    </button>
+                  )}
+                  {rel === 'pending_in' && (
+                    <>
+                      <button className="btn btn-primary" onClick={() => act('accept', () => socialApi.accept(p.requestId), `Ya eres amigo de ${p.name}.`)} disabled={!!busy}>
+                        <Check size={15} /> Aceptar amistad
+                      </button>
+                      <button className="btn" onClick={() => act('decline', () => socialApi.decline(p.requestId))} disabled={!!busy}>
+                        Ahora no
+                      </button>
+                    </>
+                  )}
+                  {rel === 'blocked' && (
+                    <button className="btn" onClick={() => act('unblock', () => socialApi.unblock(p.id), 'Desbloqueado.')} disabled={!!busy}>
+                      Desbloquear
+                    </button>
+                  )}
+                  <div className="relative">
+                    <button className="btn btn-icon" aria-label="Más opciones" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+                      <MoreHorizontal size={16} />
+                    </button>
+                    {menu && (
+                      <div role="menu" className="absolute left-0 z-20 mt-1 w-56 rounded-2xl border border-line bg-surface-2 p-1.5 shadow-xl sm:right-0 sm:left-auto">
+                        {rel !== 'blocked' && (
+                          <button
+                            role="menuitem"
+                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface"
+                            onClick={() => act('mute', () => (p.muted ? feedApi.unmute(p.id) : feedApi.mute(p.id)), p.muted ? 'Ya verás de nuevo lo que publica.' : 'Silenciado: no verás lo que publica en tus feeds.')}
+                          >
+                            {p.muted ? <Volume2 size={15} /> : <VolumeX size={15} />} {p.muted ? 'Dejar de silenciar' : 'Silenciar'}
+                          </button>
+                        )}
+                        {rel === 'friends' && (
+                          <button role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface" onClick={() => (setMenu(false), setConfirm('remove'))}>
+                            <UserMinus size={15} /> Quitar amistad
+                          </button>
+                        )}
+                        {rel !== 'blocked' && (
+                          <button role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ember hover:bg-surface" onClick={() => (setMenu(false), setConfirm('block'))}>
+                            <Ban size={15} /> Bloquear
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
-        {rel !== 'self' && (
-          <div className="mt-6 flex flex-wrap justify-center gap-2 sm:justify-start">
-            {rel !== 'blocked' && <FollowPersonButton person={{ ...p, relationship: rel }} onChanged={() => load()} />}
-            {rel === 'friends' && (
-              <>
-                <button className="btn btn-primary" onClick={() => act('letter', () => startLetter(navigate, { to: p.id }))} disabled={!!busy}>
-                  {busy === 'letter' ? <Spinner size={14} /> : <Feather size={15} />} Escribirle una carta
-                </button>
-                <button className="btn" onClick={() => setConfirm('remove')} disabled={!!busy}>
-                  <UserMinus size={15} /> Quitar amistad
-                </button>
-              </>
-            )}
-            {rel === 'none' && (
-              <button className="btn btn-primary" onClick={() => act('send', () => socialApi.sendRequest(p.id), 'Solicitud enviada.')} disabled={!!busy}>
-                {busy === 'send' ? <Spinner size={14} /> : <UserPlus size={15} />} Enviar solicitud de amistad
-              </button>
-            )}
-            {rel === 'pending_out' && (
-              <button className="btn" onClick={() => act('cancel', () => socialApi.cancel(p.requestId), 'Solicitud cancelada.')} disabled={!!busy || !p.requestId}>
-                <X size={15} /> Cancelar solicitud
-              </button>
-            )}
-            {rel === 'pending_in' && (
-              <>
-                <button className="btn btn-primary" onClick={() => act('accept', () => socialApi.accept(p.requestId), `Ya eres amigo de ${p.name}.`)} disabled={!!busy}>
-                  <Check size={15} /> Aceptar solicitud
-                </button>
-                <button className="btn" onClick={() => act('decline', () => socialApi.decline(p.requestId))} disabled={!!busy}>
-                  Ahora no
-                </button>
-              </>
-            )}
-            {rel !== 'blocked' && (
-              <button className="btn btn-ghost text-ink-3" onClick={() => act('mute', () => (p.muted ? feedApi.unmute(p.id) : feedApi.mute(p.id)), p.muted ? 'Ya verás de nuevo lo que publica.' : 'Silenciado: no verás lo que publica en tus feeds.')} disabled={!!busy}>
-                {p.muted ? <Volume2 size={15} /> : <VolumeX size={15} />} {p.muted ? 'Dejar de silenciar' : 'Silenciar'}
-              </button>
-            )}
-            {rel === 'blocked' ? (
-              <button className="btn btn-ghost" onClick={() => act('unblock', () => socialApi.unblock(p.id), 'Desbloqueado.')} disabled={!!busy}>
-                Desbloquear
-              </button>
-            ) : (
-              <button className="btn btn-ghost text-ink-3" onClick={() => setConfirm('block')} disabled={!!busy}>
-                <Ban size={15} /> Bloquear
-              </button>
-            )}
-          </div>
-        )}
       </motion.header>
 
-      {p.archetype?.name && (
-        <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="mb-12 text-center">
-          <p className="kicker mb-3">{p.name.split(' ')[0]} lee como…</p>
-          <h2 className="mx-auto max-w-xl font-display text-[2rem] leading-[1.05] font-medium tracking-[0.03em] text-balance md:text-[2.8rem]" style={{ fontVariant: 'small-caps' }}>
-            {p.archetype.name}
-          </h2>
-          {p.archetype.description && <p className="prose-book mx-auto mt-4 max-w-xl !text-[17px] italic">{p.archetype.description}</p>}
-        </motion.section>
-      )}
+      <nav className="no-scrollbar -mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0" role="tablist" aria-label="Contenido del perfil">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`relative flex shrink-0 items-center gap-2 px-3 py-3 text-sm font-medium transition ${tab === t.key ? 'text-ink' : 'text-ink-3 hover:text-ink-2'}`}
+          >
+            {t.label}
+            {t.n != null && <span className="font-mono text-[10.5px] text-ink-3">{t.n}</span>}
+            {tab === t.key && <span className="absolute inset-x-3 -bottom-px h-[2px] bg-accent" />}
+          </button>
+        ))}
+      </nav>
 
-      {p.favoriteBooks?.length > 0 && (
-        <section className="mb-12">
-          <p className="kicker mb-1">{rel === 'self' ? 'Tu estantería' : 'Su estantería'}</p>
-          <h2 className="mb-3 font-display text-2xl">{p.favoriteBooks.length === 1 ? 'El libro que le acompaña' : 'Libros que le acompañan'}</h2>
-          <BookShelf books={p.favoriteBooks} />
-        </section>
-      )}
-
-      {(p.genres?.length > 0 || p.authors?.length > 0) && (
-        <section className="mb-12 grid gap-8 sm:grid-cols-2">
-          {p.genres?.length > 0 && (
-            <div>
-              <p className="kicker mb-3">Géneros favoritos</p>
-              <div className="flex flex-wrap gap-1.5">
-                {p.genres.map((g) => (
-                  <span key={g.key} className="chip !cursor-default">
-                    {g.label}
-                  </span>
+      {tab !== 'sobre' ? (
+        shown.length ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
+            {shown.map((w) => (
+              <PostTile key={w.id} pub={w} mine={self} />
+            ))}
+          </div>
+        ) : locked ? (
+          <div className="rounded-2xl border border-dashed border-line-strong p-8 text-center">
+            <Lock className="mx-auto mb-3 text-ink-3" size={22} />
+            <p className="font-display text-2xl">Esta cuenta es privada</p>
+            <p className="mt-2 text-sm text-ink-2">Sigue a {p.name.split(' ')[0]} y espera su aprobación para ver lo que publica.</p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-line-strong p-8 text-center">
+            <PenLine className="mx-auto mb-3 text-ink-3" size={22} />
+            <p className="font-display text-2xl">{self ? 'Aún no has publicado nada' : 'Todavía no hay publicaciones'}</p>
+            {self ? (
+              <button className="btn btn-primary mt-5" onClick={() => setCompose(true)}>
+                <Plus size={15} /> Nueva publicación
+              </button>
+            ) : (
+              <p className="mt-2 text-sm text-ink-2">Lo que publique para todos —o para sus amigos— aparecerá aquí.</p>
+            )}
+          </div>
+        )
+      ) : (
+        <div className="space-y-12">
+          {p.archetype?.name && (
+            <section className="text-center">
+              <p className="kicker mb-3">{p.name.split(' ')[0]} lee como…</p>
+              <h2 className="mx-auto max-w-xl font-display text-[2rem] leading-[1.05] font-medium tracking-[0.03em] text-balance md:text-[2.8rem]" style={{ fontVariant: 'small-caps' }}>
+                {p.archetype.name}
+              </h2>
+              {p.archetype.description && <p className="prose-book mx-auto mt-4 max-w-xl !text-[17px] italic">{p.archetype.description}</p>}
+            </section>
+          )}
+          {p.favoriteBooks?.length > 0 && (
+            <section>
+              <p className="kicker mb-1">{self ? 'Tu estantería' : 'Su estantería'}</p>
+              <h2 className="mb-3 font-display text-2xl">{p.favoriteBooks.length === 1 ? 'El libro que le acompaña' : 'Libros que le acompañan'}</h2>
+              <BookShelf books={p.favoriteBooks} />
+            </section>
+          )}
+          {(p.genres?.length > 0 || p.authors?.length > 0) && (
+            <section className="grid gap-8 sm:grid-cols-2">
+              {p.genres?.length > 0 && (
+                <div>
+                  <p className="kicker mb-3">Géneros favoritos</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {p.genres.map((g) => (
+                      <span key={g.key} className="chip !cursor-default">
+                        {g.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {p.authors?.length > 0 && (
+                <div>
+                  <p className="kicker mb-3">Autores de cabecera</p>
+                  <p className="font-serif text-[1.1rem] leading-relaxed italic">{p.authors.join(' · ')}</p>
+                </div>
+              )}
+            </section>
+          )}
+          {p.reading?.length > 0 && (
+            <section>
+              <p className="kicker mb-3">Leyendo ahora</p>
+              <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6">
+                {p.reading.map((b, i) => (
+                  <li key={i}>
+                    <Cover book={b} compact />
+                    <p className="mt-2 line-clamp-2 text-xs">{b.title}</p>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           )}
-          {p.authors?.length > 0 && (
-            <div>
-              <p className="kicker mb-3">Autores de cabecera</p>
-              <p className="font-serif text-[1.1rem] leading-relaxed italic">{p.authors.join(' · ')}</p>
-            </div>
+          {!p.archetype && !p.favoriteBooks?.length && !p.genres?.length && !p.authors?.length && !p.reading?.length && (
+            <p className="text-center text-sm text-ink-3">{self ? 'Completa tu ficha para que aquí se vea cómo lees.' : 'El resto de su ficha solo lo ven sus amigos.'}</p>
           )}
-        </section>
+        </div>
       )}
+      {self && tab !== 'sobre' && shown.length > 0 && <p className="mt-8 text-center text-xs text-ink-3">Así ven tu perfil los demás. Lo que lleva candado solo lo ves tú.</p>}
 
-      {rel !== 'friends' && rel !== 'self' && p.poems?.length > 0 && (
-        <section className="mb-12">
-          <p className="kicker mb-1">Poesía</p>
-          <h2 className="mb-4 font-display text-2xl">Sus poemas</h2>
-          <div className="grid gap-5 sm:grid-cols-2">
-            {p.poems.map((w) => (
-              <PublicationCard key={w.id} pub={w} showAuthor={false} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {p.writings?.length > 0 && (
-        <section className="mb-12">
-          <p className="kicker mb-1">Escritos</p>
-          <h2 className="mb-4 font-display text-2xl">Lo que ha escrito</h2>
-          <div className="grid gap-5 sm:grid-cols-2">
-            {p.writings.map((w) => (
-              <PublicationCard key={w.id} pub={w} showAuthor={false} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {p.reading?.length > 0 && (
-        <section className="mb-8">
-          <p className="kicker mb-3">Leyendo ahora</p>
-          <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6">
-            {p.reading.map((b, i) => (
-              <li key={i}>
-                <Cover book={b} compact />
-                <p className="mt-2 line-clamp-2 text-xs">{b.title}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {rel !== 'self' && rel !== 'friends' && !p.genres && !p.authors && !p.favoriteBooks && !p.archetype && (
-        <p className="text-center text-sm text-ink-3">El resto de su ficha solo lo ven sus amigos.</p>
-      )}
-      {rel === 'self' && (
-        <p className="text-center text-sm text-ink-3">
-          Así ven tu ficha los demás según tu privacidad. <Link to="/tertulia/ficha" className="text-dusk underline">Editarla</Link>
-        </p>
-      )}
-
+      <ComposeDialog open={compose} onClose={() => setCompose(false)} onPublished={load} />
       <ConfirmDialog
         open={confirm === 'remove'}
         onClose={() => setConfirm(null)}

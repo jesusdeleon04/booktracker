@@ -140,3 +140,19 @@ def test_suggested_readers_explain_why_and_skip_followed_blocked_and_self(c):
     data(c.delete(ANA, f"/api/social/follow/{caro}"))
     reasons = {p["name"]: p["reasons"] for p in data(c.get(ANA, "/api/social/readers/suggested"))}
     assert any("tu círculo" in r for r in reasons.get("Erna Lectora", []))
+
+
+def test_profile_grid_lists_what_the_viewer_may_read(c):
+    publish(c, BEA, "Pública", kind="poema")
+    publish(c, BEA, "Solo amigos", public=False)
+    w = writing(c, BEA, title="Privada", content="x")
+    data(c.post(BEA, "/api/publications", json={"writingId": w["id"], "audience": "private", "clientKey": "p"}), 201)
+    username = me(c, BEA)["username"]
+    stranger = data(c.get(ANA, f"/api/social/people/{username}"))
+    assert [p["title"] for p in stranger["posts"]] == ["Pública"] and stranger["postCount"] == 1
+    befriend(c, ANA, BEA)
+    assert {p["title"] for p in data(c.get(ANA, f"/api/social/people/{username}"))["posts"]} == {"Pública", "Solo amigos"}
+    own = data(c.get(BEA, f"/api/social/people/{username}"))
+    assert own["postCount"] == 3 and {p["audience"] for p in own["posts"]} == {"friends", "private"}  # the owner sees their private ones
+    data(c.patch(BEA, "/api/social/me", json={"privacy": {"isPrivate": True}}))
+    assert data(c.get(CARO, f"/api/social/people/{username}"))["posts"] == []

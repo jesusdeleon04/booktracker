@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { Plus } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
+import ComposeDialog from '../../components/social/ComposeDialog'
 import FeedItem from '../../components/social/FeedItem'
 import { feedApi } from '../../lib/social'
 
@@ -12,6 +14,7 @@ const TABS = [
 /** The Tertulia's front page: two feeds, no generated text, every item explains itself. */
 export default function Feed() {
   const [tab, setTab] = useState('para-ti')
+  const [compose, setCompose] = useState(false)
   const [state, setState] = useState({ status: 'loading', items: [], next: null })
   const load = useCallback(
     async (offset = 0) => {
@@ -35,9 +38,14 @@ export default function Feed() {
     <div>
       <header className="mb-6">
         <p className="kicker mb-3">Tertulia</p>
-        <h1 className="font-display text-[2.4rem] leading-[1] font-light md:text-[3.4rem]">
-          Lo que se <em className="display-wonk">lee y se escribe</em>
-        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-display text-[2.4rem] leading-[1] font-light md:text-[3.4rem]">
+            Lo que se <em className="display-wonk">lee y se escribe</em>
+          </h1>
+          <button className="btn btn-primary" onClick={() => setCompose(true)}>
+            <Plus size={15} /> Nueva publicación
+          </button>
+        </div>
         <div className="mt-5 flex gap-1.5" role="tablist" aria-label="Feed">
           {TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className="chip" data-active={tab === t.key} onClick={() => setTab(t.key)}>
@@ -47,6 +55,7 @@ export default function Feed() {
         </div>
         <p className="mt-3 max-w-2xl text-sm text-ink-3">{current.sub}</p>
       </header>
+      <ComposeDialog open={compose} onClose={() => setCompose(false)} onPublished={() => load(0)} />
       {state.status === 'loading' ? (
         <Spinner />
       ) : state.status === 'error' ? (
