@@ -122,7 +122,7 @@ export function layoutSpines(books, active) {
   const gap = 1.5
   const base = books.map((b) => {
     const h = hashId(b.id)
-    return { book: b, w: clamp(Math.round(31 + (b.count || 0) * 1.6), 31, 50), h: 126 + (h % 6) * 5 }
+    return { book: b, w: clamp(Math.round(30 + (b.count || 0) * 1.4) + (h % 11), 30, 52), h: 126 + (h % 6) * 5 }
   })
   const avail = SHELF.w - 8
   const total = (items) => items.reduce((n, s) => n + s.w + gap, 0)
@@ -135,7 +135,7 @@ export function layoutSpines(books, active) {
   const more = books.length - list.length
   let x = SHELF.x + 4
   const spines = list.map((s) => {
-    const shade = mix(s.book.color, '#2a190d', 0.4)
+    const shade = mix(s.book.color, '#2a190d', 0.46)
     const out = {
       id: s.book.id,
       label: spineLabel(s.book.name),
