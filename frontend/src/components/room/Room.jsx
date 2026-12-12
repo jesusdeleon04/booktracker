@@ -64,25 +64,48 @@ function Photos({ scene, photo, hotId, objects }) {
 
 const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
 
-/** A zone over an object of the picture: a real link (focus, keyboard, touch), lit and lifted while pointed at. */
+/** A zone over an object of the picture: a real link (focus, keyboard, touch), lit and lifted while pointed at.
+ *  Objects with `onActivate` instead of `to` are buttons (they act on the page: choose a book, open a drawer…). */
 function Spot({ obj, hot, down, onHot, onDown }) {
   const navigate = useNavigate()
   const on = () => onHot(obj.id)
   const off = () => onHot((cur) => (cur === obj.id ? null : cur))
+  const common = {
+    className: `room-spot${hot ? ' is-hot' : ''}`,
+    'aria-label': `${obj.label}: ${obj.hint}`,
+    onPointerEnter: on,
+    onPointerLeave: () => {
+      off()
+      onDown(false)
+    },
+    onFocus: on,
+    onBlur: off,
+    onPointerDown: () => onDown(true),
+    onPointerUp: () => onDown(false),
+  }
+  if (!obj.to) {
+    return (
+      <g
+        {...common}
+        role="button"
+        tabIndex={0}
+        aria-pressed={obj.pressed === undefined ? undefined : obj.pressed}
+        onClick={() => obj.onActivate?.()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            obj.onActivate?.()
+          }
+        }}
+      >
+        <polygon points={pts(obj.poly)} className="room-poly" />
+      </g>
+    )
+  }
   return (
     <a
       href={obj.to}
-      className={`room-spot${hot ? ' is-hot' : ''}`}
-      aria-label={`${obj.label}: ${obj.hint}`}
-      onPointerEnter={on}
-      onPointerLeave={() => {
-        off()
-        onDown(false)
-      }}
-      onFocus={on}
-      onBlur={off}
-      onPointerDown={() => onDown(true)}
-      onPointerUp={() => onDown(false)}
+      {...common}
       onClick={(e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         e.preventDefault()
@@ -95,7 +118,7 @@ function Spot({ obj, hot, down, onHot, onDown }) {
 }
 
 /** Desktop: the picture, with the objects as zones. The pointed object rises, brightens and shows its plaque. */
-function Scene({ objects, scene, photo }) {
+function Scene({ objects, scene, photo, layer }) {
   const { img: ROOM_IMG, copy: roomCopy } = scene
   const [hotId, setHot] = useState(null)
   const [down, setDown] = useState(false)
@@ -160,11 +183,13 @@ function Scene({ objects, scene, photo }) {
               </>
             )}
           </defs>
+          {layer?.({ lit: false })}
           {hot && (
             <g aria-hidden="true">
               <ellipse className="room-halo" cx={cx} cy={cy} rx={box.w * 0.8} ry={box.h * 0.8} fill="url(#room-halo)" />
               <g className={`room-lit${down ? ' is-down' : ''}`} mask="url(#room-mask)">
                 <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
+                {layer?.({ lit: true })}
               </g>
               <g className="room-sparks">
                 {sparks.map((s, i) => (
@@ -241,21 +266,24 @@ function Cards({ objects, scene, photo }) {
   )
 }
 
-/** `scene` cambia la imagen y los textos: el estudio de inicio y la oficina de correos de la Tertulia comparten todo lo demás. */
-export default function Room({ objects, scene = ROOM_SCENE, photo = null }) {
+/** `layer`: dibujo dinámico sobre la imagen (lo que cambia con los datos), `cards`: la versión de móvil, `head`: el encabezado.
+ *  `scene` cambia la imagen y los textos: el estudio de inicio y la oficina de correos de la Tertulia comparten todo lo demás. */
+export default function Room({ objects, scene = ROOM_SCENE, photo = null, layer = null, cards = null, head = true }) {
   const wide = useWide()
   const shown = usePhoto(photo)
   const roomCopy = scene.copy
   return (
     <div className={`room${scene.className ? ` ${scene.className}` : ''}`}>
-      <header className="room-head">
-        <p className="kicker">{roomCopy.kicker}</p>
-        <h1 className="font-display room-title">
-          {roomCopy.title[0]} <em className="display-wonk">{roomCopy.title[1]}</em>
-        </h1>
-        <p className="room-sub">{roomCopy.sub}</p>
-      </header>
-      {wide ? <Scene objects={objects} scene={scene} photo={shown} /> : <Cards objects={objects} scene={scene} photo={shown} />}
+      {head && (
+        <header className="room-head">
+          <p className="kicker">{roomCopy.kicker}</p>
+          <h1 className="font-display room-title">
+            {roomCopy.title[0]} <em className="display-wonk">{roomCopy.title[1]}</em>
+          </h1>
+          <p className="room-sub">{roomCopy.sub}</p>
+        </header>
+      )}
+      {wide ? <Scene objects={objects} scene={scene} photo={shown} layer={layer} /> : cards || <Cards objects={objects} scene={scene} photo={shown} />}
     </div>
   )
 }

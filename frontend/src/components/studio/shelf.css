@@ -43,6 +43,7 @@
 }
 .bookshelf-actions {
   display: flex;
+  flex-wrap: wrap; /* en 375 px los tres botones no caben en una línea */
   gap: 0.5rem;
   margin-left: auto;
 }

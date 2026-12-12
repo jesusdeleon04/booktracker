@@ -1,0 +1,264 @@
+/* ─── El escritorio del Estudio ────────────────────────────────────────
+   La imagen del usuario + lo que cambia con los datos (lomos, hojas, papel de la máquina).
+   Escala de espacio: 4·8·12·16·24.                                         */
+.studio-desk {
+  margin-bottom: 40px;
+}
+.studio-desk .room {
+  --room-wood: #2b1b11;
+}
+
+.desk-plaque-t {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  fill: #2f1b08;
+}
+.desk-spine-t {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 0.4px;
+}
+.desk-spine {
+  transition: transform 0.3s var(--room-ease, ease);
+}
+.desk-sheet-t,
+.desk-type {
+  font-family: var(--font-mono);
+  fill: #3b2a18;
+}
+.desk-sheet-t {
+  font-size: 10px;
+  font-weight: 700;
+}
+.desk-sheet-t.is-blank {
+  font-style: italic;
+  font-weight: 400;
+  fill: rgba(59, 42, 24, 0.7);
+}
+.desk-type {
+  font-size: 9px;
+}
+.desk-type .is-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.desk-type.is-blank {
+  font-style: italic;
+  fill: rgba(59, 42, 24, 0.65);
+}
+
+/* lomos y hojas son zonas activas: foco de teclado visible (el aro punteado de room.css) */
+.room-desk .room-spot[role='button'] {
+  outline: none;
+}
+
+/* ─── Móvil ─────────────────────────────────────────────────────────── */
+.desk-cards {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.desk-cards .room-mini {
+  margin-bottom: 0;
+}
+.desk-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.desk-kicker {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.desk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.desk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--room-ink, #f3e7d3);
+  background: linear-gradient(180deg, #3b2617, #2b1b11);
+  border: 1px solid rgba(243, 231, 211, 0.16);
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.desk-chip:hover {
+  box-shadow: 0 0 18px -6px rgba(244, 176, 88, 0.6);
+}
+.desk-chip:active {
+  transform: scale(0.97);
+}
+.desk-chip:focus-visible,
+.desk-action:focus-visible,
+.desk-type-card:focus-visible,
+.desk-sheet-card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.desk-chip[aria-pressed='true'] {
+  border-color: #dbb571;
+  box-shadow: 0 0 0 1px #dbb571, 0 0 18px -6px rgba(244, 176, 88, 0.7);
+}
+.desk-chip-dot {
+  flex: none;
+  width: 12px;
+  height: 20px;
+  border-radius: 2px;
+}
+.desk-chip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.desk-type-card {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 4px;
+  color: #3b2a18;
+  text-decoration: none;
+  background: linear-gradient(135deg, #f3e8cf, #e0cfa9);
+  box-shadow: 0 14px 28px -16px rgba(0, 0, 0, 0.85);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.desk-type-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 30px -14px rgba(0, 0, 0, 0.85), 0 0 22px -6px rgba(244, 176, 88, 0.5);
+}
+.desk-type-card:active {
+  transform: scale(0.98);
+}
+.desk-type-kicker {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.desk-type-title {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.desk-type-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.desk-sheets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk-sheet-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  height: 100%;
+  min-height: 88px;
+  padding: 12px;
+  border-radius: 3px;
+  color: #3b2a18;
+  text-decoration: none;
+  background: linear-gradient(135deg, #f3e8cf, #e0cfa9);
+  box-shadow: 0 10px 20px -14px rgba(0, 0, 0, 0.85);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.desk-sheet-card:hover {
+  transform: translateY(-3px) rotate(-0.6deg);
+  box-shadow: 0 16px 24px -14px rgba(0, 0, 0, 0.85), 0 0 18px -6px rgba(244, 176, 88, 0.5);
+}
+.desk-sheet-card:active {
+  transform: scale(0.98);
+}
+.desk-sheet-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.desk-sheet-meta {
+  font-size: 11px;
+  opacity: 0.65;
+}
+.desk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.desk-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--room-ink, #f3e7d3);
+  text-decoration: none;
+  background: linear-gradient(180deg, #3b2617, #2b1b11);
+  border: 1px solid rgba(243, 231, 211, 0.16);
+  box-shadow: 0 12px 24px -16px rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.desk-action svg {
+  flex: none;
+  color: #dbb571;
+}
+.desk-action:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 28px -14px rgba(0, 0, 0, 0.85), 0 0 22px -6px rgba(244, 176, 88, 0.5);
+}
+.desk-action:active {
+  transform: translateY(1px) scale(0.98);
+}
+.desk-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-spine,
+  .desk-chip,
+  .desk-type-card,
+  .desk-sheet-card,
+  .desk-action {
+    transition: none;
+  }
+}
