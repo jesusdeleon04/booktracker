@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'motion/react'
-import { Trash2, ArrowRight, Feather, Search, TriangleAlert } from 'lucide-react'
+import { Trash2, Feather, Search, TriangleAlert } from 'lucide-react'
 import { useStudio } from '../../store/useStudio'
 import { useStore } from '../../store/useStore'
 import WritingCard from '../../components/studio/WritingCard'
@@ -13,12 +13,13 @@ import ImportDialog from '../../components/studio/ImportDialog'
 import BookShelf from '../../components/studio/BookShelf'
 import ChapterList, { readBookView, saveBookView } from '../../components/studio/ChapterList'
 import BookLook from '../../components/studio/BookLook'
-import TypewriterBase from '../../components/studio/TypewriterBase'
+import StudioDesk from '../../components/studio/StudioDesk'
 import { useWritingBooks } from '../../components/studio/StudioBits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import TrashDialog from '../../components/studio/TrashDialog'
 import { trash as trashCopy } from '../../lib/copy'
 import { displayTitle, drafts, relativeTime } from '../../lib/studio'
+import { LOOSE, activeBook, deskModel } from '../../lib/studioDesk'
 import { fold } from '../../lib/match'
 import { importDoc as importCopy, shelf as shelfCopy, studio as copy } from '../../lib/copy'
 
@@ -30,7 +31,16 @@ const SORTS = {
   manual: { label: 'Orden personal', fn: (a, b) => (a.position ?? 0) - (b.position ?? 0) || (b.createdAt || '').localeCompare(a.createdAt || '') },
 }
 
-const LOOSE = 'loose' // the filter for writings that are in no book
+const DESK_KEY = 'bt-studio-desk-book'
+
+function readDeskBook() {
+  try {
+    const v = localStorage.getItem(DESK_KEY)
+    return v === LOOSE ? LOOSE : Number(v) || null
+  } catch {
+    return null
+  }
+}
 
 function readSort() {
   try {
@@ -84,6 +94,7 @@ export default function Studio() {
   const [dragId, setDragId] = useState(null)
   const [overId, setOverId] = useState(null)
   const [newDraft] = useState(() => drafts.read('new'))
+  const [wantedBook, setWantedBook] = useState(readDeskBook) // the book last chosen at the desk, remembered
 
   useEffect(() => {
     load()
@@ -108,6 +119,25 @@ export default function Studio() {
     const extras = Object.fromEntries((shelfExtras || []).map((b) => [b.id, b]))
     return categories.map((c) => ({ ...c, edition: extras[c.id]?.edition, kind: extras[c.id]?.kind || '', state: extras[c.id]?.state || '', cover: extras[c.id]?.cover || null, count: c.count || 0 }))
   }, [categories, shelfExtras])
+  // The desk follows the active book: the one chosen in the filter below, or the one last chosen at the desk (or, failing that, the one last written in)
+  const deskActive = cat != null ? cat : activeBook({ books, writings, wanted: wantedBook })
+  const deskData = useMemo(
+    () => deskModel({ books, writings, resume, active: deskActive, ready: status === 'ready' }),
+    [books, writings, resume, deskActive, status],
+  )
+  const deskAct = useMemo(() => {
+    const toList = () => document.getElementById('biblioteca')?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+    const pick = (id) => {
+      setWantedBook(id)
+      setCat(id)
+      try {
+        localStorage.setItem(DESK_KEY, String(id))
+      } catch {
+        /* ignore */
+      }
+    }
+    return { pick, archive: () => pick(LOOSE), library: toList, manage: () => setManagerOpen(true) }
+  }, [])
   const catById = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories])
   const sorted = useMemo(() => [...writings].sort(SORTS[sort].fn), [writings, sort])
   const visible = useMemo(() => {
@@ -122,7 +152,6 @@ export default function Studio() {
   const manual = sort === 'manual' && !q && !cat
   const chosenBook = typeof cat === 'number' ? books.find((b) => b.id === cat) : null
   const asList = !!chosenBook && bookView === 'list' // a chosen book read as numbered chapters instead of cards
-  const resumeWriting = resume && writings.find((w) => w.id === resume.id)
   const hasDraft = newDraft && (newDraft.content?.trim() || newDraft.title?.trim())
 
   const move = (id, dir) => {
@@ -183,26 +212,9 @@ export default function Studio() {
         </div>
       )}
 
-      {resumeWriting && !q && !cat && (
-        <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-12 grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="relative">
-            <Link to={`/estudio/escrito/${resume.id}`} className="manuscript tw-sheet group relative mx-6 block overflow-hidden rounded-t-[4px] px-6 pt-6 pb-12 shadow-[0_24px_50px_-28px_rgba(0,0,0,0.85)] sm:mx-10 md:px-10">
-              <p className="typed mb-3 break-words [overflow-wrap:anywhere] text-[11px] font-bold tracking-[0.16em] uppercase opacity-60">Continúa donde lo dejaste · {displayTitle(resumeWriting)}</p>
-              <p className="typed relative max-h-[7.5em] overflow-hidden break-words [overflow-wrap:anywhere] text-[15px] leading-[1.85] whitespace-pre-line">
-                {resume.before.length >= 260 ? '…' : ''}
-                {resume.before}
-                <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-[var(--ribbon)]" />
-              </p>
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[var(--sheet)] to-transparent" />
-            </Link>
-            <TypewriterBase />
-          </div>
-          <button className="btn btn-ink h-12 px-6" onClick={() => navigate(`/estudio/escrito/${resume.id}`)}>
-            Seguir escribiendo <ArrowRight size={16} />
-          </button>
-        </motion.section>
-      )}
+      <StudioDesk model={deskData} act={deskAct} />
 
+      <div id="biblioteca" className="scroll-mt-6">
       <BookShelf
         books={books}
         looseCount={looseCount}
@@ -213,6 +225,7 @@ export default function Studio() {
         onManage={() => setManagerOpen(true)}
         onImport={() => setImportOpen(true)}
       />
+      </div>
 
       {chosenBook && writings.length > 0 && (
         <ChapterList book={chosenBook} refreshKey={writings.length + ':' + (chosenBook.count || 0)} onCustomize={setLookFor} view={bookView} onView={setBookView} />
