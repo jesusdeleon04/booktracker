@@ -426,3 +426,6 @@ class ReaderChallenge(db.Model):
 
 # The Atlas narrativo lives in its own module too (see atlas_models.py); same metadata.
 import atlas_models  # noqa: E402,F401
+
+# Nuestro Libro (couples) lives in its own module too; same metadata.
+import pareja_models  # noqa: E402,F401
