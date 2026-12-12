@@ -57,7 +57,12 @@ export function roomGroups(objects, groups = roomCopy.groups) {
 }
 
 /** La escena del estudio: imagen, textos y grupos de móvil (la Tertulia tiene la suya, en tertuliaRoom.js). */
-export const ROOM_SCENE = { img: ROOM_IMG, copy: roomCopy }
+export const ROOM_SCENE = {
+  img: ROOM_IMG,
+  copy: roomCopy,
+  // dónde va la foto del usuario: el lienzo del retrato (coordenadas de la imagen)
+  photos: { portrait: { shape: 'rect', x: 1349, y: 134, w: 74, h: 127 } },
+}
 
 /** Bounding box of a polygon, in image pixels. */
 export function polyBox(poly) {

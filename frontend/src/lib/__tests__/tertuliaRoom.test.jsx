@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Room from '../../components/room/Room'
@@ -19,6 +19,26 @@ const mount = (objects) =>
       </Routes>
     </MemoryRouter>,
   )
+
+describe('la foto del usuario en la oficina', () => {
+  it('aparece en el óvalo del certificado cuando la imagen carga, y no si falla', async () => {
+    class Loads { set src(v) { setTimeout(() => this.onload?.(), 0) } }
+    vi.stubGlobal('Image', Loads)
+    const { container, rerender } = render(
+      <MemoryRouter><Room objects={officeObjects({})} scene={OFFICE_SCENE} photo="/api/social/avatar/x" /></MemoryRouter>,
+    )
+    await waitFor(() => expect(container.querySelector('.room-photo image')).toBeTruthy())
+    expect(container.querySelector('.room-photo image').getAttribute('href')).toBe('/api/social/avatar/x')
+    rerender(<MemoryRouter><Room objects={officeObjects({})} scene={OFFICE_SCENE} photo={null} /></MemoryRouter>)
+    await waitFor(() => expect(container.querySelector('.room-photo')).toBeNull())
+    cleanup()
+    class Fails { set src(v) { setTimeout(() => this.onerror?.(), 0) } }
+    vi.stubGlobal('Image', Fails)
+    const r = render(<MemoryRouter><Room objects={officeObjects({})} scene={OFFICE_SCENE} photo="/rota" /></MemoryRouter>)
+    await new Promise((res) => setTimeout(res, 20))
+    expect(r.container.querySelector('.room-photo')).toBeNull()
+  })
+})
 
 describe('oficina de correos de la Tertulia', () => {
   it('cada objeto tiene nombre, pista, ruta real y un polígono dentro de la imagen', () => {

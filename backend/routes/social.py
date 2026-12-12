@@ -236,8 +236,8 @@ def summary():
         or_(FriendLink.user_low == user.id, FriendLink.user_high == user.id),
     ).count()
     follow_requests = Follow.query.filter_by(followed_id=user.id, status="pending").count()
-    return ok({"username": profile.username, "notifications": unread.count(), "letters": letters,
-               "requests": requests_in, "followRequests": follow_requests})
+    return ok({"username": profile.username, "avatar": S.avatar_url(profile), "notifications": unread.count(),
+               "letters": letters, "requests": requests_in, "followRequests": follow_requests})
 
 
 @bp.get("/notifications")

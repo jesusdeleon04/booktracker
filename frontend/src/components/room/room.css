@@ -90,6 +90,20 @@
   stroke-dasharray: 10 6;
 }
 
+/* the reader's photo inside the painting: a little warmth so it matches, and it lights up with its object */
+.room-photo {
+  pointer-events: none;
+  filter: sepia(0.28) saturate(0.9) contrast(0.96);
+  transition: filter 0.25s;
+}
+.room-photo.is-hot {
+  filter: sepia(0.2) saturate(1) brightness(1.4);
+}
+.room-mini .room-hs {
+  pointer-events: none;
+  transform: none;
+}
+
 /* the pointed object: a brighter copy of itself at the same size (no scaling), a warm glow, and sparks around it */
 .room-lit {
   pointer-events: none;

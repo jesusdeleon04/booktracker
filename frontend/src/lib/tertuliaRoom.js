@@ -14,7 +14,13 @@ export const officeCopy = {
   groups: { mail: 'Correo', people: 'Gente', read: 'Leer', me: 'Tú' },
 }
 
-export const OFFICE_SCENE = { img: OFFICE_IMG, copy: officeCopy, className: 'room-office' }
+export const OFFICE_SCENE = {
+  img: OFFICE_IMG,
+  copy: officeCopy,
+  className: 'room-office',
+  // la foto del usuario va en el óvalo del certificado
+  photos: { certificate: { shape: 'ellipse', x: 916, y: 268, w: 23, h: 35 } },
+}
 
 /**
  * poly: contorno del objeto (con su placa) en coordenadas de la imagen 1344×756.

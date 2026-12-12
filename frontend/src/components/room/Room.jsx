@@ -18,6 +18,50 @@ function useWide() {
   return wide
 }
 
+/** The reader's own photo, once it has really loaded (a broken link never leaves a hole in the picture). */
+function usePhoto(src) {
+  const [ok, setOk] = useState(null)
+  useEffect(() => {
+    setOk(null)
+    if (!src || typeof Image === 'undefined') return undefined
+    let live = true
+    const im = new Image()
+    im.referrerPolicy = 'no-referrer'
+    im.onload = () => live && setOk(src)
+    im.onerror = () => live && setOk(null)
+    im.src = src
+    return () => {
+      live = false
+    }
+  }, [src])
+  return ok
+}
+
+/** The photo, clipped into the frame of the picture where `scene.photos` says (portrait, certificate oval). */
+function Photos({ scene, photo, hotId, objects }) {
+  const spots = Object.entries(scene.photos || {}).filter(([id]) => photo && objects.some((o) => o.id === id))
+  if (!spots.length) return null
+  return (
+    <g aria-hidden="true" className="room-photos">
+      {spots.map(([id, p]) => {
+        const cx = p.x + p.w / 2
+        const cy = p.y + p.h / 2
+        const clip = p.shape === 'ellipse' ? <ellipse cx={cx} cy={cy} rx={p.w / 2} ry={p.h / 2} /> : <rect x={p.x} y={p.y} width={p.w} height={p.h} rx="2" />
+        return (
+          <g key={id} className={`room-photo${hotId === id ? ' is-hot' : ''}`}>
+            <clipPath id={`room-photo-${id}`}>{clip}</clipPath>
+            <image href={photo} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#room-photo-${id})`} referrerPolicy="no-referrer" />
+            {/* soft edge so it sits in the painting like it belongs there */}
+            <g clipPath={`url(#room-photo-${id})`}>
+              <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="url(#room-photo-shade)" />
+            </g>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
 
 /** A zone over an object of the picture: a real link (focus, keyboard, touch), lit and lifted while pointed at. */
@@ -51,7 +95,7 @@ function Spot({ obj, hot, down, onHot, onDown }) {
 }
 
 /** Desktop: the picture, with the objects as zones. The pointed object rises, brightens and shows its plaque. */
-function Scene({ objects, scene }) {
+function Scene({ objects, scene, photo }) {
   const { img: ROOM_IMG, copy: roomCopy } = scene
   const [hotId, setHot] = useState(null)
   const [down, setDown] = useState(false)
@@ -94,6 +138,10 @@ function Scene({ objects, scene }) {
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" fetchPriority="high" draggable="false" />
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
           <defs>
+            <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
+              <stop offset="0.55" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.45" />
+            </radialGradient>
             {hot && (
               <>
                 {/* a feathered mask: the light fades out softly, with no hard outline around the object */}
@@ -132,6 +180,7 @@ function Scene({ objects, scene }) {
               </g>
             </g>
           )}
+          <Photos scene={scene} photo={photo} hotId={hotId} objects={objects} />
           {objects.map((o) => (
             <Spot key={o.id} obj={o} hot={o.id === hotId} down={down} onHot={setHot} onDown={setDown} />
           ))}
@@ -153,12 +202,21 @@ function Scene({ objects, scene }) {
 }
 
 /** Mobile: the room as a small picture, then big cards cropped from it, with every label always visible. */
-function Cards({ objects, scene }) {
+function Cards({ objects, scene, photo }) {
   const { img: ROOM_IMG, copy: roomCopy } = scene
   return (
     <>
       <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden="true">
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" draggable="false" />
+        <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} aria-hidden="true">
+          <defs>
+            <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
+              <stop offset="0.55" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.45" />
+            </radialGradient>
+          </defs>
+          <Photos scene={scene} photo={photo} hotId={null} objects={objects} />
+        </svg>
         <div className="room-light" />
       </div>
       <nav className="room-list" aria-label={roomCopy.sceneLabel}>
@@ -184,8 +242,9 @@ function Cards({ objects, scene }) {
 }
 
 /** `scene` cambia la imagen y los textos: el estudio de inicio y la oficina de correos de la Tertulia comparten todo lo demás. */
-export default function Room({ objects, scene = ROOM_SCENE }) {
+export default function Room({ objects, scene = ROOM_SCENE, photo = null }) {
   const wide = useWide()
+  const shown = usePhoto(photo)
   const roomCopy = scene.copy
   return (
     <div className={`room${scene.className ? ` ${scene.className}` : ''}`}>
@@ -196,7 +255,7 @@ export default function Room({ objects, scene = ROOM_SCENE }) {
         </h1>
         <p className="room-sub">{roomCopy.sub}</p>
       </header>
-      {wide ? <Scene objects={objects} scene={scene} /> : <Cards objects={objects} scene={scene} />}
+      {wide ? <Scene objects={objects} scene={scene} photo={shown} /> : <Cards objects={objects} scene={scene} photo={shown} />}
     </div>
   )
 }
