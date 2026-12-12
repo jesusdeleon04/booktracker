@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudioDesk from '../../components/studio/StudioDesk'
 import { polyBox } from '../room'
-import { DESK_IMG, LOOSE, activeBook, deskModel, deskObjects, layoutSpines, wrapText } from '../studioDesk'
+import { DESK_IMG, LOOSE, activeBook, deskModel, deskObjects, fitSpineLabel, layoutSpines, spineLabel, wrapText } from '../studioDesk'
 
 afterEach(() => {
   cleanup()
@@ -68,6 +68,20 @@ describe('las hojas y la máquina siguen al libro elegido', () => {
   })
   it('mientras carga no inventa una hoja en blanco', () => {
     expect(deskModel({ books: [], writings: [], active: null, ready: false }).sheets).toEqual([])
+  })
+})
+
+describe('el texto de los lomos', () => {
+  it('quita los guiones bajos solo a la vista y no corta palabras que caben', () => {
+    expect(spineLabel('Sin_equivalencia')).toBe('Sin equivalencia')
+    const a = fitSpineLabel('Sin_equivalencia', 36, 140)
+    expect(a.lines.join(' ')).toBe('SIN EQUIVALENCIA')
+    expect(a.lines.join('')).not.toContain('…')
+  })
+  it('un nombre largo pasa a dos líneas antes que a recortarse', () => {
+    const a = fitSpineLabel('Ensayos largos de verano', 40, 130)
+    expect(a.lines.length).toBe(2)
+    expect(a.lines.join('')).not.toContain('…')
   })
 })
 

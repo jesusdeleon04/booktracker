@@ -183,13 +183,13 @@ function Scene({ objects, scene, photo, layer }) {
               </>
             )}
           </defs>
-          {layer?.({ lit: false })}
+          {layer?.({ lit: false, hotId })}
           {hot && (
             <g aria-hidden="true">
               <ellipse className="room-halo" cx={cx} cy={cy} rx={box.w * 0.8} ry={box.h * 0.8} fill="url(#room-halo)" />
               <g className={`room-lit${down ? ' is-down' : ''}`} mask="url(#room-mask)">
                 <image href={ROOM_IMG.src} width={ROOM_IMG.w} height={ROOM_IMG.h} />
-                {layer?.({ lit: true })}
+                {layer?.({ lit: true, hotId })}
               </g>
               <g className="room-sparks">
                 {sparks.map((s, i) => (

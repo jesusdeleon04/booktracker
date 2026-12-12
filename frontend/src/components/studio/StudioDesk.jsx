@@ -7,66 +7,99 @@ import './studioDesk.css'
 
 const SCENE = { img: DESK_IMG, copy: { kicker: '', title: ['', ''], sub: '', sceneLabel: deskCopy.sceneLabel, groups: {} }, className: 'room-desk' }
 
-/** Una placa de latón sobre la madera, con el texto nítido (el de la imagen es solo una pista). */
-function Plaque({ x, y, w, h, rot = 0, lines }) {
+const EASE = 'transform .28s cubic-bezier(.2,.75,.2,1)'
+
+/** Una placa de latón envejecido: bisel, tornillos, texto grabado y sombra de apoyo; sigue la inclinación del objeto en que está. */
+function Plaque({ x, y, w, h, rot = 0, skew = 0, lines }) {
   const rows = Array.isArray(lines) ? lines : [lines]
-  const fs = rows.length > 1 ? 8.6 : Math.min(10.5, (w - 12) / (rows[0].length * 0.62))
+  const fs = rows.length > 1 ? 8.6 : Math.min(10.5, (w - 18) / (rows[0].length * 0.64))
+  const ty = (i) => (rows.length > 1 ? (i - 0.5) * 10.5 + 3.3 : 3.6)
   return (
-    <g transform={`translate(${x} ${y}) rotate(${rot})`} className="desk-plaque">
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="3" fill="url(#desk-brass)" />
-      <rect x={-w / 2 + 1.5} y={-h / 2 + 1.5} width={w - 3} height={h - 3} rx="2" fill="none" stroke="rgba(60,34,10,.55)" strokeWidth="0.8" />
+    <g transform={`translate(${x} ${y}) rotate(${rot}) skewY(${skew})`} className="desk-plaque">
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="3" fill="url(#desk-brass)" filter="url(#desk-plaque-shadow)" />
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="3" fill="url(#desk-brass-sheen)" />
+      <rect x={-w / 2 + 0.6} y={-h / 2 + 0.6} width={w - 1.2} height={h - 1.2} rx="2.5" fill="none" stroke="rgba(255,236,180,.55)" strokeWidth="0.9" />
+      <rect x={-w / 2 + 3} y={-h / 2 + 3} width={w - 6} height={h - 6} rx="1.5" fill="none" stroke="rgba(52,30,8,.6)" strokeWidth="0.8" />
+      {[-1, 1].map((sx) => (
+        <circle key={sx} cx={sx * (w / 2 - 5)} cy="0" r="1.1" fill="#5a3d16" opacity=".85" />
+      ))}
       {rows.map((t, i) => (
-        <text key={t} className="desk-plaque-t" x="0" y={rows.length > 1 ? (i - 0.5) * 10.5 + 3.3 : 3.6} textAnchor="middle" fontSize={fs}>
-          {t}
-        </text>
+        <g key={t}>
+          <text className="desk-plaque-t is-light" x="0" y={ty(i) + 0.7} textAnchor="middle" fontSize={fs}>
+            {t}
+          </text>
+          <text className="desk-plaque-t" x="0" y={ty(i)} textAnchor="middle" fontSize={fs}>
+            {t}
+          </text>
+        </g>
       ))}
     </g>
   )
 }
 
-function Spine({ s }) {
-  const dy = s.active ? -9 : 0
-  const fs = clampFont(s.w)
-  const cols = Math.max(3, Math.floor((s.h - 30) / (fs * 0.72)))
-  const label = s.label.length > cols ? `${s.label.slice(0, cols - 1).trimEnd()}…` : s.label
+/** Un lomo con volumen: filetes, nervios, luz en los cantos y, al apuntarlo o elegirlo, sale hacia delante. */
+function Spine({ s, hot }) {
+  const out = s.active ? 9 : hot ? 6 : 0
+  const { lines, fs } = s.fit || { lines: [s.label.toUpperCase()], fs: 9 }
   return (
-    <g transform={`translate(${s.x} ${s.y + dy})`} className={`desk-spine${s.active ? ' is-active' : ''}`}>
+    <g style={{ transform: `translate(${s.x}px, ${s.y - out}px)`, transition: EASE }} className={`desk-spine${s.active ? ' is-active' : ''}`}>
       <rect width={s.w} height={s.h} rx="1.5" fill={s.color} />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-shade)" />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-v)" />
       <rect x="0.6" y="-2.6" width={s.w - 1.2} height="3" rx="1" fill="rgba(255,225,160,.35)" />
       <rect x={s.w - 1.2} y="1" width="1.2" height={s.h - 2} fill="rgba(0,0,0,.45)" />
-      <rect x="0" y="9" width={s.w} height="2" fill="rgba(235,200,120,.5)" />
-      <rect x="0" y="14" width={s.w} height="1" fill="rgba(235,200,120,.35)" />
-      <rect x="0" y={s.h - 14} width={s.w} height="2" fill="rgba(235,200,120,.5)" />
-      <text className="desk-spine-t" fill={s.ink} fontSize={fs} transform={`translate(${s.w / 2} ${s.h / 2}) rotate(90)`} textAnchor="middle" dominantBaseline="central">
-        {label.toUpperCase()}
-      </text>
+      {/* filetes dorados y nervios (los resaltes del cuero) */}
+      <rect y="8" width={s.w} height="2" fill="rgba(235,200,120,.55)" />
+      <rect y="12.5" width={s.w} height="1" fill="rgba(235,200,120,.35)" />
+      <rect y={s.h - 16} width={s.w} height="1" fill="rgba(235,200,120,.35)" />
+      <rect y={s.h - 12} width={s.w} height="2" fill="rgba(235,200,120,.55)" />
+      <rect y="17" width={s.w} height="1.6" fill="rgba(0,0,0,.28)" />
+      <rect y={s.h - 21} width={s.w} height="1.6" fill="rgba(0,0,0,.28)" />
+      {lines.map((l, i) => (
+        <text
+          key={l}
+          className="desk-spine-t"
+          fill={s.ink}
+          fontSize={fs}
+          transform={`translate(${s.w / 2 + (i - (lines.length - 1) / 2) * (fs * 1.25)} ${s.h / 2}) rotate(90)`}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {l}
+        </text>
+      ))}
       {s.active && <rect x="0" y="0" width={s.w} height="3" fill="#e9c66f" opacity=".9" />}
     </g>
   )
 }
 
-const clampFont = (w) => Math.max(8, Math.min(11, w * 0.42))
-
-function Sheet({ s }) {
+/** Una hoja apoyada sobre la mesa: sigue el plano de la mesa (girada, achatada y sesgada), con sombra de contacto; si se apunta, se levanta. */
+function Sheet({ s, hot }) {
   const { slot } = s
   const w = slot.w
   const h = slot.h
   return (
-    <g transform={`translate(${slot.cx} ${slot.cy}) rotate(${slot.rot}) skewX(-6)`} className="desk-sheet">
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper)" filter="url(#desk-shadow)" />
-      <rect x={-w / 2 + 6} y={-h / 2 + 6} width={w - 12} height={h - 12} fill="none" stroke="rgba(90,60,30,.12)" strokeWidth="0.6" />
-      <text className={`desk-sheet-t${s.blank ? ' is-blank' : ''}`} x={-w / 2 + 11} y={-h / 2 + 19}>
-        {s.lines.map((l, i) => (
-          <tspan key={i} x={-w / 2 + 11} dy={i ? 12 : 0}>
-            {l}
-          </tspan>
-        ))}
-      </text>
-      {[0, 1, 2].map((i) => (
-        <rect key={i} x={-w / 2 + 11} y={-h / 2 + 46 + i * 9} width={w - 24 - (i === 2 ? 38 : 0)} height="1.4" fill="rgba(70,48,28,.22)" />
-      ))}
+    <g style={{ transform: hot ? 'translateY(-5px)' : 'translateY(0)', transition: EASE }} className="desk-sheet">
+      <g transform={`translate(${slot.cx} ${slot.cy}) rotate(${slot.rot}) skewX(-6) scale(1 .9)`}>
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper)" filter={hot ? 'url(#desk-shadow-hot)' : 'url(#desk-shadow)'} />
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper-age)" />
+        <path d={`M${w / 2 - 14} ${h / 2} q8 -3 14 -14 v14 z`} fill="rgba(110,80,44,.18)" />
+        <text className={`desk-sheet-t${s.blank ? ' is-blank' : ''}`} x={-w / 2 + 11} y={-h / 2 + 18}>
+          {s.lines.map((l, i) => (
+            <tspan key={i} x={-w / 2 + 11} dy={i ? 12 : 0}>
+              {l}
+            </tspan>
+          ))}
+        </text>
+        <rect x={-w / 2 + 11} y={-h / 2 + 18 + s.lines.length * 12 - 4} width={w - 22} height="0.9" fill="rgba(70,48,28,.3)" />
+        <text className="desk-sheet-x" x={-w / 2 + 11} y={-h / 2 + 18 + s.lines.length * 12 + 7}>
+          {s.excerpt.map((l, i) => (
+            <tspan key={i} x={-w / 2 + 11} dy={i ? 8 : 0}>
+              {l}
+            </tspan>
+          ))}
+        </text>
+      </g>
     </g>
   )
 }
@@ -100,7 +133,7 @@ function TypewriterPaper({ tw }) {
 }
 
 /** Todo lo que cambia con los datos, dibujado sobre la imagen: los lomos, las hojas, el papel de la máquina y las placas. */
-export function DeskLayer({ model, lit }) {
+export function DeskLayer({ model, lit, hotId = null }) {
   return (
     <g className="desk-layer" aria-hidden="true" pointerEvents="none">
       {!lit && (
@@ -158,6 +191,23 @@ export function DeskLayer({ model, lit }) {
           <filter id="desk-soft" x="-5%" y="-10%" width="110%" height="120%">
             <feGaussianBlur stdDeviation="3" />
           </filter>
+          <linearGradient id="desk-paper-age" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#7a5a2e" stopOpacity=".22" />
+            <stop offset=".15" stopColor="#7a5a2e" stopOpacity="0" />
+            <stop offset=".85" stopColor="#7a5a2e" stopOpacity="0" />
+            <stop offset="1" stopColor="#7a5a2e" stopOpacity=".26" />
+          </linearGradient>
+          <linearGradient id="desk-brass-sheen" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity=".28" />
+            <stop offset=".45" stopColor="#fff" stopOpacity="0" />
+            <stop offset="1" stopColor="#000" stopOpacity=".28" />
+          </linearGradient>
+          <filter id="desk-plaque-shadow" x="-10%" y="-20%" width="125%" height="170%">
+            <feDropShadow dx="1" dy="2.6" stdDeviation="1.8" floodColor="#140a03" floodOpacity=".75" />
+          </filter>
+          <filter id="desk-shadow-hot" x="-15%" y="-15%" width="135%" height="160%">
+            <feDropShadow dx="2.5" dy="7" stdDeviation="4" floodColor="#140a03" floodOpacity=".6" />
+          </filter>
           <filter id="desk-shadow" x="-10%" y="-10%" width="125%" height="135%">
             <feDropShadow dx="1.5" dy="3" stdDeviation="2.2" floodColor="#1a0e06" floodOpacity=".55" />
           </filter>
@@ -179,15 +229,12 @@ export function DeskLayer({ model, lit }) {
         </g>
       ))}
       {model.spines.map((s) => (
-        <Spine key={s.id} s={s} />
+        <Spine key={s.id} s={s} hot={hotId === `spine-${s.id}`} />
       ))}
       <rect x={SHELF.x - 2} y={SHELF.top} width={SHELF.w + 4} height={SHELF.floor - SHELF.top + 15} fill="url(#desk-lamp)" style={{ mixBlendMode: 'screen' }} />
       <rect x={SHELF.x - 2} y={SHELF.bottom + 1} width={SHELF.w + 4} height="2" fill="rgba(255,220,160,.22)" />
-      {/* la carpeta de cuero se repinta bajo las hojas, para que las de la imagen no asomen por los huecos vacíos */}
-      <polygon points="136,514 300,462 430,460 520,472 522,542 420,556 382,576 300,573 226,562 150,570" fill="url(#desk-leather)" filter="url(#desk-soft)" />
-      <polygon points="150,520 300,470 430,468 510,480 508,486 430,476 300,478 156,526" fill="rgba(255,200,140,.10)" filter="url(#desk-soft)" />
       {[...model.sheets].reverse().map((s) => (
-        <Sheet key={s.id} s={s} />
+        <Sheet key={s.id} s={s} hot={hotId === `sheet-${s.id}`} />
       ))}
       <TypewriterPaper tw={model.typewriter} />
       <Plaque x={370} y={84} w={116} h={38} lines={deskCopy.plaques.shelf} />
@@ -195,7 +242,7 @@ export function DeskLayer({ model, lit }) {
       <Plaque x={1094} y={394} w={146} h={34} rot={9} lines={deskCopy.plaques.typewriter} />
       <Plaque x={1167} y={558} w={108} h={24} rot={5} lines={deskCopy.plaques.ink} />
       <Plaque x={1022} y={645} w={112} h={22} rot={8} lines={deskCopy.plaques.book} />
-      <Plaque x={583} y={414} w={112} h={34} rot={-3} lines={deskCopy.plaques.archive} />
+      <Plaque x={583} y={414} w={112} h={34} rot={-2} skew={-3} lines={deskCopy.plaques.archive} />
     </g>
   )
 }

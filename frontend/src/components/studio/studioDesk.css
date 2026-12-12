@@ -15,6 +15,14 @@
   text-transform: uppercase;
   fill: #2f1b08;
 }
+.desk-plaque-t.is-light {
+  fill: rgba(255, 236, 180, 0.6); /* el grabado: un filo de luz bajo la letra */
+}
+.desk-sheet-x {
+  font-family: var(--font-mono);
+  font-size: 6.4px;
+  fill: rgba(59, 42, 24, 0.62);
+}
 .desk-spine-t {
   font-family: var(--font-display);
   font-weight: 700;
