@@ -33,6 +33,9 @@ function Spine({ s }) {
     <g transform={`translate(${s.x} ${s.y + dy})`} className={`desk-spine${s.active ? ' is-active' : ''}`}>
       <rect width={s.w} height={s.h} rx="1.5" fill={s.color} />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-shade)" />
+      <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-v)" />
+      <rect x="0.6" y="-2.6" width={s.w - 1.2} height="3" rx="1" fill="rgba(255,225,160,.35)" />
+      <rect x={s.w - 1.2} y="1" width="1.2" height={s.h - 2} fill="rgba(0,0,0,.45)" />
       <rect x="0" y="9" width={s.w} height="2" fill="rgba(235,200,120,.5)" />
       <rect x="0" y="14" width={s.w} height="1" fill="rgba(235,200,120,.35)" />
       <rect x="0" y={s.h - 14} width={s.w} height="2" fill="rgba(235,200,120,.5)" />
@@ -103,11 +106,34 @@ export function DeskLayer({ model, lit }) {
       {!lit && (
         <defs>
           <linearGradient id="desk-spine-shade" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#000" stopOpacity=".5" />
-            <stop offset=".22" stopColor="#fff" stopOpacity=".14" />
-            <stop offset=".6" stopColor="#000" stopOpacity=".08" />
-            <stop offset="1" stopColor="#000" stopOpacity=".55" />
+            <stop offset="0" stopColor="#000" stopOpacity=".55" />
+            <stop offset=".16" stopColor="#fff" stopOpacity=".2" />
+            <stop offset=".45" stopColor="#fff" stopOpacity=".03" />
+            <stop offset=".85" stopColor="#000" stopOpacity=".28" />
+            <stop offset="1" stopColor="#000" stopOpacity=".65" />
           </linearGradient>
+          <linearGradient id="desk-spine-v" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#000" stopOpacity=".35" />
+            <stop offset=".12" stopColor="#000" stopOpacity="0" />
+            <stop offset=".8" stopColor="#000" stopOpacity="0" />
+            <stop offset="1" stopColor="#000" stopOpacity=".5" />
+          </linearGradient>
+          <linearGradient id="desk-cast" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#000" stopOpacity=".6" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="desk-top-shadow" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#000" stopOpacity=".75" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="desk-side-shadow" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#000" stopOpacity=".6" />
+            <stop offset="1" stopColor="#000" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="desk-lamp" cx="0.95" cy="0.55" r="0.8">
+            <stop offset="0" stopColor="#ffc46e" stopOpacity=".34" />
+            <stop offset="1" stopColor="#ffc46e" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id="desk-back" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#130b06" />
             <stop offset="1" stopColor="#241509" />
@@ -125,8 +151,9 @@ export function DeskLayer({ model, lit }) {
             <stop offset="1" stopColor="#8d6a2f" />
           </linearGradient>
           <linearGradient id="desk-leather" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#4f2b17" />
-            <stop offset="1" stopColor="#693b22" />
+            <stop offset="0" stopColor="#3f2312" />
+            <stop offset=".5" stopColor="#5a3220" />
+            <stop offset="1" stopColor="#4c2a18" />
           </linearGradient>
           <filter id="desk-soft" x="-5%" y="-10%" width="110%" height="120%">
             <feGaussianBlur stdDeviation="3" />
@@ -138,12 +165,27 @@ export function DeskLayer({ model, lit }) {
       )}
       {/* repisa: el fondo y el suelo se redibujan para que los lomos de la imagen no asomen detrás de los de verdad */}
       <rect x={SHELF.x - 2} y={SHELF.top} width={SHELF.w + 4} height={SHELF.floor - SHELF.top} fill="url(#desk-back)" />
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <rect key={i} x={SHELF.x + 52 + i * 56} y={SHELF.top} width="1.4" height={SHELF.floor - SHELF.top} fill="rgba(0,0,0,.35)" />
+      ))}
       <rect x={SHELF.x - 2} y={SHELF.floor} width={SHELF.w + 4} height={SHELF.bottom + 5 - SHELF.floor} fill="url(#desk-floor)" />
+      {/* profundidad: la repisa proyecta sombra desde arriba y desde la izquierda, y cada libro sobre el suelo y sobre su vecino */}
+      <rect x={SHELF.x - 2} y={SHELF.top} width={SHELF.w + 4} height="38" fill="url(#desk-top-shadow)" />
+      <rect x={SHELF.x - 2} y={SHELF.top} width="34" height={SHELF.floor - SHELF.top} fill="url(#desk-side-shadow)" />
+      {model.spines.map((s) => (
+        <g key={`sh-${s.id}`}>
+          <rect x={s.x + s.w - 1} y={s.y + 8 - (s.active ? 9 : 0)} width="11" height={s.h - 8} fill="url(#desk-cast)" />
+          <ellipse cx={s.x + s.w / 2 + 5} cy={SHELF.bottom - 1} rx={s.w / 2 + 9} ry="3.2" fill="#000" opacity=".5" />
+        </g>
+      ))}
       {model.spines.map((s) => (
         <Spine key={s.id} s={s} />
       ))}
+      <rect x={SHELF.x - 2} y={SHELF.top} width={SHELF.w + 4} height={SHELF.floor - SHELF.top + 15} fill="url(#desk-lamp)" style={{ mixBlendMode: 'screen' }} />
+      <rect x={SHELF.x - 2} y={SHELF.bottom + 1} width={SHELF.w + 4} height="2" fill="rgba(255,220,160,.22)" />
       {/* la carpeta de cuero se repinta bajo las hojas, para que las de la imagen no asomen por los huecos vacíos */}
       <polygon points="136,514 300,462 430,460 520,472 522,542 420,556 382,576 300,573 226,562 150,570" fill="url(#desk-leather)" filter="url(#desk-soft)" />
+      <polygon points="150,520 300,470 430,468 510,480 508,486 430,476 300,478 156,526" fill="rgba(255,200,140,.10)" filter="url(#desk-soft)" />
       {[...model.sheets].reverse().map((s) => (
         <Sheet key={s.id} s={s} />
       ))}
