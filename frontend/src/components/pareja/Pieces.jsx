@@ -57,7 +57,7 @@ export function Piece({ obj, onOpen }) {
     body = (
       <div className="piece-slip">
         <blockquote>«{excerpt(obj.body || obj.title, 120)}»</blockquote>
-        {obj.source && <p className="mt-3 font-mono text-[11px] tracking-widest text-ink-3 uppercase">{obj.source}</p>}
+        {obj.source && <p className="mt-3 font-mono text-[11px] tracking-widest uppercase opacity-70">{obj.source}</p>}
       </div>
     )
   } else if (obj.kind === 'song') {

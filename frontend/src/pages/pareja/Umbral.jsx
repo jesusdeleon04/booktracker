@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { ArrowLeft } from 'lucide-react'
 import { Avatar } from '../../components/social/SocialBits'
 import { Spinner } from '../../components/ui/Bits'
+import { Book } from '../../components/pareja/Objects'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
 import { usePareja } from '../../store/usePareja'
@@ -35,12 +36,9 @@ export default function Umbral({ data, onAgain }) {
 
   return (
     <div className="mx-auto grid min-h-dvh max-w-xl place-items-center px-5 py-16">
-      <div className="w-full text-center">
-        <Link to="/tertulia" className="btn btn-ghost btn-sm absolute top-4 left-4"><ArrowLeft size={15} /> {T.back}</Link>
-        <svg viewBox="0 0 120 40" className="mx-auto mb-6 h-10 text-accent" aria-hidden="true">
-          <path d="M8 30 38 12 66 26 96 8 112 20" fill="none" stroke="currentColor" strokeOpacity=".4" strokeWidth="1" />
-          {[[8, 30], [38, 12], [66, 26], [96, 8], [112, 20]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === 2 ? 3.2 : 2.2} fill="currentColor" />)}
-        </svg>
+      <div className="pareja-glass w-full px-5 py-9 text-center sm:px-10">
+        <Link to="/tertulia" className="btn btn-sm absolute top-4 left-4"><ArrowLeft size={15} /> {T.back}</Link>
+        <div className="mx-auto mb-4 w-fit"><Book size={84} /></div>
         {status === 'none' && (
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}>
             <p className="pareja-kicker">{T.none.kicker}</p>
