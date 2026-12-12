@@ -76,28 +76,30 @@ function Spine({ s, hot }) {
   )
 }
 
-/** Una hoja apoyada sobre la mesa: sigue el plano de la mesa (girada, achatada y sesgada), con sombra de contacto; si se apunta, se levanta. */
+/** Una hoja apoyada sobre la mesa, con el contorno exacto del papel de la imagen que tapa: borde nítido,
+ *  sombra pegada al papel y, si se apunta, se levanta un poco. */
 function Sheet({ s, hot }) {
   const { slot } = s
   const w = slot.w
-  const h = slot.h
+  const pts = slot.quad.map((p) => p.join(',')).join(' ')
+  const m = sheetPlane(slot).map((n) => +n.toFixed(4)).join(' ')
+  const ty = 20 + s.lines.length * 13
   return (
-    <g style={{ transform: hot ? 'translateY(-5px)' : 'translateY(0)', transition: EASE }} className="desk-sheet">
-      <g transform={`matrix(${sheetPlane(slot).map((n) => +n.toFixed(4)).join(' ')}) rotate(${slot.rot})`}>
-        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper)" filter={hot ? 'url(#desk-shadow-hot)' : 'url(#desk-shadow)'} />
-        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper-age)" />
-        <path d={`M${w / 2 - 14} ${h / 2} q8 -3 14 -14 v14 z`} fill="rgba(110,80,44,.18)" />
-        <text className={`desk-sheet-t${s.blank ? ' is-blank' : ''}`} x={-w / 2 + 11} y={-h / 2 + 18}>
+    <g style={{ transform: hot ? 'translateY(-4px)' : 'translateY(0)', transition: EASE }} className="desk-sheet">
+      <polygon points={pts} fill="url(#desk-paper)" stroke="rgba(120,90,50,.35)" strokeWidth=".6" strokeLinejoin="round" filter={hot ? 'url(#desk-shadow-hot)' : 'url(#desk-shadow)'} />
+      <polygon points={pts} fill="url(#desk-paper-age)" />
+      <g transform={`matrix(${m})`}>
+        <text className={`desk-sheet-t${s.blank ? ' is-blank' : ''}`} x="12" y="20">
           {s.lines.map((l, i) => (
-            <tspan key={i} x={-w / 2 + 11} dy={i ? 12 : 0}>
+            <tspan key={i} x="12" dy={i ? 13 : 0}>
               {l}
             </tspan>
           ))}
         </text>
-        <rect x={-w / 2 + 11} y={-h / 2 + 18 + s.lines.length * 12 - 4} width={w - 22} height="0.9" fill="rgba(70,48,28,.3)" />
-        <text className="desk-sheet-x" x={-w / 2 + 11} y={-h / 2 + 18 + s.lines.length * 12 + 7}>
+        <rect x="12" y={ty - 7} width={w - 24} height="0.9" fill="rgba(70,48,28,.35)" />
+        <text className="desk-sheet-x" x="12" y={ty + 5}>
           {s.excerpt.map((l, i) => (
-            <tspan key={i} x={-w / 2 + 11} dy={i ? 8 : 0}>
+            <tspan key={i} x="12" dy={i ? 9 : 0}>
               {l}
             </tspan>
           ))}
@@ -236,18 +238,25 @@ export function DeskLayer({ model, lit, hotId = null }) {
             <feDropShadow dx="1" dy="2.6" stdDeviation="1.8" floodColor="#140a03" floodOpacity=".75" />
           </filter>
           <filter id="desk-shadow-hot" x="-15%" y="-15%" width="135%" height="160%">
-            <feDropShadow dx="2.5" dy="7" stdDeviation="4" floodColor="#140a03" floodOpacity=".6" />
+            <feDropShadow dx="1.5" dy="5" stdDeviation="2.6" floodColor="#140a03" floodOpacity=".55" />
           </filter>
           <filter id="desk-shadow" x="-10%" y="-10%" width="125%" height="135%">
-            <feDropShadow dx="1.5" dy="3" stdDeviation="2.2" floodColor="#1a0e06" floodOpacity=".55" />
+            <feDropShadow dx="0.8" dy="1.6" stdDeviation="1.1" floodColor="#1a0e06" floodOpacity=".6" />
           </filter>
         </defs>
       )}
       {/* repisa: el fondo y el suelo se redibujan para que los lomos de la imagen no asomen detrás de los de verdad */}
       {model.spines.map((s) => (
-        <g key={`sh-${s.id}`}>
-          <rect x={s.x + s.w - 1} y={s.y + 8 - (s.active ? 9 : 0)} width="11" height={s.h - 8} fill="url(#desk-cast)" />
-          <ellipse cx={s.x + s.w / 2 + 5} cy={SHELF.bottom - 1} rx={s.w / 2 + 9} ry="3.2" fill="#000" opacity=".5" />
+        <g key={`sh-${s.id}`} className="desk-spine-shadow">
+          {(() => {
+            const up = s.active || hotId === `spine-${s.id}`
+            return (
+              <>
+                <rect x={s.x + s.w - 1} y={s.y + 8 - (up ? 5 : 0)} width={up ? 15 : 10} height={s.h - 8} fill="url(#desk-cast)" />
+                <ellipse cx={s.x + s.w / 2 + 5} cy={SHELF.bottom - 1} rx={s.w / 2 + (up ? 13 : 8)} ry={up ? 4.2 : 3} fill="#000" opacity={up ? 0.6 : 0.5} />
+              </>
+            )
+          })()}
         </g>
       ))}
       <g filter="url(#desk-fine)">
