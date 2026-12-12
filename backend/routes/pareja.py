@@ -101,7 +101,8 @@ def invite():
     if P.open_couple(target.id):
         return fail("Esa persona ya tiene un universo o una invitación en curso.", 409)
     S.rate_limit(Couple.query.filter_by(inviter_id=user.id), Couple.created_at, "couple_invite")
-    couple = Couple(inviter_id=user.id, partner_id=target.id, inviter_name=_name(user), partner_name=_name(target), status="pending")
+    couple = Couple(inviter_id=user.id, partner_id=target.id, inviter_name=_name(user), partner_name=_name(target), status="pending",
+                    message=P.short(_payload().get("message"), 280) or None)
     db.session.add(couple)
     db.session.flush()
     S.notify(target.id, "couple_invite", user.id, couple.id)
@@ -133,7 +134,7 @@ def accept():
 def decline():
     user = _me()
     couple = _pending(user, True)
-    couple.status = "declined"
+    couple.status, couple.message = "declined", None  # «Ahora no» leaves no trace of what was written
     _clear_notifications(user.id, "couple_invite", couple.id)
     db.session.commit()
     return ok(_state(user))

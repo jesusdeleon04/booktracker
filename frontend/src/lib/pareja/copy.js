@@ -14,6 +14,7 @@ export const T = {
   back: 'Tertulia',
   loading: 'Abriendo el cielo…',
   none: { kicker: 'Un universo para dos', title: 'Nuestro Libro', pick: 'Invita a una persona de tu Tertulia', empty: 'Aún no tienes amigos aceptados a quienes invitar.', invite: 'Invitar' },
+  ask: { action: 'Pedir ser pareja', to: 'Para', write: 'Escribe tú lo que quieras decirle (opcional)', send: 'Enviar', back: 'Volver', open: 'Romper el sello', yes: 'Sí', notNow: 'Ahora no', from: 'De' },
   out: { kicker: 'Invitación enviada', wait: 'Esperando a', cancel: 'Retirar la invitación' },
   inn: { kicker: 'Te han invitado', accept: 'Entrar al universo', decline: 'Ahora no' },
   closed: { badge: 'Libro cerrado', again: 'Empezar otro universo', close: 'Cerrar el libro', confirm: 'Cerrar Nuestro Libro', confirmMsg: 'El libro seguirá ahí, solo para leerlo, para los dos. Cada quien podrá retirar lo que escribió.', keep: 'Seguir escribiendo', back: 'Volver al libro' },

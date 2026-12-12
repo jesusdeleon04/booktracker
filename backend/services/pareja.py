@@ -90,7 +90,7 @@ def couple_dict(couple, me_id, cards):
     return {
         "id": couple.id, "status": couple.status, "startedOn": couple.started_on,
         "createdAt": iso(couple.created_at), "acceptedAt": iso(couple.accepted_at), "closedAt": iso(couple.closed_at),
-        "iInvited": couple.inviter_id == me_id, "closedByMe": couple.closed_by == me_id if couple.closed_by else False,
+        "iInvited": couple.inviter_id == me_id, "message": couple.message or "", "closedByMe": couple.closed_by == me_id if couple.closed_by else False,
         "partner": person_card(couple, me_id, cards),
     }
 

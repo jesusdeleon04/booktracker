@@ -35,6 +35,9 @@ def _add_missing_columns():
         "studio_images": {"data": "BLOB", "token": "VARCHAR(40)"},
         "social_profiles": {"show_writings": "VARCHAR(8) NOT NULL DEFAULT 'friends'",
                             "share_taste": "BOOLEAN NOT NULL DEFAULT FALSE"},
+        "couples": {"message": "VARCHAR(280)", "farewell_inviter_at": "TIMESTAMP", "farewell_partner_at": "TIMESTAMP"},
+        "couple_objects": {"music_provider": "VARCHAR(12)", "music_id": "VARCHAR(40)", "artwork_url": "VARCHAR(600)",
+                           "preview_url": "VARCHAR(600)", "store_url": "VARCHAR(600)"},
         "reader_profiles": {"learn_from_activity": "BOOLEAN NOT NULL DEFAULT TRUE", "signals_since": "TIMESTAMP"},
     }
     insp = inspect(db.engine)

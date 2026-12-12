@@ -284,3 +284,17 @@ def test_the_dev_launcher_refuses_to_run_anywhere_real():
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "K_SERVICE": "lectio"}) is not None
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "BOOKTRACKER_AUTH": "supabase"}) is not None
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "DATABASE_URL": "postgresql://u@h/d"}) is not None
+
+
+def test_asking_carries_the_inviters_own_words(c):
+    befriend(c, ANA, BEA)
+    bid = uid(c, BEA)
+    long = "Quiero seguir escribiéndote. " * 30
+    st = data(c.post(ANA, "/api/pareja/invite", json={"userId": bid, "message": long}), 201)
+    assert st["couple"]["message"] == long.strip()[:280]  # capped, never rewritten
+    seen = data(c.get(BEA, "/api/pareja/state"))
+    assert seen["status"] == "pending_in" and seen["couple"]["message"] == st["couple"]["message"]
+    assert c.get(CARO, "/api/pareja/state").get_json()["data"]["status"] == "none"
+    data(c.post(BEA, "/api/pareja/invite/decline"))  # discreet: nothing reaches the inviter
+    assert data(c.get(ANA, "/api/pareja/state"))["status"] == "none"
+    assert "couple_decline" not in [n["kind"] for n in data(c.get(ANA, "/api/social/notifications"))["items"]]
