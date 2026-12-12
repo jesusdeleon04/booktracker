@@ -172,5 +172,11 @@ def recent_unread(user_id, couple_id):
 
 
 def planned_count(couple_id):
-    return CouplePlan.query.filter(CouplePlan.couple_id == couple_id, CouplePlan.withdrawn_at.is_(None),
-                                   CouplePlan.status.in_(("proposed", "planned"))).count()
+    """Dates agreed and still to live."""
+    return CouplePlan.query.filter_by(couple_id=couple_id, status="planned", withdrawn_at=None).count()
+
+
+def proposals_for(user_id, couple_id):
+    """Dates the other person proposed and that wait for an answer."""
+    return CouplePlan.query.filter(CouplePlan.couple_id == couple_id, CouplePlan.status == "proposed",
+                                   CouplePlan.author_id != user_id, CouplePlan.withdrawn_at.is_(None)).count()

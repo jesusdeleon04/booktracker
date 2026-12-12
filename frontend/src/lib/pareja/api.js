@@ -1,0 +1,59 @@
+// Nuestro Libro: API client (/api/pareja). Every call is private to the two people of a couple.
+import { api, ApiError, authHeaders } from '../api'
+
+async function sendPhoto(blob, { width, height } = {}) {
+  const form = new FormData()
+  form.append('file', blob, 'foto.webp')
+  if (width) form.append('width', String(width))
+  if (height) form.append('height', String(height))
+  let res
+  try {
+    res = await fetch('/api/pareja/media', { method: 'POST', body: form, headers: authHeaders() })
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor para subir la foto.', 0)
+  }
+  const payload = await res.json().catch(() => null)
+  if (!res.ok || payload?.ok === false) throw new ApiError(payload?.error || `Error ${res.status}`, res.status, payload)
+  return payload.data
+}
+
+export const parejaApi = {
+  state: () => api.get('/pareja/state'),
+  candidates: () => api.get('/pareja/candidates'),
+  invite: (userId) => api.post('/pareja/invite', { userId }),
+  accept: () => api.post('/pareja/invite/accept'),
+  decline: () => api.post('/pareja/invite/decline'),
+  cancel: () => api.del('/pareja/invite'),
+  close: () => api.post('/pareja/close'),
+  setStarted: (startedOn) => api.patch('/pareja/couple', { startedOn }),
+  summary: () => api.get('/pareja/summary'),
+
+  letters: (box = 'all') => api.get('/pareja/letters', { box }),
+  letter: (id) => api.get(`/pareja/letters/${id}`),
+  createLetter: (body) => api.post('/pareja/letters', body),
+  editLetter: (id, body) => api.patch(`/pareja/letters/${id}`, body),
+  deleteDraft: (id) => api.del(`/pareja/letters/${id}`),
+  sendLetter: (id) => api.post(`/pareja/letters/${id}/send`),
+  hideLetter: (id) => api.post(`/pareja/letters/${id}/hide`),
+  withdrawLetter: (id) => api.post(`/pareja/letters/${id}/withdraw`),
+
+  book: () => api.get('/pareja/book'),
+  createChapter: (title) => api.post('/pareja/chapters', { title }),
+  renameChapter: (id, title) => api.patch(`/pareja/chapters/${id}`, { title }),
+
+  objects: (kind) => api.get('/pareja/objects', kind ? { kind } : undefined),
+  createObject: (body) => api.post('/pareja/objects', body),
+  withdrawObject: (id) => api.del(`/pareja/objects/${id}`),
+  uploadPhoto: sendPhoto,
+  /** Photos are private: fetched with the session and shown from memory. */
+  async photoUrl(url) {
+    const res = await fetch(url, { headers: authHeaders() })
+    if (!res.ok) throw new ApiError('No se pudo cargar la foto.', res.status)
+    return URL.createObjectURL(await res.blob())
+  },
+
+  plans: () => api.get('/pareja/plans'),
+  createPlan: (body) => api.post('/pareja/plans', body),
+  editPlan: (id, body) => api.patch(`/pareja/plans/${id}`, body),
+  withdrawPlan: (id) => api.del(`/pareja/plans/${id}`),
+}

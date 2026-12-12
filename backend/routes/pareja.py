@@ -70,7 +70,7 @@ def _summary(user, couple):
     last = sent[0] if sent else None
     return {
         "unreadLetters": P.recent_unread(user.id, couple.id), "drafts": drafts, "letters": len(sent), "objects": objects,
-        "plans": P.planned_count(couple.id),
+        "plans": P.planned_count(couple.id), "proposals": P.proposals_for(user.id, couple.id),
         "lastLetter": P.letter_dict(last, user.id) if last else None,
     }
 
@@ -296,11 +296,12 @@ def send_letter(letter_id):
 def read_letter(letter_id):
     user = _me()
     letter, couple = _my_letter(letter_id, user)
-    if letter.author_id != user.id and letter.status == "sent" and letter.read_at is None:
+    first = letter.author_id != user.id and letter.status == "sent" and letter.read_at is None
+    if first:  # the envelope was still sealed: the page plays the opening once
         letter.read_at = _now()
         _clear_notifications(user.id, "couple_letter", letter.id)
         db.session.commit()
-    return ok({**P.letter_dict(letter, user.id, full=True), "coupleStatus": couple.status})
+    return ok({**P.letter_dict(letter, user.id, full=True), "coupleStatus": couple.status, "firstOpen": first})
 
 
 @bp.post("/letters/<int:letter_id>/hide")

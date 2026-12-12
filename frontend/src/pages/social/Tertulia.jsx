@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router'
-import { Bell, BookOpen, Feather, Gift, Mail, UserRound, Users } from 'lucide-react'
+import { Bell, BookHeart, BookOpen, Feather, Gift, Mail, UserRound, Users } from 'lucide-react'
 import { useSocial } from '../../store/useSocial'
 
 const TABS = [
@@ -8,6 +8,7 @@ const TABS = [
   { to: '/tertulia/obsequios', label: 'Obsequios', icon: Gift },
   { to: '/tertulia/escritos', label: 'Escritos', icon: Feather },
   { to: '/tertulia/libros', label: 'Libros', icon: BookOpen },
+  { to: '/tertulia/pareja', label: 'Nuestro Libro', icon: BookHeart },
   { to: '/tertulia/amigos', label: 'Amigos', icon: Users, badge: 'requests' },
   { to: '/tertulia/avisos', label: 'Avisos', icon: Bell, badge: 'notifications' },
   { to: '/tertulia/ficha', label: 'Tu ficha', icon: UserRound },

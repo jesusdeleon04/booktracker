@@ -142,6 +142,7 @@ def test_letter_lifecycle(c):
     assert data(c.get(BEA, "/api/social/notifications"))["items"][0]["kind"] == "couple_letter"
     assert data(c.get(BEA, "/api/pareja/state"))["summary"]["unreadLetters"] == 1
     read = data(c.get(BEA, f"/api/pareja/letters/{d['id']}"))
+    assert read["firstOpen"] is True and data(c.get(BEA, f"/api/pareja/letters/{d['id']}"))["firstOpen"] is False
     assert read["content"] == "Más claro." and read["stationery"] == "sepia" and read["dedication"] == "a quien me lee"
     assert data(c.get(BEA, "/api/pareja/state"))["summary"]["unreadLetters"] == 0
     assert data(c.get(ANA, f"/api/pareja/letters/{d['id']}"))["readAt"]  # the author sees it was opened
@@ -257,3 +258,29 @@ def test_other_account_deleted_keeps_my_copy(c, app):
     letters = data(c.get(ANA, "/api/pareja/letters"))
     assert [l["subject"] for l in letters] == ["Mía"] and letters[0]["authorName"] == "Bea Poeta"
     assert ana
+
+
+def test_proposals_wait_for_the_other_person(c):
+    couple(c)
+    p = data(c.post(ANA, "/api/pareja/plans", json={"title": "Paseo"}), 201)
+    data(c.patch(ANA, f"/api/pareja/plans/{p['id']}", json={"action": "propose"}))
+    assert data(c.get(BEA, "/api/pareja/state"))["summary"]["proposals"] == 1
+    assert data(c.get(ANA, "/api/pareja/state"))["summary"]["proposals"] == 0  # my own proposal waits for them
+    data(c.patch(BEA, f"/api/pareja/plans/{p['id']}", json={"action": "accept"}))
+    s = data(c.get(BEA, "/api/pareja/state"))["summary"]
+    assert s["proposals"] == 0 and s["plans"] == 1
+
+
+def test_the_dev_launcher_refuses_to_run_anywhere_real():
+    import importlib.util
+
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "dev_pareja.py")
+    spec = importlib.util.spec_from_file_location("dev_pareja", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.guard({}) is not None  # no flag
+    assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1"}) is None
+    assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "RENDER": "true"}) is not None
+    assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "K_SERVICE": "lectio"}) is not None
+    assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "BOOKTRACKER_AUTH": "supabase"}) is not None
+    assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "DATABASE_URL": "postgresql://u@h/d"}) is not None
