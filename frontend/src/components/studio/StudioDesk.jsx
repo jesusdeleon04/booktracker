@@ -44,8 +44,8 @@ function Spine({ s, hot }) {
   const { lines, fs } = s.fit || { lines: [s.label.toUpperCase()], fs: 9 }
   return (
     <g style={{ transform: `translate(${s.x}px, ${s.y - out}px)`, transition: EASE }} className={`desk-spine${s.active ? ' is-active' : ''}`}>
-      <rect width={s.w} height={s.h} rx="1.5" fill={s.color} />
-      <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-shade)" />
+      <rect width={s.w} height={s.h} rx="2.5" fill={s.color} filter="url(#desk-leather)" />
+      <rect width={s.w} height={s.h} rx="2.5" fill="url(#desk-spine-shade)" opacity=".7" />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-v)" />
       <rect width={s.w} height={s.h} rx="1.5" fill="#000" filter="url(#desk-grain)" opacity=".5" />
       <rect x="0.6" y="-2.6" width={s.w - 1.2} height="3" rx="1" fill="rgba(255,225,160,.35)" />
@@ -212,6 +212,21 @@ export function DeskLayer({ model, lit, hotId = null }) {
             <stop offset=".5" stopColor="#fff" stopOpacity="0" />
             <stop offset="1" stopColor="#000" stopOpacity=".16" />
           </linearGradient>
+          {/* cuero con relieve: la silueta del lomo, desenfocada, hace de mapa de alturas y la luz de la lámpara (arriba a la derecha) lo modela */}
+          <filter id="desk-leather" x="-4%" y="-2%" width="108%" height="104%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".85 .07" numOctaves="3" seed="3" result="grain" />
+            <feGaussianBlur in="SourceAlpha" stdDeviation="3.4" result="round" />
+            <feComposite in="round" in2="grain" operator="arithmetic" k1="0" k2="1" k3=".1" k4="0" result="h" />
+            <feDiffuseLighting in="h" surfaceScale="7" diffuseConstant="1.1" lightingColor="#ffdca8" result="lit">
+              <feDistantLight azimuth="315" elevation="46" />
+            </feDiffuseLighting>
+            <feComposite in="SourceGraphic" in2="lit" operator="arithmetic" k1="1.25" k2="0" k3="0" k4="0" result="shaded" />
+            <feSpecularLighting in="h" surfaceScale="7" specularConstant=".55" specularExponent="24" lightingColor="#fff1d0" result="spec">
+              <feDistantLight azimuth="315" elevation="46" />
+            </feSpecularLighting>
+            <feComposite in="spec" in2="SourceAlpha" operator="in" result="spec2" />
+            <feComposite in="shaded" in2="spec2" operator="arithmetic" k1="0" k2="1" k3=".5" k4="0" />
+          </filter>
           <filter id="desk-grain" x="0" y="0" width="100%" height="100%">
             <feTurbulence type="fractalNoise" baseFrequency=".9 .12" numOctaves="2" seed="7" result="n" />
             <feColorMatrix in="n" type="matrix" values="0 0 0 0 .15  0 0 0 0 .08  0 0 0 0 .03  0 0 0 .55 -.18" />
