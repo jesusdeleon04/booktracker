@@ -298,3 +298,39 @@ def test_asking_carries_the_inviters_own_words(c):
     data(c.post(BEA, "/api/pareja/invite/decline"))  # discreet: nothing reaches the inviter
     assert data(c.get(ANA, "/api/pareja/state"))["status"] == "none"
     assert "couple_decline" not in [n["kind"] for n in data(c.get(ANA, "/api/social/notifications"))["items"]]
+
+
+CARD = {"provider": "itunes", "id": "123", "title": "Canción de prueba", "artist": "Artista", "album": "Disco",
+        "artworkUrl": "https://is1-ssl.mzstatic.com/a/300x300bb.jpg", "previewUrl": "https://audio-ssl.itunes.apple.com/p.m4a",
+        "storeUrl": "https://music.apple.com/us/song/123"}
+
+
+def test_a_song_is_dedicated_from_the_catalog_with_the_authors_own_words(c, monkeypatch):
+    from services import pareja_music as M
+
+    monkeypatch.setattr(M.provider, "search", lambda term, limit=8: [CARD] if term == "prueba" else [])
+    monkeypatch.setattr(M.provider, "lookup", lambda tid: CARD if tid == "123" else None)
+    couple(c)
+    assert data(c.get(ANA, "/api/pareja/music/search?q=prueba"))[0]["id"] == "123"
+    assert data(c.get(ANA, "/api/pareja/music/search?q=x")) == []  # too short: no call
+    assert c.get(CARO, "/api/pareja/music/search?q=prueba").status_code == 404  # only a couple searches
+    obj = data(c.post(ANA, "/api/pareja/objects", json={"kind": "song", "musicId": "123", "body": "Para ti, por el viaje.",
+                                                         "title": "ignorado", "url": "https://evil.example/x"}), 201)
+    assert obj["title"] == "Canción de prueba" and obj["source"] == "Artista"  # catalog data, not what the browser sent
+    assert obj["body"] == "Para ti, por el viaje." and obj["url"] == CARD["storeUrl"]
+    assert obj["music"]["previewUrl"] == CARD["previewUrl"] and obj["music"]["artworkUrl"] == CARD["artworkUrl"]
+    assert c.post(ANA, "/api/pareja/objects", json={"kind": "song", "musicId": "999"}).status_code == 400
+    mine = data(c.get(BEA, "/api/pareja/objects?kind=song"))
+    assert [o["id"] for o in mine] == [obj["id"]]
+
+
+def test_the_catalog_only_stores_its_own_hosts():
+    from services import pareja_music as M
+
+    assert M._https("https://audio-ssl.itunes.apple.com/x.m4a") and M._https("https://is1-ssl.mzstatic.com/x.jpg")
+    assert M._https("http://itunes.apple.com/x") is None and M._https("https://evil.example/mzstatic.com") is None
+    assert M._https("https://notapple.com/x") is None and M._https("javascript:alert(1)") is None
+    card = M._card({"kind": "song", "trackId": 5, "trackName": "T", "artistName": "A", "artworkUrl100": "https://x.mzstatic.com/a/100x100bb.jpg",
+                    "previewUrl": "https://evil.example/p.m4a", "trackViewUrl": "https://music.apple.com/s"})
+    assert card["previewUrl"] is None and card["artworkUrl"].endswith("/300x300bb.jpg")
+    assert M._card({"kind": "podcast", "trackId": 1}) is None

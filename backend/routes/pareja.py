@@ -12,6 +12,7 @@ from flask import Blueprint, Response, abort, request
 from models import User, db
 from pareja_models import Couple, CoupleChapter, CoupleLetter, CoupleMedia, CoupleObject, CouplePlan
 from services import pareja as P
+from services import pareja_music as M
 from services import social as S
 from social_models import Notification
 
@@ -375,7 +376,16 @@ def create_object():
     title, body = P.short(data.get("title"), 200), (data.get("body") if isinstance(data.get("body"), str) else "").strip()[:20000]
     url = P.short(data.get("url"), 600)
     media_id = None
-    if kind in ("song", "video"):
+    card = None
+    if kind == "song" and data.get("musicId"):
+        try:
+            card = M.provider.lookup(str(data["musicId"]))
+        except M.MusicUnavailable:
+            return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
+        if not card:
+            return fail("Esa canción no está en el catálogo.")
+        title, url = card["title"], card["storeUrl"] or ""
+    elif kind in ("song", "video"):
         if not url.lower().startswith(("http://", "https://")):
             return fail("Pega el enlace completo (empieza por https://).")
         if not title:
@@ -391,11 +401,28 @@ def create_object():
         return fail("Escribe algo antes de guardarlo.")
     S.rate_limit(CoupleObject.query.filter_by(author_id=user.id), CoupleObject.created_at, "couple_object")
     obj = CoupleObject(couple_id=couple.id, author_id=user.id, author_name=_name(user), kind=kind, title=title, body=body,
-                       source=P.short(data.get("source"), 200) or None, url=url or None, media_id=media_id,
+                       source=(card["artist"] if card else P.short(data.get("source"), 200)) or None, url=url or None, media_id=media_id,
+                       music_provider=card["provider"] if card else None, music_id=card["id"] if card else None,
+                       artwork_url=card["artworkUrl"] if card else None, preview_url=card["previewUrl"] if card else None,
+                       store_url=card["storeUrl"] if card else None,
                        happened_on=P.clean_date(data.get("happenedOn")), chapter_id=_chapter_id(couple.id, data.get("chapterId")))
     db.session.add(obj)
     db.session.commit()
     return ok(P.object_dict(obj, user.id), 201)
+
+
+@bp.get("/music/search")
+def music_search():
+    """Songs from the catalog, to dedicate one. Only people in an open universe may search."""
+    user = _me()
+    P.my_book(user, need_active=True)
+    term = P.short(request.args.get("q"), 80)
+    if len(term) < 2:
+        return ok([])
+    try:
+        return ok(M.provider.search(term))
+    except M.MusicUnavailable:
+        return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
 
 
 @bp.get("/objects")

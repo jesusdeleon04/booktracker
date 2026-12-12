@@ -23,6 +23,7 @@ export const T = {
   libro: { cover: 'Nuestro Libro', open: 'Abrir', prev: 'Página anterior', next: 'Página siguiente', empty: 'El libro empieza en blanco. Cada carta enviada y cada pieza que guardéis será una página.', addPiece: 'Añadir una pieza', newChapter: 'Nuevo capítulo', chapterName: 'Nombre del capítulo', create: 'Crear', page: 'Página', of: 'de' },
   archivo: { title: 'El Archivo', add: 'Guardar una pieza', empty: 'Vuestras fotos, canciones, vídeos y fragmentos aparecerán aquí como piezas.', all: 'Todo' },
   lab: { title: 'El Laboratorio de Citas', add: 'Imaginar una cita', empty: 'El tablero empieza vacío: las ideas son vuestras.', cols: { idea: 'Ideas', proposed: 'Propuestas', planned: 'Por vivir', done: 'Vividas' }, propose: 'Proponer', accept: 'Aceptar', decline: 'Devolver a ideas', done: 'La vivimos', remember: 'Escribe cómo fue', withdraw: 'Retirar' },
+  music: { search: 'Busca una canción o un artista', pick: 'Elige la canción', dedication: 'Tu dedicatoria', link: 'Prefiero pegar un enlace', catalog: 'Buscar en el catálogo', none: 'Sin resultados', play: 'Escuchar 30 s', pause: 'Pausa', open: 'Abrir en Apple Music', change: 'Cambiar', down: 'El catálogo no responde ahora.' },
   piece: {
     kinds: { memory: 'Recuerdo', quote: 'Cita', milestone: 'Hito', photo: 'Foto', song: 'Canción', video: 'Vídeo' },
     title: 'Título', body: 'Texto', source: 'De quién / artista', url: 'Enlace', date: 'Fecha', chapter: 'Capítulo', save: 'Guardar', cancel: 'Cancelar', pickPhoto: 'Elegir foto', withdraw: 'Retirar',

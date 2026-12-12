@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ExternalLink, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ExternalLink, Pause, Play, Trash2 } from 'lucide-react'
 import { Dialog } from '../ui/Dialog'
 import { EnvelopeCard } from '../social/SocialBits'
 import { parejaApi } from '../../lib/pareja/api'
@@ -63,7 +63,8 @@ export function Piece({ obj, onOpen }) {
   } else if (obj.kind === 'song') {
     body = (
       <div className="piece-vinyl" aria-label={obj.title}>
-        <span className="label">{excerpt(obj.title, 28)}<br />{excerpt(obj.source, 20)}</span>
+        {obj.music?.artworkUrl ? <img src={obj.music.artworkUrl} alt="" referrerPolicy="no-referrer" className="h-[34%] w-[34%] rounded-full object-cover" />
+          : <span className="label">{excerpt(obj.title, 28)}<br />{excerpt(obj.source, 20)}</span>}
       </div>
     )
   } else if (obj.kind === 'milestone') {
@@ -101,6 +102,23 @@ export function Piece({ obj, onOpen }) {
   )
 }
 
+/** 30-second preview from the catalog. Stops when the dialog closes. */
+function Preview({ url }) {
+  const audio = useRef(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => () => audio.current?.pause(), [])
+  const toggle = () => {
+    if (!audio.current) {
+      audio.current = new Audio(url)
+      audio.current.onended = () => setPlaying(false)
+    }
+    if (playing) audio.current.pause()
+    else audio.current.play().catch(() => setPlaying(false))
+    setPlaying(!playing)
+  }
+  return <button type="button" className="btn btn-sm w-fit" onClick={toggle}>{playing ? <Pause size={14} /> : <Play size={14} />} {playing ? T.music.pause : T.music.play}</button>
+}
+
 /** The piece, whole. Its author may take it back. */
 export function PieceDialog({ obj, onClose, onWithdraw, readOnly }) {
   const src = usePhoto(obj?.photoUrl)
@@ -116,11 +134,13 @@ export function PieceDialog({ obj, onClose, onWithdraw, readOnly }) {
       {obj && (
         <div className="grid gap-3">
           {src && <img src={src} alt="" className="mx-auto max-h-[60dvh] rounded" />}
+          {obj.music?.artworkUrl && <img src={obj.music.artworkUrl} alt="" referrerPolicy="no-referrer" className="mx-auto h-40 w-40 rounded-full object-cover shadow-lg" />}
+          {obj.music?.previewUrl && <Preview url={obj.music.previewUrl} />}
           {obj.title && <p className="font-display text-2xl">{obj.title}</p>}
           {obj.body && <p className="leading-relaxed whitespace-pre-wrap">{obj.body}</p>}
           {obj.source && <p className="text-sm text-ink-2">{obj.source}</p>}
           {obj.url && (
-            <a href={obj.url} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-sm w-fit"><ExternalLink size={14} /> {obj.url.replace(/^https?:\/\//, '').slice(0, 48)}</a>
+            <a href={obj.url} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-sm w-fit"><ExternalLink size={14} /> {obj.music ? T.music.open : obj.url.replace(/^https?:\/\//, '').slice(0, 48)}</a>
           )}
           <p className="font-mono text-[11px] text-ink-3">{obj.authorName}{obj.happenedOn ? ` · ${dayLabel(obj.happenedOn)}` : ''}</p>
         </div>

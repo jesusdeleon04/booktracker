@@ -41,6 +41,7 @@ export const parejaApi = {
   createChapter: (title) => api.post('/pareja/chapters', { title }),
   renameChapter: (id, title) => api.patch(`/pareja/chapters/${id}`, { title }),
 
+  musicSearch: (q) => api.get('/pareja/music/search', { q }),
   objects: (kind) => api.get('/pareja/objects', kind ? { kind } : undefined),
   createObject: (body) => api.post('/pareja/objects', body),
   withdrawObject: (id) => api.del(`/pareja/objects/${id}`),

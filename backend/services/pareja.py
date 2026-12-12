@@ -127,7 +127,9 @@ def letter_dict(letter, me_id, full=False):
 def object_dict(obj, me_id):
     return {
         "id": obj.id, "kind": obj.kind, "title": obj.title, "body": obj.body, "source": obj.source or "", "url": obj.url or "",
-        "photoUrl": f"/api/pareja/media/{obj.media_id}" if obj.media_id else None, "chapterId": obj.chapter_id,
+        "photoUrl": f"/api/pareja/media/{obj.media_id}" if obj.media_id else None,
+        "music": {"provider": obj.music_provider, "id": obj.music_id, "artworkUrl": obj.artwork_url, "previewUrl": obj.preview_url,
+                  "storeUrl": obj.store_url} if obj.music_id else None, "chapterId": obj.chapter_id,
         "happenedOn": obj.happened_on, "createdAt": iso(obj.created_at), "authorName": obj.author_name,
         "mine": obj.author_id == me_id,
     }
