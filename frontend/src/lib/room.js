@@ -60,8 +60,8 @@ export function roomGroups(objects, groups = roomCopy.groups) {
 export const ROOM_SCENE = {
   img: ROOM_IMG,
   copy: roomCopy,
-  // dónde va la foto del usuario: el lienzo del retrato (coordenadas de la imagen)
-  photos: { portrait: { shape: 'rect', x: 1349, y: 134, w: 74, h: 127 } },
+  // dónde va la foto del usuario: el lienzo del retrato, que está en perspectiva (skew en grados) — coordenadas de la imagen
+  photos: { portrait: { shape: 'rect', x: 1349, y: 151, w: 73, h: 109, skew: -14 } },
 }
 
 /** Bounding box of a polygon, in image pixels. */

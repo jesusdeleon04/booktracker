@@ -96,6 +96,10 @@
   filter: sepia(0.28) saturate(0.9) contrast(0.96);
   transition: filter 0.25s;
 }
+.room-photo.is-old {
+  /* a printed portrait on old paper: grey-brown, a little faded */
+  filter: grayscale(0.85) sepia(0.5) contrast(0.88) brightness(0.95);
+}
 .room-photo.is-hot {
   filter: sepia(0.2) saturate(1) brightness(1.4);
 }

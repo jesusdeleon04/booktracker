@@ -48,7 +48,7 @@ function Photos({ scene, photo, hotId, objects }) {
         const cy = p.y + p.h / 2
         const clip = p.shape === 'ellipse' ? <ellipse cx={cx} cy={cy} rx={p.w / 2} ry={p.h / 2} /> : <rect x={p.x} y={p.y} width={p.w} height={p.h} rx="2" />
         return (
-          <g key={id} className={`room-photo${hotId === id ? ' is-hot' : ''}`}>
+          <g key={id} className={`room-photo${p.old ? ' is-old' : ''}${hotId === id ? ' is-hot' : ''}`} transform={p.skew ? `translate(${p.x} ${p.y}) skewY(${p.skew}) translate(${-p.x} ${-p.y})` : undefined}>
             <clipPath id={`room-photo-${id}`}>{clip}</clipPath>
             <image href={photo} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#room-photo-${id})`} referrerPolicy="no-referrer" />
             {/* soft edge so it sits in the painting like it belongs there */}
@@ -139,8 +139,8 @@ function Scene({ objects, scene, photo }) {
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
           <defs>
             <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
-              <stop offset="0.55" stopColor="#2b1b11" stopOpacity="0" />
-              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.45" />
+              <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
             </radialGradient>
             {hot && (
               <>
@@ -211,8 +211,8 @@ function Cards({ objects, scene, photo }) {
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} aria-hidden="true">
           <defs>
             <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
-              <stop offset="0.55" stopColor="#2b1b11" stopOpacity="0" />
-              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.45" />
+              <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
             </radialGradient>
           </defs>
           <Photos scene={scene} photo={photo} hotId={null} objects={objects} />

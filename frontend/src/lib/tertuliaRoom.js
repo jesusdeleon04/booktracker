@@ -19,7 +19,7 @@ export const OFFICE_SCENE = {
   copy: officeCopy,
   className: 'room-office',
   // la foto del usuario va en el óvalo del certificado
-  photos: { certificate: { shape: 'ellipse', x: 916, y: 268, w: 23, h: 35 } },
+  photos: { certificate: { shape: 'ellipse', x: 918.5, y: 270, w: 19.5, h: 31, old: true } },
 }
 
 /**
