@@ -270,3 +270,11 @@
     transition: none;
   }
 }
+
+/* placas de madera con filo de latón, como las de la imagen */
+.desk-plaque-t.is-wood {
+  fill: #f0dca4;
+}
+.desk-plaque-t.is-light.is-wood {
+  fill: rgba(0, 0, 0, 0.55);
+}
