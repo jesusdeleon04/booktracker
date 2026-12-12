@@ -86,12 +86,43 @@ export function activeBook({ books, writings, wanted = null }) {
   return last ? last.categoryId : (books[0]?.id ?? null)
 }
 
+/** El nombre tal como se lee en el lomo: sin guiones bajos (solo a la vista; el nombre guardado no se toca). */
+export function spineLabel(name) {
+  return String(name || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim() || 'Sin nombre'
+}
+
+const CH = 0.7 // ancho medio de una letra versal del lomo, en cuerpos de letra
+
+/**
+ * Cómo se escribe un nombre en un lomo de `w`×`h`: una línea con el cuerpo que quepa; si saldría muy pequeño,
+ * dos líneas partidas por el espacio más cercano al centro. Solo si ni así cabe se acorta con «…».
+ */
+export function fitSpineLabel(label, w, h) {
+  const text = spineLabel(label).toUpperCase()
+  const room = h - 36 // lo que queda entre los filetes de arriba y de abajo
+  const maxFs = Math.min(11, w * 0.4)
+  const one = Math.min(maxFs, room / (text.length * CH))
+  if (one >= 8.2) return { lines: [text], fs: round1(one) }
+  const spaces = [...text].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0)
+  if (spaces.length) {
+    const cut = spaces.reduce((b, i) => (Math.abs(i - text.length / 2) < Math.abs(b - text.length / 2) ? i : b))
+    const lines = [text.slice(0, cut), text.slice(cut + 1)]
+    const longest = Math.max(...lines.map((l) => l.length))
+    const two = Math.min(maxFs * 0.82, room / (longest * CH))
+    if (two >= 6.6 && w >= two * 2.5 + 4) return { lines, fs: round1(two) }
+  }
+  const fs = Math.max(6.6, one)
+  const cols = Math.max(3, Math.floor(room / (fs * CH)))
+  return { lines: [text.length > cols ? `${text.slice(0, cols - 1).trimEnd()}…` : text], fs: round1(fs) }
+}
+const round1 = (n) => Math.round(n * 10) / 10
+
 /** Los lomos sobre la repisa: ancho según el número de escritos, altura estable por libro; si no caben, un «+n». */
 export function layoutSpines(books, active) {
   const gap = 3
   const base = books.map((b) => {
     const h = hashId(b.id)
-    return { book: b, w: clamp(Math.round(27 + (b.count || 0) * 1.6), 27, 42), h: 112 + (h % 5) * 8 }
+    return { book: b, w: clamp(Math.round(27 + (b.count || 0) * 1.6), 27, 42), h: 124 + (h % 5) * 6 }
   })
   const avail = SHELF.w - 8
   const total = (items) => items.reduce((n, s) => n + s.w + gap, 0)
@@ -107,7 +138,8 @@ export function layoutSpines(books, active) {
     const shade = mix(s.book.color, '#2a190d', 0.4)
     const out = {
       id: s.book.id,
-      label: s.book.name || 'Sin nombre',
+      label: spineLabel(s.book.name),
+      fit: fitSpineLabel(s.book.name, s.w, s.h),
       count: s.book.count || 0,
       x,
       w: s.w,
@@ -150,7 +182,8 @@ function slotPoly(s) {
 function sheetOf(w, slot, to) {
   const cols = Math.floor((slot.w - 20) / 6.2)
   const title = (w.title || '').trim() || 'Sin título'
-  return { id: w.id, title, lines: wrapText(title, cols, 2), words: w.wordCount || 0, to, slot, poly: slotPoly(slot) }
+  const ecols = Math.floor((slot.w - 22) / 4.3)
+  return { id: w.id, title, lines: wrapText(title, cols, 2), excerpt: wrapText(w.excerpt || '', ecols, slot.h >= 70 ? 3 : 1), words: w.wordCount || 0, to, slot, poly: slotPoly(slot) }
 }
 
 /** La hoja que carga la máquina de escribir: el final de lo último escrito (o su comienzo, si no hay dónde se quedó). */
@@ -180,7 +213,7 @@ export function deskModel({ books, writings, resume = null, active = null, ready
   const sheets = mine.slice(0, SHEET_SLOTS.length).map((w, i) => sheetOf(w, SHEET_SLOTS[i], `/estudio/escrito/${w.id}`))
   if (ready && !mine.length) {
     // un libro vacío no deja la mesa vacía: una hoja en blanco que lo empieza
-    sheets.push({ id: 'blank', title: deskCopy.blankSheet, lines: [deskCopy.blankSheet], words: 0, to: newTo, slot: SHEET_SLOTS[0], poly: slotPoly(SHEET_SLOTS[0]), blank: true })
+    sheets.push({ id: 'blank', title: deskCopy.blankSheet, lines: [deskCopy.blankSheet], excerpt: [], words: 0, to: newTo, slot: SHEET_SLOTS[0], poly: slotPoly(SHEET_SLOTS[0]), blank: true })
   }
   return {
     ready,
