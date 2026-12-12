@@ -119,16 +119,16 @@ const round1 = (n) => Math.round(n * 10) / 10
 
 /** Los lomos sobre la repisa: ancho según el número de escritos, altura estable por libro; si no caben, un «+n». */
 export function layoutSpines(books, active) {
-  const gap = 3
+  const gap = 1.5
   const base = books.map((b) => {
     const h = hashId(b.id)
-    return { book: b, w: clamp(Math.round(27 + (b.count || 0) * 1.6), 27, 42), h: 124 + (h % 5) * 6 }
+    return { book: b, w: clamp(Math.round(31 + (b.count || 0) * 1.6), 31, 50), h: 118 + (h % 7) * 5 }
   })
   const avail = SHELF.w - 8
   const total = (items) => items.reduce((n, s) => n + s.w + gap, 0)
   let list = base
   // primero se estrechan un poco; si aun así no caben, se quitan los últimos y se avisa con un «+n» (que también ocupa su sitio)
-  if (total(list) > avail) list = list.map((s) => ({ ...s, w: Math.max(18, Math.round(s.w * 0.62)) }))
+  if (total(list) > avail) list = list.map((s) => ({ ...s, w: Math.max(20, Math.round(s.w * 0.64)) }))
   if (total(list) > avail) {
     while (list.length > 1 && total(list) + 27 > avail) list = list.slice(0, -1)
   }
@@ -160,10 +160,10 @@ export function layoutSpines(books, active) {
 
 /** Dónde caen las hojas sueltas sobre la carpeta de cuero (centro, giro y tamaño en la imagen). La primera hoja es la más reciente y va delante. */
 const SHEET_SLOTS = [
-  { cx: 300, cy: 528, rot: -6, w: 150, h: 90 },
-  { cx: 448, cy: 504, rot: 3, w: 130, h: 78 },
-  { cx: 188, cy: 535, rot: -11, w: 118, h: 78 },
-  { cx: 365, cy: 488, rot: -2, w: 96, h: 58 },
+  { cx: 300, cy: 530, rot: -6, w: 168, h: 100 },
+  { cx: 450, cy: 506, rot: 3, w: 146, h: 88 },
+  { cx: 184, cy: 536, rot: -11, w: 130, h: 86 },
+  { cx: 368, cy: 486, rot: -2, w: 108, h: 62 },
 ]
 
 /** El contorno de una hoja girada, para la zona activa. */
@@ -180,10 +180,10 @@ function slotPoly(s) {
 
 /** Lo que se ve en una hoja: el título (dos líneas como mucho). */
 function sheetOf(w, slot, to) {
-  const cols = Math.floor((slot.w - 20) / 6.2)
+  const cols = Math.floor((slot.w - 20) / 6.6)
   const title = (w.title || '').trim() || 'Sin título'
-  const ecols = Math.floor((slot.w - 22) / 4.3)
-  return { id: w.id, title, lines: wrapText(title, cols, 2), excerpt: wrapText(w.excerpt || '', ecols, slot.h >= 70 ? 3 : 1), words: w.wordCount || 0, to, slot, poly: slotPoly(slot) }
+  const ecols = Math.floor((slot.w - 22) / 5)
+  return { id: w.id, title, lines: wrapText(title, cols, 2), excerpt: wrapText(w.excerpt || '', ecols, slot.h >= 84 ? 4 : slot.h >= 70 ? 3 : 1), words: w.wordCount || 0, to, slot, poly: slotPoly(slot) }
 }
 
 /** La hoja que carga la máquina de escribir: el final de lo último escrito (o su comienzo, si no hay dónde se quedó). */

@@ -20,8 +20,8 @@
 }
 .desk-sheet-x {
   font-family: var(--font-mono);
-  font-size: 6.4px;
-  fill: rgba(59, 42, 24, 0.62);
+  font-size: 7.4px;
+  fill: rgba(48, 33, 18, 0.78);
 }
 .desk-spine-t {
   font-family: var(--font-display);
@@ -40,7 +40,7 @@
   fill: #3b2a18;
 }
 .desk-sheet-t {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 .desk-sheet-t.is-blank {

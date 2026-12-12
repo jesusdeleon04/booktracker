@@ -46,6 +46,7 @@ function Spine({ s, hot }) {
       <rect width={s.w} height={s.h} rx="1.5" fill={s.color} />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-shade)" />
       <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-v)" />
+      <rect width={s.w} height={s.h} rx="1.5" fill="#000" filter="url(#desk-grain)" opacity=".5" />
       <rect x="0.6" y="-2.6" width={s.w - 1.2} height="3" rx="1" fill="rgba(255,225,160,.35)" />
       <rect x={s.w - 1.2} y="1" width="1.2" height={s.h - 2} fill="rgba(0,0,0,.45)" />
       {/* filetes dorados y nervios (los resaltes del cuero) */}
@@ -180,8 +181,8 @@ export function DeskLayer({ model, lit, hotId = null }) {
             <stop offset="1" stopColor="#e0cfa9" />
           </linearGradient>
           <linearGradient id="desk-brass" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#d9b36a" />
-            <stop offset="1" stopColor="#8d6a2f" />
+            <stop offset="0" stopColor="#cfae66" />
+            <stop offset="1" stopColor="#a08040" />
           </linearGradient>
           <linearGradient id="desk-leather" x1="0" x2="1" y1="0" y2="0">
             <stop offset="0" stopColor="#3f2312" />
@@ -198,10 +199,15 @@ export function DeskLayer({ model, lit, hotId = null }) {
             <stop offset="1" stopColor="#7a5a2e" stopOpacity=".26" />
           </linearGradient>
           <linearGradient id="desk-brass-sheen" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#fff" stopOpacity=".28" />
-            <stop offset=".45" stopColor="#fff" stopOpacity="0" />
-            <stop offset="1" stopColor="#000" stopOpacity=".28" />
+            <stop offset="0" stopColor="#fff" stopOpacity=".16" />
+            <stop offset=".5" stopColor="#fff" stopOpacity="0" />
+            <stop offset="1" stopColor="#000" stopOpacity=".16" />
           </linearGradient>
+          <filter id="desk-grain" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency=".9 .12" numOctaves="2" seed="7" result="n" />
+            <feColorMatrix in="n" type="matrix" values="0 0 0 0 .15  0 0 0 0 .08  0 0 0 0 .03  0 0 0 .55 -.18" />
+            <feComposite in2="SourceGraphic" operator="in" />
+          </filter>
           <filter id="desk-plaque-shadow" x="-10%" y="-20%" width="125%" height="170%">
             <feDropShadow dx="1" dy="2.6" stdDeviation="1.8" floodColor="#140a03" floodOpacity=".75" />
           </filter>
