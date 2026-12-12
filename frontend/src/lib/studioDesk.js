@@ -119,7 +119,7 @@ const round1 = (n) => Math.round(n * 10) / 10
 
 /** Los lomos sobre la repisa: ancho según el número de escritos, altura estable por libro; si no caben, un «+n». */
 export function layoutSpines(books, active) {
-  const gap = 1.5
+  const gap = 3
   const base = books.map((b) => {
     const h = hashId(b.id)
     return { book: b, w: clamp(Math.round(30 + (b.count || 0) * 1.4) + (h % 11), 30, 52), h: 126 + (h % 6) * 5 }
@@ -160,37 +160,41 @@ export function layoutSpines(books, active) {
 }
 
 /** Dónde caen las hojas sueltas sobre la carpeta de cuero (centro, giro y tamaño en la imagen). La primera hoja es la más reciente y va delante. */
-const SHEET_SLOTS = [
-  { cx: 300, cy: 528, rot: -2, w: 160, h: 96 },
-  { cx: 452, cy: 504, rot: 3, w: 140, h: 84 },
-  { cx: 180, cy: 538, rot: -4, w: 126, h: 82 },
-  { cx: 370, cy: 486, rot: 1, w: 104, h: 60 },
-]
-
 /**
- * El plano de la mesa bajo cada hoja, medido sobre las hojas que traía la imagen: los bordes largos suben hacia la
- * derecha (-9° a la izquierda, -5° a la derecha) y los cortos se inclinan hacia delante (30° a la izquierda, 21° a la
- * derecha), achatados por la distancia. Devuelve la matriz SVG (a b c d e f) de ese plano en el centro de la hoja.
+ * Las hojas caen exactamente donde la imagen ya tenía papeles sobre la carpeta: cada hueco es el contorno de uno
+ * de esos papeles (esquinas TL, TR, BR, BL en la imagen, con 3 px de margen), así una hoja real lo tapa entero y
+ * no hace falta borrar ni repintar la mesa. La primera es la de delante. `w`×`h` es el tamaño de la hoja «plana»
+ * en la que se escribe el texto antes de llevarla a la mesa.
  */
-export function sheetPlane(slot) {
-  const t = Math.min(1, Math.max(0, (slot.cx - 180) / 300))
-  const a = ((-9 + t * 4) * Math.PI) / 180
-  const sh = ((30 - t * 9) * Math.PI) / 180
-  const fore = 0.86
-  return [Math.cos(a), Math.sin(a), Math.sin(sh) * fore, Math.cos(sh) * fore, slot.cx, slot.cy]
+const SHEET_SLOTS = [
+  { quad: [[195, 507], [304, 497], [383, 546], [262, 574]], w: 150, h: 112 },
+  { quad: [[372, 477], [474, 468], [518, 517], [401, 535]], w: 140, h: 92 },
+  { quad: [[302, 484], [402, 469], [418, 524], [333, 533]], w: 130, h: 84 },
+  { quad: [[139, 520], [252, 494], [262, 562], [183, 568]], w: 130, h: 92 },
+].map(grow)
+
+function grow(slot, px = 3) {
+  const cx = slot.quad.reduce((n, p) => n + p[0], 0) / 4
+  const cy = slot.quad.reduce((n, p) => n + p[1], 0) / 4
+  const quad = slot.quad.map(([x, y]) => {
+    const d = Math.hypot(x - cx, y - cy) || 1
+    return [Math.round(x + ((x - cx) / d) * px), Math.round(y + ((y - cy) / d) * px)]
+  })
+  return { ...slot, quad, cx, cy }
 }
 
-/** El contorno de una hoja apoyada en la mesa, para la zona activa (el mismo plano y el mismo giro que el dibujo). */
+/**
+ * La matriz SVG (a b c d e f) que lleva la hoja plana (0..w, 0..h) a su sitio en la mesa: el borde de arriba
+ * sigue TL→TR y el de la izquierda TL→BL. El papel se dibuja con el contorno exacto (en perspectiva); el texto,
+ * que va con margen, usa esta aproximación afín.
+ */
+export function sheetPlane(slot) {
+  const [tl, tr, , bl] = slot.quad
+  return [(tr[0] - tl[0]) / slot.w, (tr[1] - tl[1]) / slot.w, (bl[0] - tl[0]) / slot.h, (bl[1] - tl[1]) / slot.h, tl[0], tl[1]]
+}
+
 function slotPoly(s) {
-  const [a, b, c, d, e, f] = sheetPlane(s)
-  const r = (s.rot * Math.PI) / 180
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
-    const px = (sx * s.w) / 2
-    const py = (sy * s.h) / 2
-    const x = px * Math.cos(r) - py * Math.sin(r)
-    const y = px * Math.sin(r) + py * Math.cos(r)
-    return [Math.round(a * x + c * y + e), Math.round(b * x + d * y + f)]
-  })
+  return s.quad.map((p) => [...p])
 }
 
 /** Lo que se ve en una hoja: el título (dos líneas como mucho). */
