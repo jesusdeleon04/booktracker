@@ -161,21 +161,35 @@ export function layoutSpines(books, active) {
 
 /** Dónde caen las hojas sueltas sobre la carpeta de cuero (centro, giro y tamaño en la imagen). La primera hoja es la más reciente y va delante. */
 const SHEET_SLOTS = [
-  { cx: 300, cy: 530, rot: -6, w: 168, h: 100 },
-  { cx: 450, cy: 506, rot: 3, w: 146, h: 88 },
-  { cx: 184, cy: 536, rot: -11, w: 130, h: 86 },
-  { cx: 368, cy: 486, rot: -2, w: 108, h: 62 },
+  { cx: 300, cy: 528, rot: -2, w: 160, h: 96 },
+  { cx: 452, cy: 504, rot: 3, w: 140, h: 84 },
+  { cx: 180, cy: 538, rot: -4, w: 126, h: 82 },
+  { cx: 370, cy: 486, rot: 1, w: 104, h: 60 },
 ]
 
-/** El contorno de una hoja girada, para la zona activa. */
+/**
+ * El plano de la mesa bajo cada hoja, medido sobre las hojas que traía la imagen: los bordes largos suben hacia la
+ * derecha (-9° a la izquierda, -5° a la derecha) y los cortos se inclinan hacia delante (30° a la izquierda, 21° a la
+ * derecha), achatados por la distancia. Devuelve la matriz SVG (a b c d e f) de ese plano en el centro de la hoja.
+ */
+export function sheetPlane(slot) {
+  const t = Math.min(1, Math.max(0, (slot.cx - 180) / 300))
+  const a = ((-9 + t * 4) * Math.PI) / 180
+  const sh = ((30 - t * 9) * Math.PI) / 180
+  const fore = 0.86
+  return [Math.cos(a), Math.sin(a), Math.sin(sh) * fore, Math.cos(sh) * fore, slot.cx, slot.cy]
+}
+
+/** El contorno de una hoja apoyada en la mesa, para la zona activa (el mismo plano y el mismo giro que el dibujo). */
 function slotPoly(s) {
+  const [a, b, c, d, e, f] = sheetPlane(s)
   const r = (s.rot * Math.PI) / 180
-  const sk = Math.tan((-9 * Math.PI) / 180)
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
     const px = (sx * s.w) / 2
-    const py = (sy * s.h * 0.8) / 2
-    const x = px + sk * py
-    return [Math.round(s.cx + x * Math.cos(r) - py * Math.sin(r)), Math.round(s.cy + x * Math.sin(r) + py * Math.cos(r))]
+    const py = (sy * s.h) / 2
+    const x = px * Math.cos(r) - py * Math.sin(r)
+    const y = px * Math.sin(r) + py * Math.cos(r)
+    return [Math.round(a * x + c * y + e), Math.round(b * x + d * y + f)]
   })
 }
 
