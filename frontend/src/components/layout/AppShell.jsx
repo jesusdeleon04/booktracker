@@ -16,7 +16,7 @@ const NAV = [
   { to: '/', label: 'Inicio', icon: House, end: true },
   { to: '/descubrir', label: 'Descubrir', icon: Compass },
   { to: '/lectores', label: 'Lectores', icon: Users, social: true, space: true },
-  { to: '/tertulia/feed', label: 'Tertulia', icon: Mail, social: true, space: true, match: '/tertulia' },
+  { to: '/tertulia', label: 'Tertulia', icon: Mail, social: true, space: true, match: '/tertulia' },
   { to: '/biblioteca', label: 'Biblioteca', mine: 'Mi biblioteca', icon: Library },
   { to: '/poesia', label: 'Poesía', icon: MoonStar },
   { to: '/estudio', label: 'Estudio', icon: Feather },

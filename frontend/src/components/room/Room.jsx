@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ROOM_IMG, polyBox, roomCopy, roomGroups, sparkPoints, thumbStyle } from '../../lib/room'
+import { ROOM_SCENE, polyBox, roomGroups, sparkPoints, thumbStyle } from '../../lib/room'
 import './room.css'
 
 const WIDE = '(min-width: 720px)'
@@ -51,7 +51,8 @@ function Spot({ obj, hot, down, onHot, onDown }) {
 }
 
 /** Desktop: the picture, with the objects as zones. The pointed object rises, brightens and shows its plaque. */
-function Scene({ objects }) {
+function Scene({ objects, scene }) {
+  const { img: ROOM_IMG, copy: roomCopy } = scene
   const [hotId, setHot] = useState(null)
   const [down, setDown] = useState(false)
   const ref = useRef(null)
@@ -152,7 +153,8 @@ function Scene({ objects }) {
 }
 
 /** Mobile: the room as a small picture, then big cards cropped from it, with every label always visible. */
-function Cards({ objects }) {
+function Cards({ objects, scene }) {
+  const { img: ROOM_IMG, copy: roomCopy } = scene
   return (
     <>
       <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden="true">
@@ -160,13 +162,13 @@ function Cards({ objects }) {
         <div className="room-light" />
       </div>
       <nav className="room-list" aria-label={roomCopy.sceneLabel}>
-        {roomGroups(objects).map((g) => (
+        {roomGroups(objects, roomCopy.groups).map((g) => (
           <section key={g.key} aria-label={g.title} className="room-group">
             <p className="kicker room-group-title">{g.title}</p>
             <div className="room-grid">
               {g.items.map((o, i) => (
                 <Link key={o.id} to={o.to} className="room-card" style={{ '--i': i }} aria-describedby={`room-hint-${o.id}`}>
-                  <span className="room-thumb" style={thumbStyle(o.poly)} aria-hidden="true" />
+                  <span className="room-thumb" style={thumbStyle(o.poly, ROOM_IMG)} aria-hidden="true" />
                   <span className="room-plaque">{o.label}</span>
                   <span className="room-hint" id={`room-hint-${o.id}`}>
                     {o.hint}
@@ -181,10 +183,12 @@ function Cards({ objects }) {
   )
 }
 
-export default function Room({ objects }) {
+/** `scene` cambia la imagen y los textos: el estudio de inicio y la oficina de correos de la Tertulia comparten todo lo demás. */
+export default function Room({ objects, scene = ROOM_SCENE }) {
   const wide = useWide()
+  const roomCopy = scene.copy
   return (
-    <div className="room">
+    <div className={`room${scene.className ? ` ${scene.className}` : ''}`}>
       <header className="room-head">
         <p className="kicker">{roomCopy.kicker}</p>
         <h1 className="font-display room-title">
@@ -192,7 +196,7 @@ export default function Room({ objects }) {
         </h1>
         <p className="room-sub">{roomCopy.sub}</p>
       </header>
-      {wide ? <Scene objects={objects} /> : <Cards objects={objects} />}
+      {wide ? <Scene objects={objects} scene={scene} /> : <Cards objects={objects} scene={scene} />}
     </div>
   )
 }

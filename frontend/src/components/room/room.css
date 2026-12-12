@@ -230,6 +230,18 @@
   color: #f0d98e;
   background: linear-gradient(180deg, #5a3720, #2e1a0d);
   border: 1.5px solid var(--room-brass);
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* narrow screens: a long plaque («Correspondencia») must fit inside its card */
+@media (max-width: 480px) {
+  .room-plaque {
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    letter-spacing: 0.03em;
+  }
 }
 .room-hint {
   padding: 0 4px;

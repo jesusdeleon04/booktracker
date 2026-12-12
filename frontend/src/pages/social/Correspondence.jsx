@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { motion } from 'motion/react'
 import { Feather, RefreshCw } from 'lucide-react'
@@ -50,7 +50,7 @@ export default function Correspondence() {
     refreshSummary()
   }, [load, refreshSummary])
 
-  const write = async () => {
+  const write = useCallback(async () => {
     setStarting(true)
     try {
       await startLetter(navigate)
@@ -58,7 +58,17 @@ export default function Correspondence() {
       toast(err.message, { tone: 'error' })
       setStarting(false)
     }
-  }
+  }, [navigate, toast])
+  // The post office's tray opens this page with ?escribir=1: start the letter once and drop the flag from the address.
+  const asked = useRef(false)
+  useEffect(() => {
+    if (params.get('escribir') !== '1' || asked.current) return
+    asked.current = true
+    const next = new URLSearchParams(params)
+    next.delete('escribir')
+    setParams(next, { replace: true })
+    write()
+  }, [params, setParams, write])
   const set = (patch) => {
     const next = new URLSearchParams(params)
     Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)))

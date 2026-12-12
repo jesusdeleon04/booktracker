@@ -255,6 +255,6 @@ export function noticeText(n) {
     case 'poem_reply':
       return { who, text: 'respondió al poema que le enviaste.', to: '/tertulia/obsequios?caja=enviados' }
     default:
-      return { who, text: 'tiene algo para ti.', to: '/tertulia' }
+      return { who, text: 'tiene algo para ti.', to: '/tertulia/correspondencia' }
   }
 }

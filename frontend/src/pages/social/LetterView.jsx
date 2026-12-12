@@ -182,7 +182,7 @@ export default function LetterView() {
     try {
       await lettersApi.hide(letter.id)
       toast(letter.role === 'recipient' ? 'Carta quitada de tu correspondencia.' : 'Carta quitada de tus enviadas.', { tone: 'success' })
-      navigate(letter.role === 'recipient' ? '/tertulia' : '/tertulia?caja=enviadas')
+      navigate(letter.role === 'recipient' ? '/tertulia/correspondencia' : '/tertulia/correspondencia?caja=enviadas')
     } catch (err) {
       toast(err.message, { tone: 'error' })
     }
@@ -201,7 +201,7 @@ export default function LetterView() {
     <div className="min-h-dvh pb-24">
       <header className="sticky top-0 z-20 border-b border-line bg-bg/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-3 sm:px-6">
-          <Link to={letter?.role === 'sender' ? '/tertulia?caja=enviadas' : '/tertulia'} className="btn btn-ghost btn-sm">
+          <Link to={letter?.role === 'sender' ? '/tertulia/correspondencia?caja=enviadas' : '/tertulia/correspondencia'} className="btn btn-ghost btn-sm">
             <ArrowLeft size={16} /> Correspondencia
           </Link>
           {letter && opened && (
@@ -233,7 +233,7 @@ export default function LetterView() {
         <div className="mx-auto max-w-md px-4 py-24 text-center">
           <p className="font-display text-2xl">Esta carta no está aquí</p>
           <p className="mt-2 text-ink-2">{state.code === 404 ? 'No existe, la quitaste de tu correspondencia o no fue escrita para ti.' : state.error}</p>
-          <Link to="/tertulia" className="btn mt-6">
+          <Link to="/tertulia/correspondencia" className="btn mt-6">
             Volver a la correspondencia
           </Link>
         </div>

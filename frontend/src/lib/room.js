@@ -50,11 +50,14 @@ export function roomObjects({ social = false, atlasBookId = null } = {}) {
 }
 
 /** Mobile blocks, in reading order, without the empty ones. */
-export function roomGroups(objects) {
-  return Object.keys(roomCopy.groups)
-    .map((key) => ({ key, title: roomCopy.groups[key], items: objects.filter((o) => o.group === key) }))
+export function roomGroups(objects, groups = roomCopy.groups) {
+  return Object.keys(groups)
+    .map((key) => ({ key, title: groups[key], items: objects.filter((o) => o.group === key) }))
     .filter((g) => g.items.length)
 }
+
+/** La escena del estudio: imagen, textos y grupos de móvil (la Tertulia tiene la suya, en tertuliaRoom.js). */
+export const ROOM_SCENE = { img: ROOM_IMG, copy: roomCopy }
 
 /** Bounding box of a polygon, in image pixels. */
 export function polyBox(poly) {
@@ -66,19 +69,19 @@ export function polyBox(poly) {
 }
 
 /** A 4:3 window of the picture around an object (clamped), as CSS for a thumbnail card. */
-export function thumbStyle(poly) {
+export function thumbStyle(poly, img = ROOM_IMG) {
   const b = polyBox(poly)
-  const w = Math.min(ROOM_IMG.w, Math.max(b.w, (b.h * 4) / 3) * 1.15)
+  const w = Math.min(img.w, Math.max(b.w, (b.h * 4) / 3) * 1.15)
   const h = (w * 3) / 4
   const cx = b.x + b.w / 2
   const cy = b.y + b.h / 2
-  const x = Math.min(Math.max(cx - w / 2, 0), ROOM_IMG.w - w)
-  const y = Math.min(Math.max(cy - h / 2, 0), ROOM_IMG.h - h)
-  const px = ROOM_IMG.w - w ? (x / (ROOM_IMG.w - w)) * 100 : 0
-  const py = ROOM_IMG.h - h ? (y / (ROOM_IMG.h - h)) * 100 : 0
+  const x = Math.min(Math.max(cx - w / 2, 0), img.w - w)
+  const y = Math.min(Math.max(cy - h / 2, 0), img.h - h)
+  const px = img.w - w ? (x / (img.w - w)) * 100 : 0
+  const py = img.h - h ? (y / (img.h - h)) * 100 : 0
   return {
-    backgroundImage: `url(${ROOM_IMG.src})`,
-    backgroundSize: `${((ROOM_IMG.w / w) * 100).toFixed(1)}% auto`,
+    backgroundImage: `url(${img.src})`,
+    backgroundSize: `${((img.w / w) * 100).toFixed(1)}% auto`,
     backgroundPosition: `${px.toFixed(1)}% ${py.toFixed(1)}%`,
   }
 }
