@@ -16,6 +16,7 @@ import Library from './pages/Library'
 import BookDetail from './pages/BookDetail'
 import NotFound from './pages/NotFound'
 import CommandPalette from './components/search/CommandPalette'
+import './lib/pareja/devLogin' // local-only: two simulated accounts to try Nuestro Libro (inert elsewhere)
 
 /** The book's own screens live outside AppShell; they still get the palette (Bloque 3: «Anotar en el Atlas…», Alt+Intro). */
 function WithPalette({ children }) {
@@ -66,6 +67,7 @@ const WritingView = lazy(() => import('./pages/social/WritingView'))
 const Notices = lazy(() => import('./pages/social/Notices'))
 const MyCard = lazy(() => import('./pages/social/MyCard'))
 const PersonPage = lazy(() => import('./pages/social/PersonPage'))
+const Pareja = lazy(() => import('./pages/pareja/Pareja'))
 
 function Splash({ error, onRetry }) {
   return (
@@ -168,6 +170,7 @@ export default function App() {
         <Route path="/estudio/libro/:bookId/atlas/:vista?" element={<WithPalette><StudioAtlas /></WithPalette>} />
         <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
+        {cfg.authRequired && <Route path="/tertulia/pareja/*" element={<Pareja />} />}
         <Route element={<AppShell />}>
           <Route index element={<RoomPage />} />
           <Route path="lectura" element={<Home />} />

@@ -1,0 +1,136 @@
+/* Nuestro Libro · el universo celeste de la pareja.
+   Todo vive bajo .pareja-root: nada del resto de la app cambia.
+   Cielo de tinta (como el Atlas), ámbar para lo que se puede tocar, violeta para lo que viene de lejos.
+   En 1280 la navegación es un carril de 88 px con cinco estrellas; en 375 es un dock de cinco puntos con la Carta en el centro. */
+.pareja-root {
+  --bg: #080a14;
+  --surface: rgba(16, 18, 34, 0.78);
+  --surface-2: rgba(26, 28, 50, 0.82);
+  --surface-3: rgba(38, 40, 68, 0.85);
+  --line: rgba(236, 232, 220, 0.14);
+  --line-strong: rgba(236, 232, 220, 0.3);
+  --text: #ece8dc;
+  --text-2: #bcb9cc;
+  --text-3: #8884a0;
+  --accent: #e0b25a;
+  --accent-2: #f0c877;
+  --accent-ink: #1a1206;
+  --accent-soft: rgba(224, 178, 90, 0.14);
+  --dusk: #aa9df7;
+  --dusk-soft: rgba(155, 140, 240, 0.16);
+  --violet: #9b8cf0;
+  --rail: 88px;
+  --dock: 68px;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  color-scheme: dark;
+}
+.pareja-root :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ── the sky ── */
+.pareja-sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #080a14; }
+.pareja-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pareja-nebula {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 78% 12%, rgba(120, 100, 220, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 12% 88%, rgba(224, 178, 90, 0.1), transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 110%, rgba(60, 60, 140, 0.25), transparent 70%);
+}
+.pareja-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.6)); }
+
+/* ── layout ── */
+.pareja-main { min-height: 100dvh; padding: 0 0 calc(var(--dock) + env(safe-area-inset-bottom) + 28px); }
+@media (min-width: 768px) { .pareja-main { padding: 0 0 56px var(--rail); } }
+.pareja-wrap { width: 100%; max-width: 72rem; margin: 0 auto; padding: 20px 16px 0; }
+@media (min-width: 768px) { .pareja-wrap { padding: 36px 40px 0; } }
+.pareja-top {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px;
+  background: linear-gradient(to bottom, rgba(8, 10, 20, 0.92), rgba(8, 10, 20, 0.6)); backdrop-filter: blur(8px);
+}
+@media (min-width: 768px) { .pareja-top { display: none; } }
+.pareja-kicker { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); }
+.pareja-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; letter-spacing: -0.01em; line-height: 1.05; }
+.pareja-glass { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(10px); }
+
+/* ── constellation rail (desktop) ── */
+.pareja-rail { display: none; }
+@media (min-width: 768px) {
+  .pareja-rail {
+    position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--rail); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 0; background: linear-gradient(to right, rgba(8, 10, 20, 0.7), transparent);
+  }
+  .pareja-exit { position: absolute; top: 18px; left: 0; right: 0; display: flex; justify-content: center; }
+  .pareja-line { position: absolute; top: 18%; bottom: 18%; left: 50%; width: 1px; background: linear-gradient(to bottom, transparent, rgba(236, 232, 220, 0.28), rgba(155, 140, 240, 0.4), transparent); }
+}
+.pareja-star { position: relative; display: grid; justify-items: center; gap: 5px; padding: 14px 6px; color: var(--text-3); transition: color 0.25s; text-decoration: none; background: none; border: 0; }
+.pareja-star .glyph { width: 26px; height: 26px; display: block; transition: transform 0.35s, filter 0.35s; }
+.pareja-star .name { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; }
+.pareja-star:hover { color: var(--text); }
+.pareja-star:hover .glyph { transform: scale(1.12) rotate(12deg); filter: drop-shadow(0 0 6px rgba(224, 178, 90, 0.7)); }
+.pareja-star[aria-current='page'] { color: var(--accent); }
+.pareja-star[aria-current='page'] .glyph { filter: drop-shadow(0 0 9px rgba(224, 178, 90, 0.85)); transform: scale(1.18); }
+.pareja-star .badge { position: absolute; top: 8px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 600 10px/16px 'Courier Prime', monospace; text-align: center; }
+.pareja-star-carta .glyph { width: 34px; height: 34px; }
+
+/* ── dock (phone) ── */
+.pareja-dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: calc(var(--dock) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+  background: linear-gradient(to top, rgba(8, 10, 20, 0.96), rgba(8, 10, 20, 0.8)); border-top: 1px solid var(--line); backdrop-filter: blur(10px);
+}
+@media (min-width: 768px) { .pareja-dock { display: none; } }
+.pareja-dock .pareja-star { padding: 10px 2px 9px; }
+.pareja-dock .pareja-star .glyph { width: 22px; height: 22px; }
+.pareja-dock .pareja-star-carta { transform: translateY(-14px); }
+.pareja-dock .pareja-star-carta .glyph { width: 34px; height: 34px; }
+.pareja-dock .pareja-star-carta::before { content: ''; position: absolute; top: 2px; left: 50%; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; background: radial-gradient(circle, rgba(224, 178, 90, 0.2), transparent 70%); pointer-events: none; }
+
+/* ── tactile pieces ── */
+.pareja-piece { position: relative; transition: transform 0.35s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.35s; transform: rotate(var(--tilt, 0deg)); text-align: left; cursor: pointer; display: block; width: 100%; }
+.pareja-piece:hover, .pareja-piece:focus-visible { transform: rotate(0deg) translateY(-6px); z-index: 5; }
+.pareja-piece .pin { position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4d89a, #b07a22); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6); }
+.piece-polaroid { background: #f1ece0; color: #2a1e15; padding: 10px 10px 34px; box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.85); }
+.piece-polaroid img, .piece-polaroid .blank { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #cfc6b3; }
+.piece-polaroid figcaption { position: absolute; left: 12px; right: 12px; bottom: 8px; font-family: 'Caveat', 'Segoe Script', cursive; font-size: 1.15rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.piece-note { background: linear-gradient(180deg, #f3e9d2, #e8dcbf); color: #2a1e15; padding: 18px 16px 16px; box-shadow: 0 14px 26px -12px rgba(0, 0, 0, 0.85); border-radius: 2px; }
+.piece-slip { background: #14162a; color: var(--text); border: 1px solid rgba(155, 140, 240, 0.45); padding: 18px 16px; border-radius: 3px; box-shadow: 0 14px 26px -14px rgba(0, 0, 0, 0.9); }
+.piece-slip blockquote { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; line-height: 1.25; font-style: italic; }
+.piece-vinyl { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; color: #1a1206;
+  background: radial-gradient(circle, #d9a94d 0 17%, #101018 18% 20%, #1c1c28 21% 38%, #12121c 39% 41%, #1c1c28 42% 62%, #0c0c14 63% 100%);
+  box-shadow: 0 14px 26px -12px rgba(0, 0, 0, 0.9); }
+.piece-vinyl .label { max-width: 34%; text-align: center; font: 600 9px/1.1 'Courier Prime', monospace; overflow: hidden; }
+.piece-medal { display: grid; place-items: center; text-align: center; aspect-ratio: 1; border-radius: 50%; padding: 14%; color: var(--accent-ink);
+  background: radial-gradient(circle at 35% 30%, #f6dc9e, #c28f2d 70%, #8f6118); box-shadow: 0 14px 26px -12px rgba(0, 0, 0, 0.9), inset 0 0 0 5px rgba(255, 245, 210, 0.25); }
+.piece-ticket { background: #17304a; color: #e8f0fa; border: 1px dashed rgba(232, 240, 250, 0.5); padding: 16px; border-radius: 6px; box-shadow: 0 14px 26px -14px rgba(0, 0, 0, 0.9); }
+.pareja-board { display: grid; gap: 22px 18px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); padding: 14px 4px 30px; }
+@media (max-width: 767px) { .pareja-board { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; } }
+
+/* ── the living book ── */
+.pareja-book { position: relative; display: grid; grid-template-columns: 1fr; max-width: 78rem; margin: 0 auto; }
+@media (min-width: 1024px) { .pareja-book { grid-template-columns: 1fr 1fr; } }
+.book-page {
+  position: relative; min-height: min(70dvh, 640px); padding: 40px 34px 52px; color: #2a1e15; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0, #f6ecd6, #eadfc3 80%); box-shadow: inset 0 0 60px rgba(120, 80, 30, 0.18), 0 30px 60px -24px rgba(0, 0, 0, 0.9);
+}
+.book-page.left { border-radius: 8px 0 0 8px; box-shadow: inset -26px 0 30px -22px rgba(60, 40, 10, 0.55), inset 0 0 60px rgba(120, 80, 30, 0.18), 0 30px 60px -24px rgba(0, 0, 0, 0.9); }
+.book-page.right { border-radius: 0 8px 8px 0; box-shadow: inset 26px 0 30px -22px rgba(60, 40, 10, 0.55), inset 0 0 60px rgba(120, 80, 30, 0.18), 0 30px 60px -24px rgba(0, 0, 0, 0.9); }
+@media (max-width: 1023px) { .book-page { border-radius: 8px; padding: 30px 22px 46px; min-height: 62dvh; } }
+.book-page .folio { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font: 11px 'Courier Prime', monospace; letter-spacing: 0.14em; color: #8b7861; }
+.book-cover { background: radial-gradient(ellipse at 30% 20%, #2a2f66, #12142e 70%); color: #f0d79b; border: 2px solid rgba(224, 178, 90, 0.5); box-shadow: inset 0 0 0 8px rgba(8, 10, 20, 0.5), 0 30px 60px -24px rgba(0, 0, 0, 0.9); }
+
+/* ── fields on the dark glass ── */
+.pareja-field { width: 100%; background: rgba(8, 10, 20, 0.6); border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; color: var(--text); }
+.pareja-field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pareja-chip { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--text-2); font-size: 13px; background: transparent; transition: all 0.2s; }
+.pareja-chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .pareja-piece, .pareja-star .glyph { transition: none; }
+  .pareja-piece:hover { transform: none; }
+}
+/* the typed sheet and its fields carry their own focus: no ring around the paper */
+.pareja-root .typed:focus-visible, .pareja-root .handwritten:focus-visible { outline: none; }
+.pareja-root .typed:focus, .pareja-root .handwritten:focus { box-shadow: none; }
