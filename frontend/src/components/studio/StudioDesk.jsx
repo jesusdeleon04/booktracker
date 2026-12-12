@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { BookOpen, Compass, Feather, Archive, PenLine } from 'lucide-react'
 import Room from '../room/Room'
-import { DESK_IMG, SHELF, deskCopy, deskObjects } from '../../lib/studioDesk'
+import { DESK_IMG, SHELF, deskCopy, deskObjects, sheetPlane } from '../../lib/studioDesk'
 import './studioDesk.css'
 
 const SCENE = { img: DESK_IMG, copy: { kicker: '', title: ['', ''], sub: '', sceneLabel: deskCopy.sceneLabel, groups: {} }, className: 'room-desk' }
@@ -83,7 +83,7 @@ function Sheet({ s, hot }) {
   const h = slot.h
   return (
     <g style={{ transform: hot ? 'translateY(-5px)' : 'translateY(0)', transition: EASE }} className="desk-sheet">
-      <g transform={`translate(${slot.cx} ${slot.cy}) rotate(${slot.rot}) skewX(-9) scale(1 .8)`}>
+      <g transform={`matrix(${sheetPlane(slot).map((n) => +n.toFixed(4)).join(' ')}) rotate(${slot.rot})`}>
         <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper)" filter={hot ? 'url(#desk-shadow-hot)' : 'url(#desk-shadow)'} />
         <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="1.5" fill="url(#desk-paper-age)" />
         <path d={`M${w / 2 - 14} ${h / 2} q8 -3 14 -14 v14 z`} fill="rgba(110,80,44,.18)" />
