@@ -8,10 +8,11 @@ citas (plans). Everything is private to the two people of a couple.
 import secrets
 from datetime import datetime
 
-from flask import Blueprint, Response, abort, request
+from flask import Blueprint, Response, abort, request, send_file
 from models import User, db
 from pareja_models import Couple, CoupleChapter, CoupleLetter, CoupleMedia, CoupleObject, CouplePlan
 from services import pareja as P
+from services import pareja_farewell as F
 from services import pareja_music as M
 from services import social as S
 from social_models import Notification
@@ -44,6 +45,7 @@ def _clear_notifications(user_id, kind, ref_id):
 
 
 def _state(user):
+    F.sweep_expired()  # books closed more than 30 days ago are erased the first time anyone looks, once a day
     couple = P.open_couple(user.id)
     if couple is None:
         closed = P.last_closed(user.id)
@@ -59,6 +61,8 @@ def _state(user):
     if status in ("active", "closed"):
         out["locked"] = bool(oid and S.blocked_between(user.id, oid))
         out["summary"] = _summary(user, couple)
+    if status == "closed":
+        out["farewell"] = F.farewell_state(couple, user.id)
     return out
 
 
@@ -161,6 +165,31 @@ def close():
     couple.status, couple.closed_at, couple.closed_by = "closed", _now(), user.id
     db.session.commit()
     return ok(_state(user))
+
+
+def _closed_book(user):
+    couple = P.last_closed(user.id)
+    if couple is None:
+        abort(404, description="No hay un libro cerrado.")
+    return couple
+
+
+@bp.get("/farewell/export")
+def farewell_export():
+    """Each person's own copy of the closed book: index.html, letters (.txt), photos and datos.json in one .zip."""
+    user = _me()
+    couple = _closed_book(user)
+    return send_file(F.build_zip(couple, user.id), mimetype="application/zip", as_attachment=True,
+                     download_name=f"nuestro-libro-{couple.closed_at.date().isoformat() if couple.closed_at else 'cerrado'}.zip")
+
+
+@bp.post("/farewell/confirm")
+def farewell_confirm():
+    """«Ya tengo mi copia»: when both have said it, the universe is erased for good (otherwise 30 days after closing)."""
+    user = _me()
+    couple = _closed_book(user)
+    erased = F.confirm(couple, user.id)
+    return ok({"erased": erased, **_state(user)})
 
 
 @bp.patch("/couple")

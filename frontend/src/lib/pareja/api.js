@@ -17,7 +17,29 @@ async function sendPhoto(blob, { width, height } = {}) {
   return payload.data
 }
 
+/** The farewell copy: fetched with the session, then handed to the browser as a file. */
+async function downloadCopy() {
+  let res
+  try {
+    res = await fetch('/api/pareja/farewell/export', { headers: authHeaders() })
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor.', 0)
+  }
+  if (!res.ok) throw new ApiError(`No se pudo preparar tu copia (${res.status}).`, res.status)
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'nuestro-libro.zip'
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+}
+
 export const parejaApi = {
+  downloadCopy,
+  confirmFarewell: () => api.post('/pareja/farewell/confirm'),
   state: () => api.get('/pareja/state'),
   candidates: () => api.get('/pareja/candidates'),
   invite: (userId, message) => api.post('/pareja/invite', { userId, message }),

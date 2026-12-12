@@ -6,6 +6,7 @@ import ParejaShell from '../../components/pareja/ParejaShell'
 import { T } from '../../lib/pareja/copy'
 import { usePareja } from '../../store/usePareja'
 import Entrada from './Entrada'
+import Despedida from './Despedida'
 import Umbral from './Umbral'
 
 const Libro = lazy(() => import('./NuestroLibro'))
@@ -28,6 +29,7 @@ function Waiting({ error }) {
 export default function Pareja() {
   const { data, loading, error, load } = usePareja()
   const [starting, setStarting] = useState(false) // a closed book's owner asked to begin another universe
+  const [peek, setPeek] = useState(false) // reading the closed book once more
   useEffect(() => {
     load()
   }, [load])
@@ -39,6 +41,13 @@ export default function Pareja() {
     return (
       <ParejaFrame>
         <Umbral data={status === 'closed' ? { status: 'none' } : data} onAgain={status === 'closed' ? () => setStarting(false) : null} />
+      </ParejaFrame>
+    )
+  }
+  if (status === 'closed' && !peek) {
+    return (
+      <ParejaFrame>
+        <Despedida data={data} onRead={() => setPeek(true)} onAgain={() => setStarting(true)} />
       </ParejaFrame>
     )
   }
