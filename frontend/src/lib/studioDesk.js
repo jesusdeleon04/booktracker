@@ -122,7 +122,7 @@ export function layoutSpines(books, active) {
   const gap = 1.5
   const base = books.map((b) => {
     const h = hashId(b.id)
-    return { book: b, w: clamp(Math.round(31 + (b.count || 0) * 1.6), 31, 50), h: 118 + (h % 7) * 5 }
+    return { book: b, w: clamp(Math.round(31 + (b.count || 0) * 1.6), 31, 50), h: 126 + (h % 6) * 5 }
   })
   const avail = SHELF.w - 8
   const total = (items) => items.reduce((n, s) => n + s.w + gap, 0)
@@ -148,6 +148,7 @@ export function layoutSpines(books, active) {
       color: shade,
       ink: spineText(shade, 'clasica').hex,
       active: s.book.id === active,
+      depth: hashId(`d${s.book.id}`) % 3, // 2 = un poco más al fondo de la repisa
     }
     x += s.w + gap
     return out
@@ -169,10 +170,10 @@ const SHEET_SLOTS = [
 /** El contorno de una hoja girada, para la zona activa. */
 function slotPoly(s) {
   const r = (s.rot * Math.PI) / 180
-  const sk = Math.tan((-6 * Math.PI) / 180)
+  const sk = Math.tan((-9 * Math.PI) / 180)
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
     const px = (sx * s.w) / 2
-    const py = (sy * s.h) / 2
+    const py = (sy * s.h * 0.8) / 2
     const x = px + sk * py
     return [Math.round(s.cx + x * Math.cos(r) - py * Math.sin(r)), Math.round(s.cy + x * Math.sin(r) + py * Math.cos(r))]
   })
