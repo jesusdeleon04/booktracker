@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
 import { EntityList } from './Cards'
-import { Constellation, DualTimeline, ResonancePanel, Resonances } from './Drawings'
+import { Constellation, DualTimeline, ResonancePanel, Resonances, ResonanceFilters } from './Drawings'
 import TimelineEditor from './TimelineEditor'
 import { GroupSelect, inGroup } from './Analysis'
 import { useAtlasConfig } from './Editing'
 import { OriginTag, inLayer } from './Origin'
+import { InDrawer } from './FilterDrawer'
 
 const PHONE = '(max-width: 640px)'
 
@@ -55,7 +56,13 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
   useEffect(() => {
     load()
   }, [load])
-  if (!data) return <p className="atlas-hint">Calculando…</p>
+  // the filters stay in the drawer while the view reloads and when a phone shows the list instead of the drawing
+  const filters = vista === 'resonancias' && (
+    <InDrawer>
+      <ResonanceFilters color={color} onColor={setColor} kinds={kinds} onKinds={setKinds} origin={origin} onOrigin={setOrigin} />
+    </InDrawer>
+  )
+  if (!data) return <>{filters}<p className="atlas-hint">Calculando…</p></>
   const byId = Object.fromEntries(entities.map((e) => [e.id, e]))
   const names = Object.fromEntries(entities.map((e) => [e.id, e.name]))
   const asList = phone && !drawing
@@ -80,7 +87,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     return (
       <section>
         {toggle}
-        <GroupSelect cfg={cfg} value={group} onChange={setGroup} />
+        <InDrawer><GroupSelect cfg={cfg} value={group} onChange={setGroup} /></InDrawer>
         <Constellation graph={group ? { ...data, nodes: (data.nodes || []).filter((n) => inGroup(cfg, group, n.id)), edges: (data.edges || []).filter((x) => inGroup(cfg, group, x.source) && inGroup(cfg, group, x.target)) } : data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
           onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
           onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
@@ -110,6 +117,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
   if (asList) {
     return (
       <section>
+        {filters}
         {toggle}
         {panel}
         <ul className="atlas-list" aria-label="Resonancias">
@@ -127,9 +135,9 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
   }
   return (
     <section>
+      {filters}
       {toggle}
-      <Resonances data={data} color={color} onColor={setColor} kinds={kinds} onKinds={setKinds} origin={origin} onOrigin={setOrigin}
-        pick={pick} onPick={choose} />
+      <Resonances data={data} color={color} pick={pick} onPick={choose} />
       {panel}
     </section>
   )

@@ -1,0 +1,88 @@
+/* The Atlas index: a bound volume of folders (leather, brass, stitching) and the parchment sheet hinged to it.
+   Spacing in the 4·8·12·16·24 scale of tokens.css. */
+.atlas-layout { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3); }
+.atlas-main { min-width: 0; flex: 1; padding: var(--sp-2) var(--sp-1) var(--sp-4); }
+.atlas-rail svg { width: 20px; height: 20px; flex: none; }
+
+/* ── the leather volume ── */
+.atlas-rail-book, .atlas-root .atlas-rail-toggle {
+  background-color: #3a2416;
+  background-image: repeating-linear-gradient(115deg, rgba(255, 225, 180, 0.025) 0 2px, transparent 2px 5px),
+    linear-gradient(90deg, #24150c 0, #4a2f1d 14px, #3a2416 55%, #2c1a0f);
+  border: 1px solid #7c5a34; border-radius: var(--sp-2); color: #f1dfbd;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 180, 0.16), inset 0 -12px 24px rgba(0, 0, 0, 0.3), 0 12px 24px rgba(0, 0, 0, 0.45);
+}
+.atlas-root .atlas-rail-toggle { display: flex; width: 100%; align-items: center; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-3); text-align: left; font-family: var(--display); font-size: 1.15rem; }
+.atlas-rail-toggle span { flex: 1; min-width: 0; }
+.atlas-rail-toggle i, .atlas-folder-tab i { font-style: normal; color: #e9c47a; }
+.atlas-rail-book { display: none; position: relative; padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4); }
+.atlas-rail.is-open .atlas-rail-book { display: block; margin-top: var(--sp-2); }
+.atlas-rail-book::before { content: ''; position: absolute; inset: var(--sp-1); border: 1px dashed rgba(233, 196, 122, 0.28); border-radius: var(--sp-1); pointer-events: none; }
+/* brass rivets down the spine */
+.atlas-rail-book::after { content: ''; position: absolute; top: var(--sp-5); bottom: var(--sp-5); left: 6px; width: 7px; pointer-events: none;
+  background: radial-gradient(circle 3.5px at 3.5px 4px, #ffe6ad, #b0823a 60%, #4d3516 92%, transparent) 0 0 / 7px 96px repeat-y; }
+.atlas-rail-brand { margin: var(--sp-1) 0 var(--sp-3); padding: 0 var(--sp-2) var(--sp-2); font-family: var(--display); font-size: 1.25rem; letter-spacing: 0.08em; text-transform: uppercase; color: #f3ddaa; border-bottom: 1px solid rgba(233, 196, 122, 0.35); }
+.atlas-rail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-1); }
+.atlas-root .atlas-folder-tab {
+  position: relative; display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: var(--sp-2); min-height: 40px; padding: var(--sp-2) var(--sp-3);
+  text-align: left; text-decoration: none; font-family: var(--ui); font-size: 12.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: #f1dfbd;
+  border: 1px solid rgba(233, 196, 122, 0.24); border-radius: var(--sp-1) var(--sp-3) var(--sp-3) var(--sp-1);
+  background: linear-gradient(180deg, rgba(255, 224, 170, 0.09), rgba(0, 0, 0, 0.18));
+  box-shadow: inset 0 1px 0 rgba(255, 228, 180, 0.1), 0 2px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s, border-color 0.15s;
+}
+.atlas-folder-tab span { flex: 1; min-width: 0; }
+.atlas-root .atlas-folder-tab:hover { border-color: #e9c47a; transform: translateX(2px); }
+.atlas-root .atlas-folder.is-active > .atlas-folder-tab { border-color: #e9c47a; color: #fff1d2;
+  background: linear-gradient(180deg, #9a6a35, #6a4420); box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45); }
+.atlas-rail .atlas-folder-leaves { margin: var(--sp-1) 0 var(--sp-1) var(--sp-3); padding: var(--sp-1); gap: 0; border-radius: var(--sp-1) var(--sp-2) var(--sp-2) var(--sp-1);
+  background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45); }
+.atlas-folder-leaves a { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; padding: var(--sp-1) var(--sp-2); color: #d9c39c; text-decoration: none; font-size: 13.5px; border-radius: var(--sp-1); }
+.atlas-folder-leaves a::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.45; flex: none; }
+.atlas-folder-leaves a:hover { color: #fff1d2; background: rgba(233, 196, 122, 0.1); }
+.atlas-folder-leaves a[aria-current='page'] { color: #fff1d2; background: rgba(233, 196, 122, 0.16); }
+.atlas-folder-leaves a[aria-current='page']::before { background: #ffcf6e; opacity: 1; box-shadow: 0 0 6px 1px rgba(255, 196, 90, 0.8); }
+.atlas-rail-badge { color: #ffcf6e; }
+
+/* ── the parchment sheet: inside it the tokens turn to ink, so every control reads on paper ── */
+.atlas-root .atlas-cajon {
+  --text: #2b1d10; --muted: #5c4a33; --line: rgba(74, 47, 24, 0.22); --line-strong: rgba(74, 47, 24, 0.4);
+  --amber-soft: #6d4712; --violet: #4b3aa8; --ok: #3f6b3a;
+  color: var(--text); border: 1px solid #8a6636; border-radius: var(--sp-2);
+  background: radial-gradient(circle at 30% 10%, rgba(255, 250, 232, 0.7), transparent 60%), linear-gradient(170deg, #efe0bd, #dcc493);
+  box-shadow: inset 0 0 24px rgba(122, 84, 36, 0.3), 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+.atlas-root .atlas-cajon-head { display: flex; width: 100%; box-sizing: border-box; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 44px; padding: var(--sp-2) var(--sp-3);
+  border: 0; border-radius: var(--sp-2); background: linear-gradient(180deg, #5a3a20, #3a2416); color: #f3ddaa; font-family: var(--display); font-size: 1.1rem; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; }
+.atlas-cajon-head i { font-style: normal; }
+.atlas-cajon-body { padding: var(--sp-3); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.atlas-cajon-body[hidden] { display: none; }
+.atlas-cajon-slot { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.atlas-cajon-slot:empty { display: none; }
+.atlas-cajon-group { display: grid; gap: var(--sp-2); min-width: 0; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
+.atlas-cajon .atlas-eyebrow { color: var(--amber-soft); }
+.atlas-root .atlas-cajon .atlas-seg { display: flex; flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; gap: var(--sp-1); }
+.atlas-root .atlas-cajon .atlas-seg button { border-radius: 999px; border-color: var(--line-strong); color: var(--text); background: rgba(255, 252, 240, 0.45); white-space: normal; text-align: left; box-shadow: 0 1px 2px rgba(74, 47, 24, 0.2); }
+.atlas-root .atlas-cajon .atlas-seg button[aria-pressed='true'] { background: linear-gradient(180deg, #8a5a2a, #63401d); border-color: #4a2f18; color: #fff1d2; font-weight: 700; }
+.atlas-cajon .atlas-seg i { border: 1px solid rgba(43, 29, 16, 0.45); }
+.atlas-root .atlas-cajon select { width: 100%; color: var(--text); background: rgba(255, 252, 240, 0.6); }
+.atlas-root .atlas-cajon option { background: #efe0bd; color: #2b1d10; }
+.atlas-cajon .atlas-group-select { display: grid; margin: 0; }
+.atlas-cajon .atlas-legend { display: grid; justify-items: start; gap: var(--sp-2); margin: 0; color: var(--muted); }
+.atlas-cajon .atlas-legend b { color: var(--amber-soft); }
+.atlas-cajon .atlas-origin { white-space: normal; }
+
+@media (min-width: 900px) {
+  .atlas-layout { flex-direction: row; align-items: flex-start; gap: var(--sp-4); padding: var(--sp-4); }
+  .atlas-rail { flex: 0 0 216px; }
+  .atlas-root .atlas-rail-toggle { display: none; }
+  .atlas-rail-book, .atlas-rail.is-open .atlas-rail-book { display: block; margin: 0; }
+  /* the hinge that joins the sheet to the volume */
+  .atlas-root .atlas-cajon { flex: 0 0 224px; position: relative; }
+  .atlas-cajon::before { content: ''; position: absolute; left: calc(-1 * var(--sp-4) - 1px); top: 14px; width: var(--sp-4); height: 16px; border-block: 1px solid #4d3516; background: linear-gradient(180deg, #f0d594, #a67a34 60%, #6d4c1d); }
+  .atlas-root .atlas-cajon:not(.is-open) { flex-basis: 44px; }
+  .atlas-root .atlas-cajon:not(.is-open) .atlas-cajon-head { flex-direction: column-reverse; justify-content: flex-end; min-height: 220px; padding: var(--sp-3) var(--sp-1); }
+  .atlas-cajon:not(.is-open) .atlas-cajon-head span { writing-mode: vertical-rl; }
+  .atlas-main { padding: var(--sp-2) var(--sp-3) var(--sp-5); }
+}
+@media (pointer: coarse) { .atlas-root .atlas-folder-tab, .atlas-folder-leaves a { min-height: 44px; } }

@@ -10,52 +10,28 @@ import Cover from '../../components/atlas/Cover'
 import { EntityCard, EntityList } from '../../components/atlas/Cards'
 import NewCard from '../../components/atlas/NewCard'
 import { FindingsTray, OrphansTray } from '../../components/atlas/Trays'
-import { LayerFilter, OriginLegend, inLayer } from '../../components/atlas/Origin'
+import { LayerFilter, inLayer } from '../../components/atlas/Origin'
+import Rail from '../../components/atlas/Rail'
+import FilterDrawer, { InDrawer } from '../../components/atlas/FilterDrawer'
 import '../../components/atlas/atlas.css'
 
 const Views = lazy(() => import('../../components/atlas/Views'))
 const Footprint = lazy(() => import('../../components/atlas/Footprint'))
 const Manage = lazy(() => import('../../components/atlas/ManageViews'))
 
-export const TABS = [
-  ['', 'Portada'],
-  ['fichas', 'Fichas'],
-  ['constelacion', 'Relaciones'],
-  ['cronologia', 'Cronología'],
-  ['linaje', 'Linaje'],
-  ['porque', '¿Por qué?'],
-  ['resonancias', 'Resonancias'],
-  ['huella', 'Huella'],
-  ['tabla', 'Tabla'],
-  ['peso', 'Peso'],
-  ['consultas', 'Consultas'],
-  ['continuidad', 'Continuidad'],
-  ['familias', 'Familias'],
-  ['hallazgos', 'Hallazgos'],
-  ['huerfanos', 'Huérfanos'],
-  ['historial', 'Historial'],
-  ['ajustes', 'Menús'],
-]
-// Navigation: the 17 views in 4 sections; a first row of sections and a second row with only the active section's views.
-export const SECTIONS = [
-  ['fichas', 'Fichas', ['', 'fichas']],
-  ['relaciones', 'Relaciones y tiempo', ['constelacion', 'cronologia', 'linaje', 'porque']],
-  ['lecturas', 'Lecturas', ['resonancias', 'huella', 'tabla', 'peso', 'consultas', 'continuidad', 'familias']],
-  ['revision', 'Revisión', ['hallazgos', 'huerfanos', 'historial', 'ajustes']],
-]
 const HEADINGS = {
   fichas: ['Fichas', 'Personajes, lugares, temas, notas y símbolos'],
-  constelacion: ['Relaciones', 'Personajes, acontecimientos, conceptos e ideas'],
+  constelacion: ['Red de vínculos', 'Personajes, acontecimientos, conceptos e ideas'],
   cronologia: ['Cronología', 'El orden del relato y el de la historia'],
   linaje: ['Linaje', 'Parentescos por generaciones, con su base'],
   porque: ['¿Por qué?', 'Causas hacia atrás y consecuencias hacia delante'],
-  resonancias: ['Resonancias', 'Lo que vuelve de un capítulo a otro'],
+  resonancias: ['Arcos de capítulos', 'Resonancias: lo que vuelve de un capítulo a otro'],
   huella: ['Huella', 'Dónde nace, vuelve y falta cada ficha'],
   tabla: ['Tabla', 'Fichas por capítulos: cuántas veces y cuánto pesa cada cruce'],
   peso: ['Mapa de peso', 'Cada ficha por su enraizamiento en el texto o su densidad en la red'],
   consultas: ['Consultas', 'Co-ocurrencia, proximidad, secuencia y ausencia, con sus pasajes'],
   continuidad: ['Continuidad', 'Tus reglas, contrastadas con el texto'],
-  familias: ['Familias', 'Variantes y campos de una misma idea, cruzados con el texto'],
+  familias: ['Familias semánticas', 'Variantes y campos de una misma idea, cruzados con el texto'],
   historial: ['Historial', 'Cada cambio, y deshacer'],
   ajustes: ['Menús del libro', 'Tus tipos de relación y etapas de trabajo'],
   hallazgos: ['Hallazgos', 'Posibles contradicciones y pistas'],
@@ -165,7 +141,6 @@ export default function Atlas() {
   const counts = categoryCounts(summary)
   const current = open && byId[open]
   const heading = HEADINGS[vista]
-  const section = SECTIONS.find((x) => x[2].includes(vista)) || SECTIONS[0]
   const blocked = problem === 'missing' || problem === 'stale'
 
   return (
@@ -189,26 +164,12 @@ export default function Atlas() {
               <span className="atlas-local" role="note">{caps.message}</span>
             )}
           </header>
-          <div className="atlas-body">
-            {(vista !== '' || current) && (
-              <Link to={base} className="atlas-btn atlas-to-front">← Carta celeste</Link>
-            )}
-            <nav className="atlas-tabs atlas-sections" aria-label="Secciones del Atlas" style={{ marginTop: 0 }}>
-              {SECTIONS.map(([key, title, views]) => (
-                <Link key={key} to={`${base}${views.includes(vista) ? (vista ? `/${vista}` : '') : views[0] ? `/${views[0]}` : ''}`} aria-current={section[0] === key ? 'true' : undefined}>
-                  {title}
-                  {key === 'revision' && summary?.findings ? ` · ${summary.findings}` : ''}
-                </Link>
-              ))}
-            </nav>
-            <nav className="atlas-tabs atlas-views" aria-label="Vistas del Atlas">
-              {TABS.filter(([k]) => section[2].includes(k)).map(([k, t]) => (
-                <Link key={k} to={`${base}${k ? `/${k}` : ''}`} aria-current={vista === k ? 'page' : undefined}>
-                  {t}
-                  {k === 'hallazgos' && summary?.findings ? ` · ${summary.findings}` : ''}
-                </Link>
-              ))}
-            </nav>
+          <div className="atlas-layout">
+            <Rail base={base} vista={vista} category={cat?.key} findings={summary?.findings || 0} />
+            <FilterDrawer show={!current && !blocked && ['fichas', 'constelacion', 'cronologia', 'resonancias'].includes(vista)}>
+              {(vista !== '' || current) && (
+                <Link to={base} className="atlas-btn atlas-to-front">← Carta celeste</Link>
+              )}
 
             {problem && (
               <div className="atlas-alert" role="alert">
@@ -243,12 +204,13 @@ export default function Atlas() {
                 <div className="atlas-eyebrow">{heading[1]}</div>
                 <h2 className="atlas-title">{heading[0]}</h2>
                 {['fichas', 'constelacion', 'cronologia'].includes(vista) && (
-                  <div className="atlas-actions">
-                    <span className="atlas-eyebrow">Capas</span>
-                    <LayerFilter value={layer} onChange={setLayer} />
-                  </div>
+                  <InDrawer>
+                    <div className="atlas-cajon-group">
+                      <span className="atlas-eyebrow">Capas</span>
+                      <LayerFilter value={layer} onChange={setLayer} />
+                    </div>
+                  </InDrawer>
                 )}
-                <OriginLegend />
               </div>
             )}
 
@@ -266,14 +228,19 @@ export default function Atlas() {
                       if (card?.id) setParams({ ficha: String(card.id) })
                     }} />
                 )}
-                <div className="atlas-seg" role="group" aria-label="Categorías">
-                  <button type="button" aria-pressed={!cat} onClick={() => setParams({})}>Todas</button>
-                  {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
-                    <button key={c.key} type="button" aria-pressed={cat?.key === c.key} onClick={() => setParams({ cat: c.key })}>
-                      {c.title}
-                    </button>
-                  ))}
-                </div>
+                <InDrawer>
+                  <div className="atlas-cajon-group">
+                    <span className="atlas-eyebrow">Categoría</span>
+                    <div className="atlas-seg" role="group" aria-label="Categorías">
+                      <button type="button" aria-pressed={!cat} onClick={() => setParams({})}>Todas</button>
+                      {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
+                        <button key={c.key} type="button" aria-pressed={cat?.key === c.key} onClick={() => setParams({ cat: c.key })}>
+                          {c.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </InDrawer>
                 <div className="atlas-sheet">
                   {shown.some((e) => e.origin === 'generated_unconfirmed') && (
                     <p className="atlas-hint">Cada propuesta dice por qué se hizo, con qué método y dónde aparece. Confírmala, cambia su tipo o descártala: lo descartado no vuelve.</p>
@@ -316,6 +283,7 @@ export default function Atlas() {
                 <Views vista={vista} bookId={bookId} entities={entities} layer={layer} onOpen={openCard} onChanged={load} />
               </Suspense>
             )}
+            </FilterDrawer>
           </div>
         </div>
       </div>
