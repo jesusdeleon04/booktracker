@@ -1,0 +1,49 @@
+/* The interactive cover of the Atlas: wood and brass over the night sky, scale 4·8·12·16·24 (tokens.css). */
+.atlas-front { display: grid; gap: var(--sp-4); }
+.atlas-front .atlas-title { margin-top: var(--sp-2); overflow-wrap: anywhere; }
+.atlas-front .atlas-lead { margin-top: var(--sp-3); }
+.atlas-front .atlas-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-4); }
+@media (min-width: 900px) { .atlas-front { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: var(--sp-5); align-items: center; } }
+
+.atlas-portal { container-type: inline-size; min-width: 0; }
+.atlas-portal-stage { position: relative; }
+.atlas-portal-stage img { display: block; width: 100%; height: auto; user-select: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(0deg, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(0deg, transparent, #000 5%, #000 95%, transparent);
+  mask-composite: intersect; }
+
+/* narrow: the picture, then the eight objects as their own buttons */
+.atlas-portal-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); }
+.atlas-root .atlas-door { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-2);
+  background: rgba(8, 8, 16, 0.6); border: 1px solid var(--line); border-radius: var(--sp-2); color: var(--text); text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s; }
+.atlas-door.is-obra { grid-column: 1 / -1; }
+.atlas-door-thumb { width: 100%; max-width: 128px; aspect-ratio: 1; border-radius: 50%;
+  background: url('/atlas/carta-celeste.jpg') var(--tx) var(--ty) / var(--tw) auto no-repeat; }
+.atlas-door-plate { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); max-width: 100%; white-space: nowrap;
+  padding: var(--sp-1) var(--sp-3); border: 1px solid #8a6a3a; border-radius: var(--sp-1);
+  background: linear-gradient(180deg, #4a3522, #2a1d12); box-shadow: inset 0 0 0 1px rgba(255, 220, 160, 0.14), 0 2px 8px rgba(0, 0, 0, 0.45); }
+.atlas-door-plate b { font-family: var(--display); font-weight: 600; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; color: #f3dfb4; line-height: 1.25; }
+.atlas-door-plate i { font-style: normal; font-family: var(--mono); font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 999px; background: var(--amber); color: #16110a; }
+.atlas-root .atlas-door:hover, .atlas-root .atlas-door:focus-visible { border-color: var(--amber); }
+.atlas-door:hover .atlas-door-plate, .atlas-door:focus-visible .atlas-door-plate { border-color: var(--amber-soft); }
+.atlas-root .atlas-door:active { background-color: rgba(224, 178, 90, 0.22); }
+
+/* wide: the doors lie over the objects themselves, each plate over the painted one */
+@container (min-width: 640px) {
+  .atlas-portal-doors { position: absolute; inset: 0; display: block; margin: 0; pointer-events: none; }
+  .atlas-root .atlas-door { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); display: block; padding: 0;
+    pointer-events: auto; background: transparent; border-color: transparent; border-radius: 40%; }
+  .atlas-door-thumb { display: none; }
+  .atlas-door-plate { position: absolute; left: var(--px); top: var(--py); transform: translate(-50%, -50%); min-width: 12.6cqw; min-height: 3.6cqw; }
+  .atlas-door-plate b { font-size: clamp(12px, 1.65cqw, 15px); }
+  .atlas-root .atlas-door:hover, .atlas-root .atlas-door:focus-visible { border-color: var(--amber);
+    box-shadow: 0 0 24px 4px rgba(224, 178, 90, 0.35), inset 0 0 32px rgba(224, 178, 90, 0.22); }
+  .atlas-root .atlas-door:active { box-shadow: 0 0 12px 2px rgba(224, 178, 90, 0.5), inset 0 0 40px rgba(224, 178, 90, 0.4); }
+}
+
+.atlas-resumen { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--line); scroll-margin-top: var(--sp-4); }
+.atlas-resumen h3 { font-family: var(--display); font-weight: 500; font-size: 1.7rem; margin: 0; }
+.atlas-resumen .atlas-plates { margin-top: var(--sp-4); }
+.atlas-to-front { margin-bottom: var(--sp-3); }

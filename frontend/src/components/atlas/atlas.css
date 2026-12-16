@@ -99,15 +99,7 @@
 .atlas-pill.is-heuristica { color: #e0b878; }
 .atlas-pill.is-modelo { color: #a8d0c0; }
 
-/* ── the cover: hero row with the celestial chart, then the seven category plates ── */
-.atlas-hero { display: grid; gap: 18px; align-items: center; }
-@media (min-width: 900px) { .atlas-hero { grid-template-columns: 1fr 1fr; gap: 30px; } }
-.atlas-chart { display: block; width: 100%; max-width: 560px; margin: 0 auto; overflow: visible; }
-.atlas-chart .pt2 { cursor: pointer; }
-.atlas-chart .pt2 text { font-family: var(--display); font-size: 15px; fill: var(--text); }
-.atlas-chart .pt2 .ct { font-family: var(--mono); font-size: 10px; fill: var(--muted); }
-.atlas-chart .pt2:hover circle.body, .atlas-chart .pt2:focus circle.body { fill: var(--amber); }
-.atlas-chart .pt2.is-empty circle.body { stroke-dasharray: 2 2; opacity: 0.6; }
+/* ── the cover: the celestial table is in portal.css; here, the seven category plates ── */
 .atlas-plates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
 @media (min-width: 900px) { .atlas-plates { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
 .atlas-plate { position: relative; text-align: left; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 16px;

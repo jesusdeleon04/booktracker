@@ -190,6 +190,9 @@ export default function Atlas() {
             )}
           </header>
           <div className="atlas-body">
+            {(vista !== '' || current) && (
+              <Link to={base} className="atlas-btn atlas-to-front">← Carta celeste</Link>
+            )}
             <nav className="atlas-tabs atlas-sections" aria-label="Secciones del Atlas" style={{ marginTop: 0 }}>
               {SECTIONS.map(([key, title, views]) => (
                 <Link key={key} to={`${base}${views.includes(vista) ? (vista ? `/${vista}` : '') : views[0] ? `/${views[0]}` : ''}`} aria-current={section[0] === key ? 'true' : undefined}>
@@ -228,7 +231,7 @@ export default function Atlas() {
 
             {!current && !blocked && vista === '' && (
               <div style={{ marginTop: 18 }}>
-                <Cover title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
+                <Cover base={base} title={summary?.title || 'La obra'} counts={counts} findings={summary?.findings || 0} inboxCount={summary?.inbox || 0}
                   analyzed={!!summary?.analyzed} poetry={poetry} onAnalyze={analyze} onFindings={() => nav(`${base}/hallazgos`)}
                   onOpen={(c) => nav(c.view === 'lista' ? `${base}/fichas?cat=${c.key}` : `${base}/${c.view}`)}
                   onInbox={(text, media) => atlasApi.inbox(bookId, text, media)} />
