@@ -32,6 +32,11 @@ class Couple(db.Model):
     partner_name = db.Column(db.String(120), nullable=False)
     status = db.Column(db.String(10), nullable=False, default="pending", index=True)  # pending | active | closed | declined
     started_on = db.Column(db.String(10))  # YYYY-MM-DD, written by the couple (their own anniversary)
+    message = db.Column(db.String(280))  # the few lines the inviter wrote when asking; shown only to the two of them
+    # «Fue bonito mientras duró»: each person confirms they downloaded their copy and want the book erased.
+    # It is erased for good when both confirm or 30 days after closing (services/pareja.purge_closed).
+    farewell_inviter_at = db.Column(db.DateTime)
+    farewell_partner_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=_now)
     accepted_at = db.Column(db.DateTime)
     closed_at = db.Column(db.DateTime)
@@ -114,6 +119,12 @@ class CoupleObject(db.Model):
     body = db.Column(db.Text, nullable=False, default="")  # the memory, the quote, the caption
     source = db.Column(db.String(200))  # quote: who said it; song: artist
     url = db.Column(db.String(600))  # song / video: a link (never hosted here)
+    # A dedicated song: the card of the catalog (iTunes Search today, Apple Music later) plus the author's own words in `body`.
+    music_provider = db.Column(db.String(12))  # itunes | apple
+    music_id = db.Column(db.String(40))
+    artwork_url = db.Column(db.String(600))
+    preview_url = db.Column(db.String(600))  # 30-second preview served by the catalog, never copied here
+    store_url = db.Column(db.String(600))
     media_id = db.Column(db.Integer, db.ForeignKey("couple_media.id", ondelete="SET NULL"))
     chapter_id = db.Column(db.Integer, db.ForeignKey("couple_chapters.id", ondelete="SET NULL"), index=True)
     happened_on = db.Column(db.String(10))  # YYYY-MM-DD the couple gives it

@@ -2535,6 +2535,51 @@
     "trigger": [],
     "function": []
    }
+  },
+  {
+   "name": "20261223120000_pareja_v2",
+   "items": {
+    "table": {},
+    "column": {
+     "couple_objects.artwork_url": "character varying(600) | nulo=sí | defecto=—",
+     "couple_objects.music_id": "character varying(40) | nulo=sí | defecto=—",
+     "couple_objects.music_provider": "character varying(12) | nulo=sí | defecto=—",
+     "couple_objects.preview_url": "character varying(600) | nulo=sí | defecto=—",
+     "couple_objects.store_url": "character varying(600) | nulo=sí | defecto=—",
+     "couples.farewell_inviter_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "couples.farewell_partner_at": "timestamp without time zone | nulo=sí | defecto=—",
+     "couples.message": "character varying(280) | nulo=sí | defecto=—"
+    },
+    "index": {},
+    "constraint": {},
+    "rls": {},
+    "policy": {},
+    "grant": {},
+    "trigger": {},
+    "function": {}
+   },
+   "removed": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   },
+   "superseded": {
+    "table": [],
+    "column": [],
+    "index": [],
+    "constraint": [],
+    "rls": [],
+    "policy": [],
+    "grant": [],
+    "trigger": [],
+    "function": []
+   }
   }
  ],
  "final": {
@@ -2916,6 +2961,7 @@
    "couple_media.token": "character varying(40) | nulo=no | defecto=—",
    "couple_media.uploader_id": "integer | nulo=sí | defecto=—",
    "couple_media.width": "integer | nulo=sí | defecto=—",
+   "couple_objects.artwork_url": "character varying(600) | nulo=sí | defecto=—",
    "couple_objects.author_id": "integer | nulo=sí | defecto=—",
    "couple_objects.author_name": "character varying(120) | nulo=no | defecto=—",
    "couple_objects.body": "text | nulo=no | defecto=—",
@@ -2926,7 +2972,11 @@
    "couple_objects.id": "integer | nulo=no | defecto=nextval('couple_objects_id_seq'::regclass)",
    "couple_objects.kind": "character varying(10) | nulo=no | defecto=—",
    "couple_objects.media_id": "integer | nulo=sí | defecto=—",
+   "couple_objects.music_id": "character varying(40) | nulo=sí | defecto=—",
+   "couple_objects.music_provider": "character varying(12) | nulo=sí | defecto=—",
+   "couple_objects.preview_url": "character varying(600) | nulo=sí | defecto=—",
    "couple_objects.source": "character varying(200) | nulo=sí | defecto=—",
+   "couple_objects.store_url": "character varying(600) | nulo=sí | defecto=—",
    "couple_objects.title": "character varying(200) | nulo=no | defecto=—",
    "couple_objects.url": "character varying(600) | nulo=sí | defecto=—",
    "couple_objects.withdrawn_at": "timestamp without time zone | nulo=sí | defecto=—",
@@ -2947,9 +2997,12 @@
    "couples.closed_at": "timestamp without time zone | nulo=sí | defecto=—",
    "couples.closed_by": "integer | nulo=sí | defecto=—",
    "couples.created_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "couples.farewell_inviter_at": "timestamp without time zone | nulo=sí | defecto=—",
+   "couples.farewell_partner_at": "timestamp without time zone | nulo=sí | defecto=—",
    "couples.id": "integer | nulo=no | defecto=nextval('couples_id_seq'::regclass)",
    "couples.inviter_id": "integer | nulo=sí | defecto=—",
    "couples.inviter_name": "character varying(120) | nulo=no | defecto=—",
+   "couples.message": "character varying(280) | nulo=sí | defecto=—",
    "couples.partner_id": "integer | nulo=sí | defecto=—",
    "couples.partner_name": "character varying(120) | nulo=no | defecto=—",
    "couples.started_on": "character varying(10) | nulo=sí | defecto=—",

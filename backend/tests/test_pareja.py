@@ -3,6 +3,8 @@
 Same simulated accounts as test_social.py (tokens validated by a stub) on a throwaway SQLite.
 """
 import io
+import json
+import zipfile
 import os
 import tempfile
 
@@ -284,3 +286,130 @@ def test_the_dev_launcher_refuses_to_run_anywhere_real():
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "K_SERVICE": "lectio"}) is not None
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "BOOKTRACKER_AUTH": "supabase"}) is not None
     assert mod.guard({"BOOKTRACKER_DEV_PAREJA": "1", "DATABASE_URL": "postgresql://u@h/d"}) is not None
+
+
+def test_asking_carries_the_inviters_own_words(c):
+    befriend(c, ANA, BEA)
+    bid = uid(c, BEA)
+    long = "Quiero seguir escribiéndote. " * 30
+    st = data(c.post(ANA, "/api/pareja/invite", json={"userId": bid, "message": long}), 201)
+    assert st["couple"]["message"] == long.strip()[:280]  # capped, never rewritten
+    seen = data(c.get(BEA, "/api/pareja/state"))
+    assert seen["status"] == "pending_in" and seen["couple"]["message"] == st["couple"]["message"]
+    assert c.get(CARO, "/api/pareja/state").get_json()["data"]["status"] == "none"
+    data(c.post(BEA, "/api/pareja/invite/decline"))  # discreet: nothing reaches the inviter
+    assert data(c.get(ANA, "/api/pareja/state"))["status"] == "none"
+    assert "couple_decline" not in [n["kind"] for n in data(c.get(ANA, "/api/social/notifications"))["items"]]
+
+
+CARD = {"provider": "itunes", "id": "123", "title": "Canción de prueba", "artist": "Artista", "album": "Disco",
+        "artworkUrl": "https://is1-ssl.mzstatic.com/a/300x300bb.jpg", "previewUrl": "https://audio-ssl.itunes.apple.com/p.m4a",
+        "storeUrl": "https://music.apple.com/us/song/123"}
+
+
+def test_a_song_is_dedicated_from_the_catalog_with_the_authors_own_words(c, monkeypatch):
+    from services import pareja_music as M
+
+    monkeypatch.setattr(M.provider, "search", lambda term, limit=8: [CARD] if term == "prueba" else [])
+    monkeypatch.setattr(M.provider, "lookup", lambda tid: CARD if tid == "123" else None)
+    couple(c)
+    assert data(c.get(ANA, "/api/pareja/music/search?q=prueba"))[0]["id"] == "123"
+    assert data(c.get(ANA, "/api/pareja/music/search?q=x")) == []  # too short: no call
+    assert c.get(CARO, "/api/pareja/music/search?q=prueba").status_code == 404  # only a couple searches
+    obj = data(c.post(ANA, "/api/pareja/objects", json={"kind": "song", "musicId": "123", "body": "Para ti, por el viaje.",
+                                                         "title": "ignorado", "url": "https://evil.example/x"}), 201)
+    assert obj["title"] == "Canción de prueba" and obj["source"] == "Artista"  # catalog data, not what the browser sent
+    assert obj["body"] == "Para ti, por el viaje." and obj["url"] == CARD["storeUrl"]
+    assert obj["music"]["previewUrl"] == CARD["previewUrl"] and obj["music"]["artworkUrl"] == CARD["artworkUrl"]
+    assert c.post(ANA, "/api/pareja/objects", json={"kind": "song", "musicId": "999"}).status_code == 400
+    mine = data(c.get(BEA, "/api/pareja/objects?kind=song"))
+    assert [o["id"] for o in mine] == [obj["id"]]
+
+
+def test_the_catalog_only_stores_its_own_hosts():
+    from services import pareja_music as M
+
+    assert M._https("https://audio-ssl.itunes.apple.com/x.m4a") and M._https("https://is1-ssl.mzstatic.com/x.jpg")
+    assert M._https("http://itunes.apple.com/x") is None and M._https("https://evil.example/mzstatic.com") is None
+    assert M._https("https://notapple.com/x") is None and M._https("javascript:alert(1)") is None
+    card = M._card({"kind": "song", "trackId": 5, "trackName": "T", "artistName": "A", "artworkUrl100": "https://x.mzstatic.com/a/100x100bb.jpg",
+                    "previewUrl": "https://evil.example/p.m4a", "trackViewUrl": "https://music.apple.com/s"})
+    assert card["previewUrl"] is None and card["artworkUrl"].endswith("/300x300bb.jpg")
+    assert M._card({"kind": "podcast", "trackId": 1}) is None
+
+
+def _closed_book_with_things(c):
+    couple(c)
+    a = draft(c, ANA, subject="Para ti", content="Línea uno.\nLínea <dos> & «tres».")
+    data(c.post(ANA, f"/api/pareja/letters/{a['id']}/send"))
+    b = draft(c, BEA, subject="Respuesta", content="Aquí estoy.")
+    data(c.post(BEA, f"/api/pareja/letters/{b['id']}/send"))
+    data(c.post(ANA, "/api/pareja/objects", json={"kind": "memory", "title": "El tren", "body": "Llovía."}), 201)
+    media = data(c.post(ANA, "/api/pareja/media", data={"file": (io.BytesIO(PNG), "a.png", "image/png")}, content_type="multipart/form-data"), 201)
+    data(c.post(ANA, "/api/pareja/objects", json={"kind": "photo", "title": "Mar", "mediaId": media["id"]}), 201)
+    draft(c, ANA, subject="Borrador mío", content="sin enviar")
+    data(c.post(BEA, "/api/pareja/close"))
+    return a, b
+
+
+def test_the_farewell_copy_has_everything_each_person_may_see(c):
+    a, b = _closed_book_with_things(c)
+    before = zipfile.ZipFile(io.BytesIO(c.get(ANA, "/api/pareja/farewell/export").data))
+    assert "Línea &lt;dos&gt; &amp; «tres»." in before.read("index.html").decode()  # exact words, only escaped
+    assert any("borradores" in n for n in before.namelist())  # Ana's own copy keeps her draft
+    data(c.post(ANA, f"/api/pareja/letters/{a['id']}/withdraw"))  # Ana takes hers back
+    res = c.get(BEA, "/api/pareja/farewell/export")
+    assert res.status_code == 200 and res.mimetype == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(res.data))
+    names = z.namelist()
+    assert "index.html" in names and "datos.json" in names
+    assert any(n.startswith("fotos/") and n.endswith(".png") for n in names)
+    txt = [n for n in names if n.endswith(".txt")]
+    assert len(txt) == 1 and "Aquí estoy." in z.read(txt[0]).decode()  # Bea sees hers; Ana's withdrawn letter is not in it
+    html = z.read("index.html").decode()
+    assert "El tren" in html and "Llovía." in html and "Borrador mío" not in html  # Ana's draft is Ana's alone
+    assert json.loads(before.read("datos.json"))["libro"] == "Nuestro Libro"
+    assert c.get(CARO, "/api/pareja/farewell/export").status_code == 404
+
+
+def test_the_universe_is_erased_when_both_confirm(c, app):
+    _closed_book_with_things(c)
+    st = data(c.get(ANA, "/api/pareja/state"))
+    assert st["farewell"]["mine"] is False and st["farewell"]["theirs"] is False and st["farewell"]["deleteOn"]
+    out = data(c.post(ANA, "/api/pareja/farewell/confirm"))
+    assert out["erased"] is False and out["farewell"]["mine"] is True
+    assert data(c.get(BEA, "/api/pareja/state"))["farewell"]["theirs"] is True
+    assert data(c.get(BEA, "/api/pareja/book"))["entries"]  # not erased until both
+    out = data(c.post(BEA, "/api/pareja/farewell/confirm"))
+    assert out["erased"] is True and out["status"] == "none"
+    for tok in (ANA, BEA):
+        assert data(c.get(tok, "/api/pareja/state"))["status"] == "none"
+    from pareja_models import Couple, CoupleLetter, CoupleMedia, CoupleObject
+    with app.app_context():
+        assert [m.query.count() for m in (Couple, CoupleLetter, CoupleMedia, CoupleObject)] == [0, 0, 0, 0]
+        from social_models import Notification
+        assert Notification.query.filter(Notification.kind.like("couple_%")).count() == 0
+
+
+def test_a_closed_book_is_erased_after_thirty_days(c, app):
+    _closed_book_with_things(c)
+    from datetime import datetime, timedelta
+    from models import db
+    from pareja_models import Couple
+    from services import pareja_farewell as F
+    with app.app_context():
+        couple_row = Couple.query.one()
+        couple_row.closed_at = datetime.utcnow() - timedelta(days=29)
+        db.session.commit()
+        assert F.sweep_expired(force=True) == 0
+        couple_row.closed_at = datetime.utcnow() - timedelta(days=31)
+        db.session.commit()
+        assert F.sweep_expired(force=True) == 1
+        assert Couple.query.count() == 0
+    assert data(c.get(ANA, "/api/pareja/state"))["status"] == "none"
+
+
+def test_an_open_book_cannot_be_farewelled(c):
+    couple(c)
+    assert c.post(ANA, "/api/pareja/farewell/confirm").status_code == 404
+    assert c.get(ANA, "/api/pareja/farewell/export").status_code == 404

@@ -8,10 +8,12 @@ citas (plans). Everything is private to the two people of a couple.
 import secrets
 from datetime import datetime
 
-from flask import Blueprint, Response, abort, request
+from flask import Blueprint, Response, abort, request, send_file
 from models import User, db
 from pareja_models import Couple, CoupleChapter, CoupleLetter, CoupleMedia, CoupleObject, CouplePlan
 from services import pareja as P
+from services import pareja_farewell as F
+from services import pareja_music as M
 from services import social as S
 from social_models import Notification
 
@@ -43,6 +45,7 @@ def _clear_notifications(user_id, kind, ref_id):
 
 
 def _state(user):
+    F.sweep_expired()  # books closed more than 30 days ago are erased the first time anyone looks, once a day
     couple = P.open_couple(user.id)
     if couple is None:
         closed = P.last_closed(user.id)
@@ -58,6 +61,8 @@ def _state(user):
     if status in ("active", "closed"):
         out["locked"] = bool(oid and S.blocked_between(user.id, oid))
         out["summary"] = _summary(user, couple)
+    if status == "closed":
+        out["farewell"] = F.farewell_state(couple, user.id)
     return out
 
 
@@ -101,7 +106,8 @@ def invite():
     if P.open_couple(target.id):
         return fail("Esa persona ya tiene un universo o una invitación en curso.", 409)
     S.rate_limit(Couple.query.filter_by(inviter_id=user.id), Couple.created_at, "couple_invite")
-    couple = Couple(inviter_id=user.id, partner_id=target.id, inviter_name=_name(user), partner_name=_name(target), status="pending")
+    couple = Couple(inviter_id=user.id, partner_id=target.id, inviter_name=_name(user), partner_name=_name(target), status="pending",
+                    message=P.short(_payload().get("message"), 280) or None)
     db.session.add(couple)
     db.session.flush()
     S.notify(target.id, "couple_invite", user.id, couple.id)
@@ -133,7 +139,7 @@ def accept():
 def decline():
     user = _me()
     couple = _pending(user, True)
-    couple.status = "declined"
+    couple.status, couple.message = "declined", None  # «Ahora no» leaves no trace of what was written
     _clear_notifications(user.id, "couple_invite", couple.id)
     db.session.commit()
     return ok(_state(user))
@@ -159,6 +165,31 @@ def close():
     couple.status, couple.closed_at, couple.closed_by = "closed", _now(), user.id
     db.session.commit()
     return ok(_state(user))
+
+
+def _closed_book(user):
+    couple = P.last_closed(user.id)
+    if couple is None:
+        abort(404, description="No hay un libro cerrado.")
+    return couple
+
+
+@bp.get("/farewell/export")
+def farewell_export():
+    """Each person's own copy of the closed book: index.html, letters (.txt), photos and datos.json in one .zip."""
+    user = _me()
+    couple = _closed_book(user)
+    return send_file(F.build_zip(couple, user.id), mimetype="application/zip", as_attachment=True,
+                     download_name=f"nuestro-libro-{couple.closed_at.date().isoformat() if couple.closed_at else 'cerrado'}.zip")
+
+
+@bp.post("/farewell/confirm")
+def farewell_confirm():
+    """«Ya tengo mi copia»: when both have said it, the universe is erased for good (otherwise 30 days after closing)."""
+    user = _me()
+    couple = _closed_book(user)
+    erased = F.confirm(couple, user.id)
+    return ok({"erased": erased, **_state(user)})
 
 
 @bp.patch("/couple")
@@ -374,7 +405,16 @@ def create_object():
     title, body = P.short(data.get("title"), 200), (data.get("body") if isinstance(data.get("body"), str) else "").strip()[:20000]
     url = P.short(data.get("url"), 600)
     media_id = None
-    if kind in ("song", "video"):
+    card = None
+    if kind == "song" and data.get("musicId"):
+        try:
+            card = M.provider.lookup(str(data["musicId"]))
+        except M.MusicUnavailable:
+            return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
+        if not card:
+            return fail("Esa canción no está en el catálogo.")
+        title, url = card["title"], card["storeUrl"] or ""
+    elif kind in ("song", "video"):
         if not url.lower().startswith(("http://", "https://")):
             return fail("Pega el enlace completo (empieza por https://).")
         if not title:
@@ -390,11 +430,28 @@ def create_object():
         return fail("Escribe algo antes de guardarlo.")
     S.rate_limit(CoupleObject.query.filter_by(author_id=user.id), CoupleObject.created_at, "couple_object")
     obj = CoupleObject(couple_id=couple.id, author_id=user.id, author_name=_name(user), kind=kind, title=title, body=body,
-                       source=P.short(data.get("source"), 200) or None, url=url or None, media_id=media_id,
+                       source=(card["artist"] if card else P.short(data.get("source"), 200)) or None, url=url or None, media_id=media_id,
+                       music_provider=card["provider"] if card else None, music_id=card["id"] if card else None,
+                       artwork_url=card["artworkUrl"] if card else None, preview_url=card["previewUrl"] if card else None,
+                       store_url=card["storeUrl"] if card else None,
                        happened_on=P.clean_date(data.get("happenedOn")), chapter_id=_chapter_id(couple.id, data.get("chapterId")))
     db.session.add(obj)
     db.session.commit()
     return ok(P.object_dict(obj, user.id), 201)
+
+
+@bp.get("/music/search")
+def music_search():
+    """Songs from the catalog, to dedicate one. Only people in an open universe may search."""
+    user = _me()
+    P.my_book(user, need_active=True)
+    term = P.short(request.args.get("q"), 80)
+    if len(term) < 2:
+        return ok([])
+    try:
+        return ok(M.provider.search(term))
+    except M.MusicUnavailable:
+        return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
 
 
 @bp.get("/objects")
