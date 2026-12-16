@@ -175,7 +175,7 @@ export const plans = {
 
 export const challenges = {
   kicker: 'Retos de lectura',
-  title: ['Retos', 'para leer con calma'], // [texto, énfasis]
+  title: 'Retos y logros olímpicos',
   sub: 'Pequeñas empresas con sello. Sin puntos ni rachas que se rompan: puedes pausar, retomar o empezar de nuevo cuando quieras, y los sellos ganados se quedan contigo.',
   back: 'Descubrir',
   link: 'Retos de lectura',
