@@ -12,6 +12,7 @@ import StringLights from '../components/ui/StringLights'
 import { authorsLine } from '../lib/format'
 import { discover as copy, challenges as challengesCopy } from '../lib/copy'
 import PlansStrip from '../components/plans/PlansStrip'
+import TertuliaStrip from '../components/social/TertuliaStrip'
 import ShareBookButton from '../components/social/ShareBookButton'
 import { useImpression } from '../hooks/useSignals'
 import { bookKey, trackBook } from '../lib/signals'
@@ -225,6 +226,8 @@ export default function Discover() {
       <MoodStrip />
 
       <PlansStrip version={libraryVersion} />
+
+      <TertuliaStrip />
 
       <p className="mb-14 text-sm text-ink-3">
         <Link to="/descubrir/retos" className="underline decoration-line-strong underline-offset-4 hover:text-ink" title={challengesCopy.linkHint}>

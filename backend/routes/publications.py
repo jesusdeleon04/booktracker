@@ -30,6 +30,16 @@ bp = Blueprint("publications", __name__, url_prefix="/api/publications")
 
 MAX_CHARS = 200_000
 AUDIENCES = ("private", "friends")
+KINDS = ("escrito", "poema", "resena", "carta", "momento")
+
+
+def _kind_and_public(data, current_kind="escrito", current_public=False):
+    """`kind` (escrito | poema | resena | carta | momento) and `public`. Any format may be public (it then joins the
+    feeds of the Tertulia; poems also the poetry selection). Returns (kind, public) or an error string."""
+    kind = data.get("kind", current_kind)
+    if kind not in KINDS:
+        return "Formato no válido."
+    return kind, bool(data.get("public", current_public))
 REACTIONS = {
     "gracias": "Gracias por compartirlo",
     "pensando": "Me quedé pensando",
@@ -171,11 +181,16 @@ def publish():
         return fail("El escrito está en blanco: escribe algo antes de publicarlo.")
     if len(content) > MAX_CHARS:
         return fail("El escrito es demasiado largo para publicarlo.")
+    kp = _kind_and_public(data)
+    if isinstance(kp, str):
+        return fail(kp)
+    if kp[1] and audience != "friends":
+        return fail("Para que lo lea todo el mundo no puede ser privado.")
     S.rate_limit(Publication.query.filter_by(author_id=user.id), Publication.created_at, "publication")
     title = (data.get("title") if isinstance(data.get("title"), str) else writing.title or "").strip()[:300] or "Sin título"
     pub = Publication(author_id=user.id, source_writing_id=writing.id, client_key=key, title=title,
                       intro=(str(data.get("intro") or "").strip()[:600] or None), audience=audience,
-                      withdrawn_at=None if audience == "friends" else datetime.utcnow())
+                      kind=kp[0], is_public=kp[1], withdrawn_at=None if audience == "friends" else datetime.utcnow())
     _snapshot(pub, writing, user)
     db.session.add(pub)
     db.session.commit()
@@ -230,11 +245,18 @@ def update_publication(pub_id):
     pub = _mine(pub_id, user)
     data = _payload()
     changed_text = False
+    if "kind" in data or "public" in data:
+        kp = _kind_and_public(data, pub.kind or "escrito", bool(pub.is_public))
+        if isinstance(kp, str):
+            return fail(kp)
+        pub.kind, pub.is_public = kp
     if "audience" in data:
         if data["audience"] not in AUDIENCES:
             return fail("Audiencia no válida.")
         pub.audience = data["audience"]
         pub.withdrawn_at = datetime.utcnow() if data["audience"] == "private" else None
+    if pub.is_public and pub.audience != "friends":
+        pub.is_public = False  # withdrawn work leaves the poetry selection too
     if "title" in data:
         title = (data.get("title") or "").strip()[:300] or "Sin título"
         changed_text = changed_text or title != pub.title
@@ -337,6 +359,8 @@ def comment(pub_id):
         db.session.add(PublicationComment(publication_id=pub.id, thread_user_id=thread, author_id=user.id, body=body))
         S.notify(thread, "pub_reply", user.id, pub.id)
     else:
+        if not S.are_friends(user.id, pub.author_id):  # public readers can react, but only friends open a thread
+            return fail("Puedes reaccionar a lo que lee todo el mundo; para escribirle, antes hazte su amigo.", 403)
         db.session.add(PublicationComment(publication_id=pub.id, thread_user_id=user.id, author_id=user.id, body=body))
         S.notify(pub.author_id, "pub_comment", user.id, pub.id)
     db.session.commit()

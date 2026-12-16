@@ -37,6 +37,9 @@ class SocialProfile(db.Model):
     show_writings = db.Column(db.String(8), nullable=False, default="friends")  # friends | nobody (section of published writings)
     # Opt-in: my well-rated books may, anonymously, nudge my friends' suggestions.
     share_taste = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Private profile: following needs the owner's approval and public poems are only for approved followers
+    # (and friends). Off by default: following is direct.
+    is_private = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
@@ -71,6 +74,81 @@ class UserBlock(db.Model):
     __table_args__ = (
         db.UniqueConstraint("blocker_id", "blocked_id", name="uq_block_pair"),
         db.CheckConstraint("blocker_id <> blocked_id", name="ck_block_self"),
+    )
+
+
+class Follow(db.Model):
+    """One-way following between two people (unlike friendship, it needs no reply).
+
+    `status` is "active" (the follower sees what the person makes public) or "pending" (the person has a
+    private profile and has not approved yet). Direct vs approved following is decided by
+    `SocialProfile.is_private`, not by the schema, so either policy fits."""
+
+    __tablename__ = "follows"
+    id = db.Column(db.Integer, primary_key=True)
+    follower_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    followed_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = db.Column(db.String(8), nullable=False, default="active")  # active | pending
+    created_at = db.Column(db.DateTime, default=_now)
+    responded_at = db.Column(db.DateTime)
+    __table_args__ = (
+        db.UniqueConstraint("follower_id", "followed_id", name="uq_follow_pair"),
+        db.CheckConstraint("follower_id <> followed_id", name="ck_follow_self"),
+        db.CheckConstraint("status in ('active', 'pending')", name="ck_follow_status"),
+    )
+
+
+class PoetFollow(db.Model):
+    """A reader follows a classic poet of the catalogue (identified by its Wikidata Q-id)."""
+
+    __tablename__ = "poet_follows"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    poet_qid = db.Column(db.String(20), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (db.UniqueConstraint("user_id", "poet_qid", name="uq_poet_follow"),)
+
+
+class UserMute(db.Model):
+    """`user_id` no longer sees `muted_id` in their feeds (softer than blocking: nobody is told, nothing else changes)."""
+
+    __tablename__ = "user_mutes"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    muted_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "muted_id", name="uq_user_mute"),
+        db.CheckConstraint("user_id <> muted_id", name="ck_mute_self"),
+    )
+
+
+class FeedHide(db.Model):
+    """«No me interesa»: a publication `user_id` does not want in their feeds."""
+
+    __tablename__ = "feed_hides"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    publication_id = db.Column(db.Integer, db.ForeignKey("publications.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    __table_args__ = (db.UniqueConstraint("user_id", "publication_id", name="uq_feed_hide"),)
+
+
+class Report(db.Model):
+    """A reader's report of a publication. The author is never told who reported. Three different readers'
+    open reports take the publication out of the feeds and the poets list until someone reviews it."""
+
+    __tablename__ = "reports"
+    id = db.Column(db.Integer, primary_key=True)
+    reporter_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    publication_id = db.Column(db.Integer, db.ForeignKey("publications.id", ondelete="CASCADE"), nullable=False, index=True)
+    reason = db.Column(db.String(16), nullable=False)
+    note = db.Column(db.String(500))
+    status = db.Column(db.String(10), nullable=False, default="open")  # open | reviewed | dismissed
+    created_at = db.Column(db.DateTime, default=_now, index=True)
+    __table_args__ = (
+        db.UniqueConstraint("reporter_id", "publication_id", name="uq_report_once"),
+        db.CheckConstraint("status in ('open', 'reviewed', 'dismissed')", name="ck_report_status"),
     )
 
 
@@ -248,6 +326,11 @@ class Publication(db.Model):
     cover_width = db.Column(db.Integer)
     cover_height = db.Column(db.Integer)
     audience = db.Column(db.String(8), nullable=False, default="friends")  # private | friends
+    # Format: escrito | poema | resena | carta (typed letter) | momento (reading moment). Any publication may also
+    # be `is_public`: readable by any signed-in reader and part of the feeds; public poems also list their author
+    # among the poets of Lectio. `is_public` only matters while audience is "friends" (and the profile is not private).
+    kind = db.Column(db.String(12), nullable=False, default="escrito", server_default="escrito")
+    is_public = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     published_at = db.Column(db.DateTime, default=_now, index=True)  # first time it reached friends
     updated_at = db.Column(db.DateTime)  # last time the author refreshed it from the writing
     withdrawn_at = db.Column(db.DateTime)
@@ -255,6 +338,7 @@ class Publication(db.Model):
     __table_args__ = (
         db.UniqueConstraint("author_id", "client_key", name="uq_publication_once"),
         db.CheckConstraint("audience in ('private', 'friends')", name="ck_publication_audience"),
+        db.CheckConstraint("kind in ('escrito', 'poema', 'resena', 'carta', 'momento')", name="ck_publication_kind"),
     )
 
 

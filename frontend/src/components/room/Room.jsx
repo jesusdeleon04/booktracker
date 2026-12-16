@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ROOM_IMG, polyBox, roomCopy, roomGroups, sparkPoints, thumbStyle } from '../../lib/room'
+import { ROOM_SCENE, polyBox, roomGroups, sparkPoints, thumbStyle } from '../../lib/room'
 import './room.css'
 
 const WIDE = '(min-width: 720px)'
@@ -16,6 +16,50 @@ function useWide() {
     return () => mq.removeEventListener('change', on)
   }, [])
   return wide
+}
+
+/** The reader's own photo, once it has really loaded (a broken link never leaves a hole in the picture). */
+function usePhoto(src) {
+  const [ok, setOk] = useState(null)
+  useEffect(() => {
+    setOk(null)
+    if (!src || typeof Image === 'undefined') return undefined
+    let live = true
+    const im = new Image()
+    im.referrerPolicy = 'no-referrer'
+    im.onload = () => live && setOk(src)
+    im.onerror = () => live && setOk(null)
+    im.src = src
+    return () => {
+      live = false
+    }
+  }, [src])
+  return ok
+}
+
+/** The photo, clipped into the frame of the picture where `scene.photos` says (portrait, certificate oval). */
+function Photos({ scene, photo, hotId, objects }) {
+  const spots = Object.entries(scene.photos || {}).filter(([id]) => photo && objects.some((o) => o.id === id))
+  if (!spots.length) return null
+  return (
+    <g aria-hidden="true" className="room-photos">
+      {spots.map(([id, p]) => {
+        const cx = p.x + p.w / 2
+        const cy = p.y + p.h / 2
+        const clip = p.shape === 'ellipse' ? <ellipse cx={cx} cy={cy} rx={p.w / 2} ry={p.h / 2} /> : <rect x={p.x} y={p.y} width={p.w} height={p.h} rx="2" />
+        return (
+          <g key={id} className={`room-photo${p.old ? ' is-old' : ''}${hotId === id ? ' is-hot' : ''}`} transform={p.skew ? `translate(${p.x} ${p.y}) skewY(${p.skew}) translate(${-p.x} ${-p.y})` : undefined}>
+            <clipPath id={`room-photo-${id}`}>{clip}</clipPath>
+            <image href={photo} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#room-photo-${id})`} referrerPolicy="no-referrer" />
+            {/* soft edge so it sits in the painting like it belongs there */}
+            <g clipPath={`url(#room-photo-${id})`}>
+              <rect x={p.x} y={p.y} width={p.w} height={p.h} fill="url(#room-photo-shade)" />
+            </g>
+          </g>
+        )
+      })}
+    </g>
+  )
 }
 
 const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
@@ -51,7 +95,8 @@ function Spot({ obj, hot, down, onHot, onDown }) {
 }
 
 /** Desktop: the picture, with the objects as zones. The pointed object rises, brightens and shows its plaque. */
-function Scene({ objects }) {
+function Scene({ objects, scene, photo }) {
+  const { img: ROOM_IMG, copy: roomCopy } = scene
   const [hotId, setHot] = useState(null)
   const [down, setDown] = useState(false)
   const ref = useRef(null)
@@ -93,6 +138,10 @@ function Scene({ objects }) {
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" fetchPriority="high" draggable="false" />
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
           <defs>
+            <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
+              <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
+            </radialGradient>
             {hot && (
               <>
                 {/* a feathered mask: the light fades out softly, with no hard outline around the object */}
@@ -131,6 +180,7 @@ function Scene({ objects }) {
               </g>
             </g>
           )}
+          <Photos scene={scene} photo={photo} hotId={hotId} objects={objects} />
           {objects.map((o) => (
             <Spot key={o.id} obj={o} hot={o.id === hotId} down={down} onHot={setHot} onDown={setDown} />
           ))}
@@ -152,21 +202,31 @@ function Scene({ objects }) {
 }
 
 /** Mobile: the room as a small picture, then big cards cropped from it, with every label always visible. */
-function Cards({ objects }) {
+function Cards({ objects, scene, photo }) {
+  const { img: ROOM_IMG, copy: roomCopy } = scene
   return (
     <>
       <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden="true">
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" draggable="false" />
+        <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} aria-hidden="true">
+          <defs>
+            <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
+              <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
+              <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
+            </radialGradient>
+          </defs>
+          <Photos scene={scene} photo={photo} hotId={null} objects={objects} />
+        </svg>
         <div className="room-light" />
       </div>
       <nav className="room-list" aria-label={roomCopy.sceneLabel}>
-        {roomGroups(objects).map((g) => (
+        {roomGroups(objects, roomCopy.groups).map((g) => (
           <section key={g.key} aria-label={g.title} className="room-group">
             <p className="kicker room-group-title">{g.title}</p>
             <div className="room-grid">
               {g.items.map((o, i) => (
                 <Link key={o.id} to={o.to} className="room-card" style={{ '--i': i }} aria-describedby={`room-hint-${o.id}`}>
-                  <span className="room-thumb" style={thumbStyle(o.poly)} aria-hidden="true" />
+                  <span className="room-thumb" style={thumbStyle(o.poly, ROOM_IMG)} aria-hidden="true" />
                   <span className="room-plaque">{o.label}</span>
                   <span className="room-hint" id={`room-hint-${o.id}`}>
                     {o.hint}
@@ -181,10 +241,13 @@ function Cards({ objects }) {
   )
 }
 
-export default function Room({ objects }) {
+/** `scene` cambia la imagen y los textos: el estudio de inicio y la oficina de correos de la Tertulia comparten todo lo demás. */
+export default function Room({ objects, scene = ROOM_SCENE, photo = null }) {
   const wide = useWide()
+  const shown = usePhoto(photo)
+  const roomCopy = scene.copy
   return (
-    <div className="room">
+    <div className={`room${scene.className ? ` ${scene.className}` : ''}`}>
       <header className="room-head">
         <p className="kicker">{roomCopy.kicker}</p>
         <h1 className="font-display room-title">
@@ -192,7 +255,7 @@ export default function Room({ objects }) {
         </h1>
         <p className="room-sub">{roomCopy.sub}</p>
       </header>
-      {wide ? <Scene objects={objects} /> : <Cards objects={objects} />}
+      {wide ? <Scene objects={objects} scene={scene} photo={shown} /> : <Cards objects={objects} scene={scene} photo={shown} />}
     </div>
   )
 }

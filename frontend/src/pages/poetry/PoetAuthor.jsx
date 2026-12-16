@@ -6,6 +6,8 @@ import { Spinner } from '../../components/ui/Bits'
 import { JurisdictionSelect, PoemCard, Portrait, RightsBadge, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
 import { LANGS, lifespan, poetryApi } from '../../lib/poetry'
 import { usePoetry } from '../../store/usePoetry'
+import { useStore } from '../../store/useStore'
+import { FollowPoetButton } from '../../components/social/FollowButtons'
 import { BookCard } from './PoetryBooks'
 
 function PoemsFrom({ qid, source, lang, savedPids }) {
@@ -60,6 +62,7 @@ export default function PoetAuthor() {
   const [j] = useJurisdiction()
   const [state, setState] = useState({ status: 'loading' })
   const [tab, setTab] = useState(null)
+  const social = useStore((s) => s.authRequired)
   const items = usePoetry((s) => s.items)
   const init = usePoetry((s) => s.init)
   const savedPids = useMemo(() => new Set(items.map((i) => i.pid)), [items])
@@ -122,6 +125,7 @@ export default function PoetAuthor() {
               {a.countries?.length ? ` · ${a.countries.join(', ')}` : ''}
             </p>
             {a.description && <p className="mt-1 text-ink-2 first-letter:uppercase">{a.description}</p>}
+            {social && <div className="mt-3"><FollowPoetButton qid={qid} /></div>}
             <div className="mt-3 flex flex-wrap gap-1.5">
               {[...(a.curatedMovements || []), ...(a.movements || []).filter((m) => !(a.curatedMovements || []).some((c) => c.label.toLowerCase() === m.label.toLowerCase()))]
                 .slice(0, 5)

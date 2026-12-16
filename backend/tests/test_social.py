@@ -74,6 +74,12 @@ def test_local_mode_has_no_tertulia(monkeypatch):
     assert app.test_client().get("/api/social/me").status_code == 403
 
 
+def test_summary_carries_the_readers_photo_for_the_rooms(c):
+    assert data(c.get(ANA, "/api/social/summary"))["avatar"] == "https://example.com/ana.jpg"
+    data(c.patch(ANA, "/api/social/me", json={"avatarMode": "none"}))
+    assert data(c.get(ANA, "/api/social/summary"))["avatar"] is None
+
+
 def test_profile_is_created_from_google_and_customisations_win(c):
     p = me(c, ANA)
     assert p["username"].startswith("analectora") and p["googleName"] == "Ana Lectora"

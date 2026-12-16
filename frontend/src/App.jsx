@@ -54,6 +54,9 @@ const PoetryBooks = lazy(() => import('./pages/poetry/PoetryBooks'))
 const PoetryBook = lazy(() => import('./pages/poetry/PoetryBook'))
 const PoetryAnthology = lazy(() => import('./pages/poetry/PoetryAnthology'))
 const Tertulia = lazy(() => import('./pages/social/Tertulia'))
+const Office = lazy(() => import('./pages/social/Office'))
+const TertuliaFeed = lazy(() => import('./pages/social/Feed'))
+const Readers = lazy(() => import('./pages/social/Readers'))
 const Correspondence = lazy(() => import('./pages/social/Correspondence'))
 const LetterView = lazy(() => import('./pages/social/LetterView'))
 const Gifts = lazy(() => import('./pages/social/Gifts'))
@@ -193,7 +196,9 @@ export default function App() {
           <Route path="poesia/antologia/:key" element={<PoetryAnthology />} />
           {cfg.authRequired && (
             <Route path="tertulia" element={<Tertulia />}>
-              <Route index element={<Correspondence />} />
+              <Route path="feed" element={<TertuliaFeed />} />
+              <Route index element={<Office />} />
+              <Route path="correspondencia" element={<Correspondence />} />
               <Route path="obsequios" element={<Gifts />} />
               <Route path="escritos" element={<Writings />} />
               <Route path="escritos/:id" element={<WritingView />} />
@@ -205,6 +210,7 @@ export default function App() {
               <Route path="lector/:username" element={<PersonPage />} />
             </Route>
           )}
+          {cfg.authRequired && <Route path="lectores" element={<Readers />} />}
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

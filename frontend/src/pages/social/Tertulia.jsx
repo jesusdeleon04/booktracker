@@ -1,28 +1,34 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet } from 'react-router'
-import { Bell, BookHeart, BookOpen, Feather, Gift, Mail, UserRound, Users } from 'lucide-react'
+import { NavLink, Outlet, useLocation } from 'react-router'
+import { Bell, BookHeart, BookOpen, Feather, Gift, Mail, Mailbox, Newspaper, UserRound, Users } from 'lucide-react'
 import { useSocial } from '../../store/useSocial'
 
 const TABS = [
-  { to: '/tertulia', end: true, label: 'Correspondencia', icon: Mail, badge: 'letters' },
+  { to: '/tertulia', end: true, label: 'Oficina', icon: Mailbox },
+  { to: '/tertulia/feed', label: 'Para ti', icon: Newspaper },
+  { to: '/tertulia/correspondencia', label: 'Correspondencia', icon: Mail, badge: 'letters' },
   { to: '/tertulia/obsequios', label: 'Obsequios', icon: Gift },
   { to: '/tertulia/escritos', label: 'Escritos', icon: Feather },
   { to: '/tertulia/libros', label: 'Libros', icon: BookOpen },
   { to: '/tertulia/pareja', label: 'Nuestro Libro', icon: BookHeart },
   { to: '/tertulia/amigos', label: 'Amigos', icon: Users, badge: 'requests' },
+  { to: '/lectores', label: 'Lectores', icon: Users },
   { to: '/tertulia/avisos', label: 'Avisos', icon: Bell, badge: 'notifications' },
-  { to: '/tertulia/ficha', label: 'Tu ficha', icon: UserRound },
+  { to: '/tertulia/ficha', label: 'Editar perfil', icon: UserRound },
 ]
 
-/** The Tertulia: correspondence first, then gifts, friends and notices. */
+/** The Tertulia: opens in the post office (its objects are the menu); inside a section, the tabs. */
 export default function Tertulia() {
   const summary = useSocial((s) => s.summary)
+  const tabs = summary.username ? [...TABS.slice(0, 2), { to: `/tertulia/lector/${summary.username}`, label: 'Mi perfil', icon: UserRound }, ...TABS.slice(2)] : TABS
   const startPolling = useSocial((s) => s.startPolling)
   useEffect(() => startPolling(), [startPolling])
+  const office = useLocation().pathname.replace(/\/+$/, '') === '/tertulia'
   return (
     <div>
+      {!office && (
       <nav className="no-scrollbar -mx-4 mb-8 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0" aria-label="Tertulia">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
@@ -44,6 +50,7 @@ export default function Tertulia() {
           </NavLink>
         ))}
       </nav>
+      )}
       <Outlet />
     </div>
   )

@@ -1215,6 +1215,29 @@ input[type="range"].slider::-moz-range-thumb {
     white-space: nowrap;
   }
 
+  /* Poet seal: the ONE place that tells a classic poet from a reader of Lectio who publishes poems.
+     Both kinds share the card; change this block (and components/poetry/PoetSeal.jsx) to restyle the distinction. */
+  .poet-seal {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .poet-seal[data-kind='classic'] {
+    color: var(--ink-3);
+    text-transform: uppercase;
+  }
+  .poet-seal[data-kind='user'] {
+    color: var(--accent);
+    font-style: italic;
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: 0.01em;
+  }
+
   .poetry-focus {
     position: fixed;
     inset: 0;

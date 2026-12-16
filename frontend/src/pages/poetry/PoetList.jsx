@@ -4,6 +4,8 @@ import { ArrowLeft } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { PoetCard, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
 import { LANGS, poetryApi } from '../../lib/poetry'
+import { socialApi } from '../../lib/social'
+import { useStore } from '../../store/useStore'
 
 const SECTIONS = { colombiana: 'Poesía colombiana', clasica: 'Poesía clásica', latinoamericana: 'Poesía latinoamericana', universal: 'Poesía universal', contemporanea: 'Poesía contemporánea' }
 const ERAS = { antigua: 'Antigüedad', medieval: 'Edad Media', 'xvi-xvii': 'Siglos XVI–XVII', xviii: 'Siglo XVIII', xix: 'Siglo XIX', xx: 'Siglo XX' }
@@ -17,6 +19,8 @@ export default function PoetList() {
   const navigate = useNavigate()
   const [j] = useJurisdiction()
   const [state, setState] = useState({ status: 'loading' })
+  const social = useStore((s) => s.authRequired)
+  const [readers, setReaders] = useState([])
   const section = params.get('seccion') || ''
   const movement = params.get('movimiento') || ''
   const era = params.get('epoca') || ''
@@ -31,6 +35,17 @@ export default function PoetList() {
       .catch((err) => err.name !== 'AbortError' && setState({ status: 'error', error: err.message }))
     return () => ctrl.abort()
   }, [section, movement, era, language, j])
+
+  // Readers who published poems sit beside the classics (only with no section/movement/era filter: they have none).
+  const unfiltered = !section && !movement && !era && !language
+  useEffect(() => {
+    if (!social || !unfiltered) return setReaders([])
+    let live = true
+    socialApi.poets().then((r) => live && setReaders(r)).catch(() => live && setReaders([]))
+    return () => {
+      live = false
+    }
+  }, [social, unfiltered])
 
   const set = (k, v) => {
     const next = new URLSearchParams(params)
@@ -92,8 +107,11 @@ export default function PoetList() {
         <>
           <SourceErrors errors={state.errors} />
           <p className="mb-4 font-mono text-[11px] text-ink-3">{state.poets.length} autores · fechas y retratos de Wikidata</p>
-          {state.poets.length ? (
+          {state.poets.length || readers.length ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {readers.map((r) => (
+                <PoetCard key={`u${r.id}`} poet={r} />
+              ))}
               {state.poets.map((p) => (
                 <PoetCard key={p.qid} poet={p} />
               ))}

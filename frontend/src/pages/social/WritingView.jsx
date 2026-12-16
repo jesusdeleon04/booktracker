@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
-import { ArrowLeft, PenLine, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, Flag, PenLine, Send, Trash2 } from 'lucide-react'
+import ReportDialog from '../../components/social/ReportDialog'
 import { Spinner } from '../../components/ui/Bits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { Avatar } from '../../components/social/SocialBits'
 import { CategoryStamp } from '../../components/studio/StudioBits'
-import { AUDIENCES, lettersApi, longDate, publicationsApi, when } from '../../lib/social'
+import { AUDIENCES, FORMATS, lettersApi, longDate, publicationsApi, when } from '../../lib/social'
 import { publish as publishCopy, writings as copy } from '../../lib/copy'
 import { useStore } from '../../store/useStore'
 
@@ -19,6 +20,7 @@ export default function WritingView() {
   const [cover, setCover] = useState(null)
   const [busy, setBusy] = useState(null)
   const [confirm, setConfirm] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [reply, setReply] = useState('')
   const [replyTo, setReplyTo] = useState({})
 
@@ -166,10 +168,19 @@ export default function WritingView() {
           <div className="typed text-[clamp(16px,1.9vw,19px)] leading-[1.85] break-words whitespace-pre-wrap">{pub.content}</div>
         </div>
         <p className="mt-5 text-center font-mono text-[11px] text-ink-3">
+          {pub.kind && pub.kind !== 'escrito' ? `${FORMATS[pub.kind]?.label} · ` : ''}
           {pub.wordCount} palabras
-          {pub.updatedAt ? ` · actualizado ${when(pub.updatedAt)}` : ''} · para {AUDIENCES[pub.audience].label.toLowerCase()}
+          {pub.updatedAt ? ` · actualizado ${when(pub.updatedAt)}` : ''} · para {pub.public && pub.audience === 'friends' ? 'todos los lectores (selección de poesía)' : AUDIENCES[pub.audience].label.toLowerCase()}
         </p>
       </motion.article>
+      {!mine && (
+        <div className="mt-3 text-center">
+          <button className="btn btn-ghost btn-sm text-ink-3" onClick={() => setReporting(true)}>
+            <Flag size={13} /> Denunciar
+          </button>
+          <ReportDialog open={reporting} onClose={() => setReporting(false)} publicationId={pub.id} />
+        </div>
+      )}
 
       {mine ? (
         <section className="mt-10">
