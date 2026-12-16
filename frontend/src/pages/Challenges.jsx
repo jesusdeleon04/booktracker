@@ -6,7 +6,9 @@ import { useStore } from '../store/useStore'
 import { challenges as copy } from '../lib/copy'
 import { groupChallenges } from '../lib/challenges'
 import ChallengeCard from '../components/challenges/ChallengeCard'
-import { EmptyState, PageTitle } from '../components/ui/Bits'
+import { RelicDefs } from '../components/challenges/Relics'
+import { EmptyState } from '../components/ui/Bits'
+import '../components/challenges/santuario.css'
 
 /** Retos de lectura: el tablero. La lectura misma queda limpia; el juego vive solo aquí. */
 export default function Challenges() {
@@ -58,9 +60,13 @@ export default function Challenges() {
       <Link to="/descubrir" className="mb-8 inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink">
         <ArrowLeft size={15} /> {copy.back}
       </Link>
-      <PageTitle kicker={copy.kicker} sub={copy.sub}>
-        {copy.title[0]} <em className="display-wonk">{copy.title[1]}</em>
-      </PageTitle>
+      <div className="sx-hall">
+        <RelicDefs />
+        <div className="sx-meander" aria-hidden="true" />
+        <header className="sx-lintel">
+          <h1>{copy.title}</h1>
+          <p>{copy.sub}</p>
+        </header>
 
       {state === 'error' && <EmptyState title={copy.loadFailed} />}
       {state === 'loading' && (
@@ -74,22 +80,23 @@ export default function Challenges() {
 
       {state === 'ready' &&
         blocks.map((block) => (
-          <section key={block.key} className="mb-14" aria-label={copy.blocks[block.key].title}>
-            <h2 className="font-display mb-5 border-b border-line pb-2 text-[1.6rem] leading-tight md:text-3xl">
-              {copy.blocks[block.key].title}
-            </h2>
-            {block.groups.map(({ branch, items }) => (
-              <div key={branch.key} className="mb-8">
-                <p className="kicker mb-3">{branch.title}</p>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {items.map((c) => (
-                    <ChallengeCard key={c.key} challenge={c} books={myBooks} busy={busy} onAct={act} />
-                  ))}
+          <section key={block.key} className="sx-block" aria-label={copy.blocks[block.key].title}>
+            <h2 className="sx-frieze">{copy.blocks[block.key].title}</h2>
+            <div className="sx-groups">
+              {block.groups.map(({ branch, items }) => (
+                <div key={branch.key} className="sx-branch" data-solo={items.length === 1 || undefined}>
+                  <p className="sx-branch-name">{branch.title}</p>
+                  <div className="sx-court">
+                    {items.map((c) => (
+                      <ChallengeCard key={c.key} challenge={c} books={myBooks} busy={busy} onAct={act} />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
         ))}
+      </div>
     </div>
   )
 }
