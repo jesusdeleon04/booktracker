@@ -128,15 +128,13 @@ describe('el escritorio en pantalla', () => {
     )
   }
 
-  it('en pantalla ancha, los lomos son botones que eligen libro y los objetos enlazan a rutas reales', () => {
+  it('en pantalla ancha, la repisa es la de la imagen y lleva a elegir libro en la biblioteca', () => {
     stubWide(true)
-    const pick = vi.fn()
-    const { container } = mount({ pick, archive: vi.fn(), library: vi.fn(), manage: vi.fn() })
-    fireEvent.click(screen.getByRole('button', { name: /^Cuentos:/ }))
-    expect(pick).toHaveBeenCalledWith(2)
-    expect(screen.getByRole('button', { name: /^Mi novela:/ }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.keyDown(screen.getByRole('button', { name: /^Poesía:/ }), { key: 'Enter' })
-    expect(pick).toHaveBeenCalledWith(3)
+    const library = vi.fn()
+    const { container } = mount({ pick: vi.fn(), archive: vi.fn(), library, manage: vi.fn() })
+    expect(container.querySelector('.desk-spine')).toBeNull() // ningún lomo dibujado encima de la imagen
+    fireEvent.click(screen.getByRole('button', { name: /^Elegir libro:/ }))
+    expect(library).toHaveBeenCalled()
     const hrefs = [...container.querySelectorAll('a.room-spot')].map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('/estudio/libro/1/atlas')
     expect(hrefs).toContain('/estudio/libro/1')

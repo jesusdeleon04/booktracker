@@ -266,7 +266,8 @@ export function deskObjects(model, act = {}) {
       poly: [[728, 76], [920, 62], [926, 290], [742, 282]], ...(routes.atlas ? { to: routes.atlas } : { onActivate: act.manage }) },
     { id: 'cork', label: 'Atlas', hint: routes.atlas ? `Personajes, lugares y relaciones de «${model.bookName}»` : noBookHint, group: 'atlas',
       poly: [[948, 62], [1315, 38], [1322, 262], [1262, 325], [950, 298]], ...(routes.atlas ? { to: routes.atlas } : { onActivate: act.manage }) },
-    { id: 'shelf', label: 'Biblioteca', hint: 'Todos tus libros y escritos, más abajo', group: 'books', poly: rect(312, 64, 118, 40), onActivate: act.library },
+    { id: 'shelf', label: 'Elegir libro', hint: 'Tus libros, en la biblioteca de abajo: el que elijas pasa a la mesa', group: 'books',
+      poly: [[312, 64], [430, 64], [430, 104], [580, 112], [580, 300], [120, 300], [120, 112], [312, 104]], onActivate: act.library },
     { id: 'archive', label: 'Borradores y archivo', hint: model.loose ? `${model.loose} ${model.loose === 1 ? 'escrito suelto' : 'escritos sueltos'}: retómalos o mándalos a un libro` : 'Aquí caen los escritos que no están en ningún libro', group: 'archive',
       poly: [[478, 348], [630, 348], [655, 382], [655, 440], [520, 446], [462, 425], [462, 385]], onActivate: act.archive },
     { id: 'typewriter', label: 'Seguir escribiendo', hint: model.typewriter.empty ? 'Empieza el primer escrito de este libro' : `«${model.typewriter.title}»: sigue donde lo dejaste`, group: 'write',
@@ -277,13 +278,6 @@ export function deskObjects(model, act = {}) {
       poly: [[1100, 455], [1170, 455], [1180, 490], [1250, 500], [1300, 520], [1318, 545], [1275, 568], [1220, 578], [1113, 578], [1075, 548], [1055, 520], [1085, 500]], to: routes.new },
     ...[...model.sheets].reverse().map((s) => ({
       id: `sheet-${s.id}`, label: s.title, hint: s.blank ? 'Empieza este libro con una hoja en blanco' : 'Abre este escrito en el editor', group: 'sheets', poly: s.poly, to: s.to, sheet: true,
-    })),
-    ...model.spines.map((s) => ({
-      id: `spine-${s.id}`,
-      label: s.more ? `${s.more} libros más` : s.label,
-      hint: s.more ? 'Mira todos tus libros en la biblioteca' : `${s.count} ${s.count === 1 ? 'escrito' : 'escritos'} · elegir este libro`,
-      group: 'spines', poly: rect(s.x, s.y - (s.active ? 9 : 0), s.w, s.h), pressed: s.active, spine: true,
-      onActivate: s.more ? act.library : () => act.pick?.(s.id),
     })),
   ]
   return objs
