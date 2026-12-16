@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../supabase', () => ({ supabase: null }))
@@ -48,8 +49,9 @@ describe('la carta celeste', () => {
   it('el buzón rápido guarda una nota', async () => {
     const onInbox = vi.fn(async () => {})
     const onOpen = vi.fn()
-    render(<Cover title="La obra" counts={{ personajes: 2 }} onInbox={onInbox} onOpen={onOpen} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Personajes: 2 fichas' }))
+    render(<MemoryRouter><Cover base="/atlas" title="La obra" counts={{ personajes: 2 }} onInbox={onInbox} onOpen={onOpen} /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Personajes: 2 fichas' }).getAttribute('href')).toBe('/atlas/fichas?cat=personajes')
+    fireEvent.click(screen.getByRole('button', { name: /^Personajes/ }))
     expect(onOpen).toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText(/Buzón rápido/), { target: { value: 'la hermana que no aparece' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
