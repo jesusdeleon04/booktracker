@@ -4,6 +4,7 @@ import { useAtlasRevision } from '../../lib/atlas/revision'
 import { Basis, BasisLegend, CorpusScore, useCorpus } from './Basis'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
+import Board from './Board'
 
 const pct = (x) => `${Math.round((x || 0) * 100)} %`
 
@@ -61,10 +62,10 @@ export default function Why({ bookId, cards = [] }) {
       {data && data.edges.length > 0 && (
         <>
           <div className="atlas-sec">Hacia atrás: por qué ocurre</div>
-          {data.causes.length === 0 ? <p className="atlas-hint">Nada lo causa en el Atlas.</p> : <ul className="atlas-why">{steps(data.causes).map((e) => <Step key={e.id} e={e} />)}</ul>}
+          {data.causes.length === 0 ? <p className="atlas-hint">Nada lo causa en el Atlas.</p> : <Board title="Causas"><ul className="atlas-why atlas-notes-grid is-wide">{steps(data.causes).map((e) => <Step key={e.id} e={e} />)}</ul></Board>}
           {data.roots.length > 0 && <p className="atlas-hint">Raíces (nada las causa): {data.roots.map((r) => `«${name(r)}»`).join(', ')}.</p>}
           <div className="atlas-sec">Hacia delante: a qué lleva</div>
-          {data.consequences.length === 0 ? <p className="atlas-hint">No lleva a nada en el Atlas.</p> : <ul className="atlas-why">{steps(data.consequences).map((e) => <Step key={e.id} e={e} />)}</ul>}
+          {data.consequences.length === 0 ? <p className="atlas-hint">No lleva a nada en el Atlas.</p> : <Board title="Consecuencias"><ul className="atlas-why atlas-notes-grid is-wide">{steps(data.consequences).map((e) => <Step key={e.id} e={e} />)}</ul></Board>}
           {data.sinks.length > 0 && <p className="atlas-hint">Finales (no llevan a nada): {data.sinks.map((r) => `«${name(r)}»`).join(', ')}.</p>}
           {data.longest.length > 1 && (
             <p className="atlas-hint">Camino más largo por aquí: {[edge(data.longest[0])?.a, ...data.longest.map((x) => edge(x)?.b)].map((n) => `«${name(n)}»`).join(' → ')}.</p>

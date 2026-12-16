@@ -1,0 +1,60 @@
+/* The pinned board: walnut frame and brass corners over the night sky, notes of paper held by pins (Board). */
+.atlas-board { position: relative; margin-top: var(--sp-4); padding: 30px 10px 10px; border-radius: 6px; border: 1px solid #2b1a0e;
+  background: repeating-linear-gradient(92deg, rgba(255, 220, 170, 0.06) 0 2px, transparent 2px 7px), linear-gradient(160deg, #6b4526, #3d2614 45%, #573820);
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 170, 0.25), 0 18px 36px rgba(0, 0, 0, 0.5); }
+.atlas-board::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 6px;
+  background:
+    linear-gradient(135deg, #e8c987 0 12px, #8a6a34 12px 17px, transparent 17px) top left,
+    linear-gradient(225deg, #e8c987 0 12px, #8a6a34 12px 17px, transparent 17px) top right,
+    linear-gradient(45deg, #e8c987 0 12px, #8a6a34 12px 17px, transparent 17px) bottom left,
+    linear-gradient(315deg, #e8c987 0 12px, #8a6a34 12px 17px, transparent 17px) bottom right;
+  background-size: 30px 30px; background-repeat: no-repeat; }
+.atlas-board-plate { position: absolute; top: 5px; left: 36px; max-width: calc(100% - 72px); margin: 0; padding: 2px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: #2b1d10;
+  border-radius: 2px; background: linear-gradient(180deg, #efd59a, #b8904a); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.atlas-board-cloth { position: relative; isolation: isolate; min-height: 120px; padding: 26px var(--sp-3) var(--sp-4); border-radius: 3px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(150, 120, 190, 0.28), transparent 65%), repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px), #12172a;
+  box-shadow: inset 0 0 0 1px #c9a764, inset 0 4px 18px rgba(0, 0, 0, 0.6); }
+.atlas-board-threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.atlas-board-threads path { fill: none; stroke: #d9b877; stroke-width: 1.4; opacity: 0.75; }
+.atlas-board-threads .is-red path { stroke: #b9603f; }
+@media (min-width: 900px) { .atlas-board { padding: 34px 14px 14px; } .atlas-board-cloth { padding: 30px var(--sp-5) var(--sp-5); } }
+
+/* ── the notes ── */
+.atlas-root .atlas-board .atlas-notes-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 28px 20px; align-items: start; }
+.atlas-root .atlas-board .atlas-notes-grid.is-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.atlas-root .atlas-board .atlas-notes-grid > * {
+  --text: #2b1d10; --muted: #5c4a33; --line: rgba(74, 47, 24, 0.22); --line-strong: rgba(74, 47, 24, 0.45);
+  --amber-soft: #6d4712; --violet: #4b3aa8; --ok: #3f6b3a; --warn: #9a4f12; --paper: #f3e9cf;
+  position: relative; z-index: 1; min-width: 0; margin: 0; padding: 18px 14px 14px; box-sizing: border-box; color: var(--text); overflow-wrap: anywhere;
+  border: 0; border-radius: 2px; background: radial-gradient(circle at 25% 15%, rgba(255, 255, 255, 0.55), transparent 55%), var(--paper);
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(122, 84, 36, 0.14); transform: rotate(-0.6deg); }
+.atlas-root .atlas-board .atlas-notes-grid > :nth-child(4n + 2) { --paper: #f7dd98; transform: rotate(0.7deg); }
+.atlas-root .atlas-board .atlas-notes-grid > :nth-child(4n + 3) { --paper: #f6f1e2; transform: rotate(-0.3deg);
+  background: linear-gradient(#f6f1e2, #f6f1e2) top / 100% 30px no-repeat, repeating-linear-gradient(180deg, transparent 0 22px, rgba(80, 110, 170, 0.18) 22px 23px), var(--paper); }
+.atlas-root .atlas-board .atlas-notes-grid > :nth-child(4n) { --paper: #efc98a; transform: rotate(0.5deg); }
+/* the pin */
+.atlas-root .atlas-board .atlas-notes-grid > *::before { content: ''; position: absolute; top: -7px; left: calc(50% - 8px); width: 16px; height: 16px; border-radius: 50%; border: 0;
+  background: radial-gradient(circle at 35% 30%, #ffe9b8, #b0823a 55%, #5a3d18); box-shadow: 0 3px 5px rgba(0, 0, 0, 0.5); }
+.atlas-root .atlas-board .atlas-notes-grid > :nth-child(3n + 2)::before { background: radial-gradient(circle at 35% 30%, #ffb59a, #b9462c 55%, #5e1c10); }
+
+/* what lives inside a note reads as ink */
+.atlas-board .atlas-row { border: 0; padding: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.atlas-board .atlas-row-name { font-family: var(--font-hand, 'Caveat Variable'), cursive; font-weight: 700; font-size: 1.6rem; line-height: 1.05; color: var(--text); }
+.atlas-root .atlas-board .atlas-row:hover .atlas-row-name { color: #7a3b12; }
+.atlas-row-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-family: var(--display); font-size: 1.02rem; line-height: 1.25; }
+.atlas-row-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 4px solid #fbf7ea; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); box-sizing: border-box; }
+.atlas-board .atlas-origin { white-space: normal; }
+.atlas-board .atlas-btn:hover { border-color: #6d4712; }
+.atlas-board .atlas-btn.is-primary { color: #16110a; }
+.atlas-board .atlas-proposal { margin-top: var(--sp-2); background: rgba(75, 58, 168, 0.07); border-left-color: var(--violet); }
+.atlas-board .atlas-pick-btn.atlas-pick-btn { color: var(--text); background: rgba(255, 252, 240, 0.65); min-width: 0; }
+.atlas-board .atlas-pick-btn i { color: var(--amber-soft); }
+.atlas-board input:not([type='checkbox']), .atlas-board textarea { color: var(--text); background: rgba(255, 252, 240, 0.65); }
+.atlas-root .atlas-board .atlas-notes-grid > .atlas-find { display: grid; border-left: 4px solid #b07a2a; }
+.atlas-root .atlas-board .atlas-notes-grid > .atlas-find.is-aviso, .atlas-root .atlas-board .atlas-notes-grid > .atlas-find.is-error { border-left-color: var(--warn); }
+.atlas-board .atlas-find .ev2 { background: rgba(75, 58, 168, 0.08); }
+.atlas-board .atlas-pill { color: var(--muted); }
+.atlas-board .atlas-basis.is-texto { border-color: #8a5a1c; }
+.atlas-board .atlas-eyebrow { color: var(--amber-soft); }

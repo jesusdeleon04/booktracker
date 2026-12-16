@@ -7,10 +7,14 @@ import { ProposalNote } from './Proposal'
 import { BASE_STAGE, MergePanel, RelationForm, RelationRow, useAtlasConfig } from './Editing'
 import { NoteMedia } from './QuickNote'
 import CardSelect from './CardSelect'
+import Board from './Board'
+import CardImages from './CardImages'
+import { thumbUrl } from '../../lib/shelf'
 import GeminiDraft, { SymbolResult, symbolDraftText } from './GeminiDraft'
 import CharacterGemini from './CharacterGemini'
 import KindFields from './KindFields'
 import { contextKinds } from '../../lib/atlas/kinds'
+import AtlasSelect from './AtlasSelect'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 export const kindLabel = (k) => KIND[k] || k
@@ -18,14 +22,20 @@ export const REL_COLOR = { parentesco: '#e0b25a', afecto: '#c9706a', conflicto: 
 
 /** A list of cards (also the phone's equivalent of every graphic view). With `onAct`, each proposal shows why the
  *  Atlas made it and its quick actions (confirm, change the kind, dismiss). */
-export function EntityList({ entities, onOpen, onAct, empty = 'Todavía no hay fichas aquí.' }) {
+export function EntityList({ entities, onOpen, onAct, empty = 'Todavía no hay fichas aquí.', title = 'Fichas', threads }) {
   if (!entities.length) return <p className="atlas-hint">{empty}</p>
   return (
-    <ul className="atlas-list">
-      {entities.map((e) => (
-        <li key={e.id}>
-          <button type="button" className="atlas-row" onClick={() => onOpen?.(e)}>
-            <span className="atlas-row-name">{e.name}</span>
+    <Board title={title} threads={threads}>
+    <ul className="atlas-list atlas-notes-grid">
+      {entities.map((e) => {
+        const photo = e.attrs?.adjuntos?.find((m) => m.type === 'imagen')
+        const [head, rest] = noteParts(e)
+        return (
+        <li key={e.id} data-pin={e.id}>
+          <button type="button" className="atlas-row" title={e.name} onClick={() => onOpen?.(e)}>
+            {photo && <img className="atlas-row-photo" src={thumbUrl(`/api/studio/media/${photo.token}`, 320)} alt="" loading="lazy" />}
+            <span className="atlas-row-name">{head}</span>
+            {rest && <span className="atlas-row-excerpt">{rest}</span>}
             <span className="atlas-row-meta">
               {kindLabel(e.kind)}
               {e.origin === 'generated_unconfirmed' && e.kind !== 'sin_asignar' ? ' (sugerido)' : ''}
@@ -40,9 +50,21 @@ export function EntityList({ entities, onOpen, onAct, empty = 'Todavía no hay f
               onDismiss={(x) => onAct(x, 'dismiss')} />
           )}
         </li>
-      ))}
+        )
+      })}
     </ul>
+    </Board>
   )
+}
+
+/** A note's title and its few lines: a very long name splits at its first pause; otherwise the author's own text. */
+export function noteParts(e) {
+  const name = e.name || ''
+  const cut = name.length > 40 ? name.search(/[:,;.]\s/) : -1
+  if (cut > 2 && cut < 40) return [name.slice(0, cut), name.slice(cut + 1).trim()]
+  const a = e.attrs || {}
+  const own = a.descripcion || a.formulacion || a.significado || a.ocurre || e.notes || ''
+  return [name, own.trim() === name.trim() ? '' : own.trim().slice(0, 160)]
 }
 
 /**
@@ -189,7 +211,8 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
           {e.kind === 'personaje' && <CharacterGemini bookId={bookId} entity={e} />}
           <div className="atlas-sec">{e.kind === 'nota' ? 'Texto de la nota' : 'Notas del autor'}</div>
           <textarea className="atlas-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} onBlur={saveNotes} rows={Math.min(16, Math.max(4, Math.ceil(notes.length / 60)))} maxLength={20000} style={{ width: '100%' }} />
-          <NoteMedia items={e.attrs?.adjuntos} />
+          <NoteMedia items={e.attrs?.adjuntos?.filter((m) => m.type !== 'imagen')} />
+          <CardImages entity={e} onSave={async (attrs) => done(await atlasApi.updateEntity(bookId, e.id, { attrs }), 'Imágenes guardadas.')} />
           <div className="atlas-sec">Otros nombres</div>
           {(e.aliases || []).map((a) => (
             <div key={a.id} className="atlas-rel">
@@ -220,23 +243,23 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
           <dl className="atlas-dl">
             <dt>Tipo</dt>
             <dd>
-              <select aria-label="Tipo de ficha" value={e.kind} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { kind: ev.target.value }), 'Tipo guardado.')}>
+              <AtlasSelect aria-label="Tipo de ficha" value={e.kind} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { kind: ev.target.value }), 'Tipo guardado.')}>
                 {values('entity_kind').map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
-              </select>
+              </AtlasSelect>
             </dd>
             <dt>Etapa</dt>
             <dd>
-              <select aria-label="Etapa" value={e.stage} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { stage: ev.target.value }), 'Etapa guardada.')}>
+              <AtlasSelect aria-label="Etapa" value={e.stage} onChange={async (ev) => done(await atlasApi.updateEntity(bookId, e.id, { stage: ev.target.value }), 'Etapa guardada.')}>
                 {values('stage').map((k) => <option key={k} value={k}>{BASE_STAGE[k] || k}</option>)}
-              </select>
+              </AtlasSelect>
               {(cfg.stages || []).some((x) => !x.hidden) && (
-                <select aria-label="Etapa de trabajo" value={e.attrs?.etapaTrabajo || ''} onChange={async (ev) => {
+                <AtlasSelect aria-label="Etapa de trabajo" value={e.attrs?.etapaTrabajo || ''} onChange={async (ev) => {
                   const own = (cfg.stages || []).find((x) => x.key === ev.target.value)
                   done(await atlasApi.updateEntity(bookId, e.id, { attrs: { ...(e.attrs || {}), etapaTrabajo: ev.target.value || undefined }, ...(own ? { stage: own.base } : {}) }), 'Etapa de trabajo guardada.')
                 }}>
                   <option value="">sin etapa propia</option>
                   {cfg.stages.filter((x) => !x.hidden || x.key === e.attrs?.etapaTrabajo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-                </select>
+                </AtlasSelect>
               )}
             </dd>
             {e.presence?.of ? (<><dt>Aparece</dt><dd>en {e.presence.writings} de {e.presence.of} escritos · {e.presence.mentions} {e.presence.mentions === 1 ? 'mención' : 'menciones'}</dd></>)
@@ -253,12 +276,12 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
               </button>
             )}
             {e.kind === 'sin_asignar' && e.origin !== 'generated_unconfirmed' && (
-              <select aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
+              <AtlasSelect aria-label="Mover a una categoría" defaultValue="" onChange={async (ev) => ev.target.value && done(await atlasApi.act(bookId, 'entities', e.id, 'move', { kind: ev.target.value }), 'Movida.')}>
                 <option value="" disabled>Mover a…</option>
                 {values('entity_kind').filter((k) => k !== 'sin_asignar').map((k) => (
                   <option key={k} value={k}>{kindLabel(k)}</option>
                 ))}
-              </select>
+              </AtlasSelect>
             )}
             <button type="button" className="atlas-btn is-sm" onClick={() => act(e.locked ? 'unlock' : 'lock', e.locked ? 'Soltada: el Atlas puede proponer cambios en lo que no es tuyo.' : 'Fijada: el Atlas no la tocará.')}>
               {e.locked ? 'Soltar' : 'Fijar'}

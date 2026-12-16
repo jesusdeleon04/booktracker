@@ -43,7 +43,12 @@
   .atlas-root .atlas-door:active { box-shadow: 0 0 12px 2px rgba(224, 178, 90, 0.5), inset 0 0 40px rgba(224, 178, 90, 0.4); }
 }
 
-.atlas-resumen { margin-top: var(--sp-5); padding-top: var(--sp-5); border-top: 1px solid var(--line); scroll-margin-top: var(--sp-4); }
-.atlas-resumen h3 { font-family: var(--display); font-weight: 500; font-size: 1.7rem; margin: 0; }
-.atlas-resumen .atlas-plates { margin-top: var(--sp-4); }
 .atlas-to-front { margin-bottom: var(--sp-3); }
+
+/* the views without an object on the chart: three short lines of links, no side panel */
+.atlas-more-views { display: grid; gap: var(--sp-2); margin-top: var(--sp-5); font-size: 13.5px; }
+.atlas-more-views div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+.atlas-more-views span { flex-basis: 100%; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber-soft); }
+.atlas-more-views a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--line-strong); }
+.atlas-more-views a:hover, .atlas-more-views a:focus-visible { color: var(--amber-soft); border-bottom-color: var(--amber); }
+@media (pointer: coarse) { .atlas-more-views a { display: inline-flex; align-items: center; min-height: 36px; } }

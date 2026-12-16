@@ -3,6 +3,7 @@ import { atlasApi } from '../../lib/atlas/api'
 import { label, values } from '../../lib/atlas/vocab'
 import { Basis } from './Basis'
 import GeminiDraft from './GeminiDraft'
+import AtlasSelect from './AtlasSelect'
 
 const MARK = '[Borrador de Gemini, aceptado por mí]'
 const quoted = (q) => `«${q}»`
@@ -124,9 +125,9 @@ ${value}` : marked })
       {(r.relaciones || []).map((l) => (
         <Unit key={`${l.fichaId}-${l.tipo}`} ui={ui} initial={l.tipo}
           editor={(v, set) => (
-            <select className={ui.field} value={v} onChange={(ev) => set(ev.target.value)} aria-label={`Tipo de relación con ${l.ficha}`}>
+            <AtlasSelect className={ui.field} value={v} onChange={(ev) => set(ev.target.value)} aria-label={`Tipo de relación con ${l.ficha}`}>
               {values('relation_type').map((k) => <option key={k} value={k}>{label('relation_type', k) || k}</option>)}
-            </select>
+            </AtlasSelect>
           )}
           onAccept={async (type) => {
             await atlasApi.createRelation(bookId, { sourceId: entity.id, targetId: l.fichaId, type, directed: false, sign: 0, label: '' })

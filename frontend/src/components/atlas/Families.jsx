@@ -7,6 +7,7 @@ import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
 import CardSelect from './CardSelect'
 import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
+import Board from './Board'
 
 /**
  * Familias semánticas · the author's families (canonical term, variants, semantic field), crossed with the text by the local
@@ -120,7 +121,8 @@ function FamilyResult({ res, bookId, cards }) {
       {groups.map((g) => (
         <div key={g.type}>
           <span className="atlas-eyebrow">{g.label}</span>
-          <ul className="atlas-list">
+          <Board title="Familias semánticas">
+          <ul className="atlas-notes-grid atlas-list">
             {g.terms.map((t) => (
               <li key={t.termino_texto + t.tipo_coincidencia}>
                 <details>
@@ -134,6 +136,7 @@ function FamilyResult({ res, bookId, cards }) {
               </li>
             ))}
           </ul>
+          </Board>
         </div>
       ))}
       {res.lone > 0 && <p className="atlas-hint">{res.lone} {res.lone === 1 ? 'término de campo suelto no cuenta' : 'términos de campo sueltos no cuentan'}: solos en su párrafo, no bastan.</p>}

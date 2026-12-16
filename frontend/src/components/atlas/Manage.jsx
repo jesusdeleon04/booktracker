@@ -8,6 +8,8 @@ import { kindLabel } from './Cards'
 import { BASE_REL, BASE_STAGE, useAtlasConfig } from './Editing'
 import { GroupSelect, inGroup } from './Analysis'
 import { OriginTag } from './Origin'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 const TARGET = { entity: 'la ficha', relation: 'una relación', order: 'un orden', evidence: 'una cita', alias: 'otro nombre', finding: 'un hallazgo', config: 'los menús del libro' }
 const YOU = { create: 'Creaste', update: 'Cambiaste', move: 'Moviste', delete: 'Borraste', dismiss: 'Descartaste', accept: 'Aceptaste', lock: 'Fijaste',
@@ -30,7 +32,8 @@ export function History({ bookId, names = {} }) {
     <section className="atlas-sheet" aria-label="Historial">
       <p className="atlas-hint">Cada cambio tuyo queda aquí. «Deshacer» devuelve las cosas a como estaban; se deshace del último hacia atrás en cada ficha.</p>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
-      <ul className="atlas-tl-list">
+      <Board title="Historial">
+      <ul className="atlas-notes-grid is-wide atlas-tl-list">
         {rows.map((c) => {
           const what = c.after?.name || c.before?.name || (c.target === 'evidence' ? names[c.after?.targetId] : names[c.targetId]) || ''
           const verb = c.actor === 'motor' ? IT[c.action] || `El Atlas: ${c.action}` : YOU[c.action] || c.action
@@ -55,6 +58,7 @@ export function History({ bookId, names = {} }) {
           )
         })}
       </ul>
+      </Board>
     </section>
   )
 }
@@ -72,9 +76,9 @@ function TypeList({ title, items, base, baseLabels, onSave, withDirection }) {
         <div key={t.key || `n${i}`} className="atlas-tl-form">
           <label>Nombre <input value={t.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del tipo ${i + 1}`} /></label>
           <label>Se apoya en
-            <select value={t.base} onChange={(e) => set(i, { base: e.target.value })} aria-label={`Tipo base de ${t.label || 'el tipo nuevo'}`}>
+            <AtlasSelect value={t.base} onChange={(e) => set(i, { base: e.target.value })} aria-label={`Tipo base de ${t.label || 'el tipo nuevo'}`}>
               {base.map((b) => <option key={b} value={b}>{baseLabels[b] || b}</option>)}
-            </select>
+            </AtlasSelect>
           </label>
           {withDirection && <label className="atlas-check"><input type="checkbox" checked={!!t.directed} onChange={(e) => set(i, { directed: e.target.checked })} /> con dirección</label>}
           <label className="atlas-check"><input type="checkbox" checked={!!t.hidden} onChange={(e) => set(i, { hidden: e.target.checked })} /> ocultar del menú</label>
@@ -137,9 +141,9 @@ function GroupsEditor({ bookId, cfg, onSaved }) {
             <div className="atlas-tl-form">
               <label>Nombre <input value={g.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del grupo ${i + 1}`} /></label>
               <label>De
-                <select value={g.type} onChange={(e) => set(i, { type: e.target.value, members: [] })} aria-label={`Tipo del grupo ${i + 1}`}>
+                <AtlasSelect value={g.type} onChange={(e) => set(i, { type: e.target.value, members: [] })} aria-label={`Tipo del grupo ${i + 1}`}>
                   <option value="fichas">fichas</option><option value="escritos">escritos</option>
-                </select>
+                </AtlasSelect>
               </label>
               <label className="atlas-check"><input type="checkbox" checked={!!g.hidden} onChange={(e) => set(i, { hidden: e.target.checked })} /> ocultar</label>
             </div>

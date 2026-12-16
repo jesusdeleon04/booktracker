@@ -8,6 +8,7 @@ import { GroupSelect, inGroup } from './Analysis'
 import { useAtlasConfig } from './Editing'
 import { OriginTag, inLayer } from './Origin'
 import { InDrawer } from './FilterDrawer'
+import Board from './Board'
 
 const PHONE = '(max-width: 640px)'
 
@@ -74,13 +75,15 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
       return (
         <section>
           {toggle}
-          <ul className="atlas-list atlas-sheet" aria-label="Relaciones">
+          <Board title="Relaciones">
+          <ul className="atlas-notes-grid is-wide atlas-list atlas-sheet" aria-label="Relaciones">
             {(data.edges || []).filter((r) => inLayer(r, layer)).map((r) => (
               <li key={r.id} className="atlas-rel">
                 {byId[r.source]?.name} <span className="atlas-method">{r.type}</span> {byId[r.target]?.name} <OriginTag row={r} />
               </li>
             ))}
           </ul>
+          </Board>
         </section>
       )
     }
@@ -120,7 +123,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
         {filters}
         {toggle}
         {panel}
-        <ul className="atlas-list" aria-label="Resonancias">
+        <Board title="Resonancias">
+        <ul className="atlas-notes-grid is-wide atlas-list" aria-label="Resonancias">
           {(data.arcs || []).map((a, i) => (
             <li key={i}>
               <button type="button" className="atlas-row" onClick={() => choose({ arc: a })}>
@@ -130,6 +134,7 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
             </li>
           ))}
         </ul>
+        </Board>
       </section>
     )
   }

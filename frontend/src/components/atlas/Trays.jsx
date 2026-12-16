@@ -2,6 +2,8 @@ import { BasisLegend, EvidenceList } from './Basis'
 import { useMemo, useState } from 'react'
 import { label, values } from '../../lib/atlas/vocab'
 import { Method } from './Origin'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 const LINKS = ['posible_relacion', 'vinculo_nuevo']
 const FILTERS = [
@@ -47,6 +49,7 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
         ))}
       </div>
       {shown.length === 0 && <p className="atlas-hint">No hay hallazgos aquí.</p>}
+      {shown.length > 0 && <Board title="Hallazgos"><div className="atlas-notes-grid is-wide">
       {shown.map((f) => (
         <article key={f.id} className={`atlas-find is-${f.severity}`}>
           <div className="meta">
@@ -64,9 +67,9 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
           {f.acceptEffect && <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Al pulsar «{f.acceptLabel}»: {f.acceptEffect}</p>}
           <div className="atlas-actions" style={{ marginTop: 0 }}>
             {LINKS.includes(f.code) && (
-              <select aria-label={`Tipo de relación para ${f.code.replace(/_/g, ' ')}`} value={types[f.id] || 'coaparece'} onChange={(ev) => setTypes((t) => ({ ...t, [f.id]: ev.target.value }))}>
+              <AtlasSelect aria-label={`Tipo de relación para ${f.code.replace(/_/g, ' ')}`} value={types[f.id] || 'coaparece'} onChange={(ev) => setTypes((t) => ({ ...t, [f.id]: ev.target.value }))}>
                 {values('relation_type').map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
-              </select>
+              </AtlasSelect>
             )}
             <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onAct?.(f, 'accept', LINKS.includes(f.code) ? { type: types[f.id] || 'coaparece' } : undefined)}>
               {f.acceptLabel || 'Aceptar'}
@@ -79,6 +82,7 @@ export function FindingsTray({ findings, entities = {}, onAct, onEdit }) {
           </div>
         </article>
       ))}
+      </div></Board>}
     </section>
   )
 }
@@ -88,6 +92,7 @@ export function OrphansTray({ orphans, onAct }) {
   if (!orphans.length) return <p className="atlas-empty">Todas las citas están en su sitio.</p>
   return (
     <section aria-label="Bandeja de huérfanos">
+      <Board title="Citas huérfanas"><div className="atlas-notes-grid is-wide">
       {orphans.map((o) => (
         <article key={o.id} className="atlas-find is-aviso">
           <div className="meta">
@@ -100,6 +105,7 @@ export function OrphansTray({ orphans, onAct }) {
           </div>
         </article>
       ))}
+      </div></Board>
     </section>
   )
 }

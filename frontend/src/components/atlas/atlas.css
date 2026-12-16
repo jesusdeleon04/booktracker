@@ -98,26 +98,6 @@
 .atlas-pill.is-heuristica { color: #e0b878; }
 .atlas-pill.is-modelo { color: #a8d0c0; }
 
-/* ── the cover: the celestial table is in portal.css; here, the seven category plates ── */
-.atlas-plates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
-@media (min-width: 900px) { .atlas-plates { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
-.atlas-plate { position: relative; text-align: left; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding: 16px;
-  border: 1px solid rgba(236, 232, 220, 0.3); color: var(--text);
-  background-color: rgba(8, 8, 16, 0.5);
-  background-image: repeating-linear-gradient(135deg, rgba(236, 232, 220, 0.035) 0 1px, transparent 1px 7px), radial-gradient(circle at 100% 0, rgba(224, 178, 90, 0.1), transparent 60%);
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
-  transition: border-color 0.15s, transform 0.15s; }
-.atlas-plate::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(236, 232, 220, 0.1); pointer-events: none;
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
-.atlas-plate::after { content: ''; position: absolute; right: 10px; bottom: 10px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(236, 232, 220, 0.14); box-shadow: 0 0 0 7px rgba(236, 232, 220, 0.04); pointer-events: none; }
-.atlas-plate:hover, .atlas-plate:focus-visible { border-color: var(--amber); transform: translateY(-2px); }
-.atlas-plate svg { width: 30px; height: 30px; stroke: var(--amber-soft); fill: none; stroke-width: 1.1; }
-.atlas-plate b { font-family: var(--display); font-size: 24px; font-weight: 500; line-height: 1; }
-.atlas-plate span { color: var(--muted); font-size: 13px; }
-.atlas-plate .n { margin-top: auto; font-family: var(--mono); color: var(--amber-soft); font-size: 12.5px; }
-.atlas-plate .n.is-empty { color: var(--muted); font-style: italic; }
-.atlas-plate.is-wide { grid-column: 1 / -1; min-height: 0; }
-@media (min-width: 900px) { .atlas-plate.is-wide { grid-column: auto; min-height: 150px; } }
 .atlas-inbox { display: grid; gap: 6px; margin-top: 18px; }
 .atlas-inbox-row { display: flex; gap: 8px; }
 .atlas-root input:not([type='checkbox']), .atlas-root select, .atlas-notes {
@@ -390,3 +370,16 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-quote small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .atlas-cardselect { max-width: 100%; flex-wrap: wrap; }
 .atlas-cardselect select { max-width: 100%; }
+
+/* pictures of a card, and the author's library they come from */
+.atlas-images-grid { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-2); }
+.atlas-images-grid li { position: relative; min-width: 0; }
+.atlas-images-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border: 3px solid #f3e9cf; border-radius: 2px; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); }
+.atlas-images-grid li > button:not(.atlas-library-pick) { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong); background: rgba(8, 8, 16, 0.85); line-height: 1; }
+.atlas-images-up { cursor: pointer; }
+.atlas-images-up:focus-within { outline: 2px solid var(--amber); }
+.atlas-library { margin-top: var(--sp-2); max-height: 320px; overflow-y: auto; padding: var(--sp-2); border: 1px solid #8a6a3a; border-radius: var(--sp-2); background: rgba(8, 8, 16, 0.6); }
+.atlas-library-pick { display: block; width: 100%; padding: 0; border: 2px solid transparent; border-radius: 4px; background: none; }
+.atlas-library-pick[aria-pressed='true'] { border-color: var(--amber); }
+.atlas-library-pick[aria-pressed='true']::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--amber); color: #16110a; font-weight: 700; display: grid; place-items: center; }
+.atlas-group-select { flex-wrap: wrap; max-width: 100%; }

@@ -55,6 +55,7 @@ export default function Atlas() {
   const [layer, setLayer] = useState('todo')
   const [poetry, setPoetry] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [links, setLinks] = useState([])
   const cat = CATEGORIES.find((c) => c.key === params.get('cat'))
   const open = params.get('ficha')
   const base = `/estudio/libro/${bookId}/atlas`
@@ -103,6 +104,12 @@ export default function Atlas() {
     if (problem) return
     if (vista === 'hallazgos') atlasApi.findings(bookId).then((d) => setFindings(d?.findings || [])).catch(() => {})
     if (vista === 'huerfanos') atlasApi.orphans(bookId).then((d) => setOrphans(d?.orphans || [])).catch(() => {})
+  }, [vista, bookId, problem, rev])
+
+  // the threads of the board: the book's real relations (generated and unconfirmed ones included)
+  useEffect(() => {
+    if (problem || vista !== 'fichas') return
+    atlasApi.relations?.(bookId)?.then((d) => setLinks((d?.relations || []).map((r) => [r.sourceId, r.targetId]))).catch(() => setLinks([]))
   }, [vista, bookId, problem, rev])
 
   const busy = !!run && (run.status === 'running' || run.status === 'queued')
@@ -165,7 +172,8 @@ export default function Atlas() {
             )}
           </header>
           <div className="atlas-layout">
-            <Rail base={base} vista={vista} category={cat?.key} findings={summary?.findings || 0} />
+            {/* the cover has no side index: its objects and links are the way in */}
+            {(vista !== '' || current) && <Rail base={base} vista={vista} category={cat?.key} findings={summary?.findings || 0} />}
             <FilterDrawer show={!current && !blocked && ['fichas', 'constelacion', 'cronologia', 'resonancias'].includes(vista)}>
               {(vista !== '' || current) && (
                 <Link to={base} className="atlas-btn atlas-to-front">← Carta celeste</Link>
@@ -241,11 +249,11 @@ export default function Atlas() {
                     </div>
                   </div>
                 </InDrawer>
-                <div className="atlas-sheet">
+                <div>
                   {shown.some((e) => e.origin === 'generated_unconfirmed') && (
                     <p className="atlas-hint">Cada propuesta dice por qué se hizo, con qué método y dónde aparece. Confírmala, cambia su tipo o descártala: lo descartado no vuelve.</p>
                   )}
-                  <EntityList entities={shown} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                  <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
                 </div>
               </section>
             )}

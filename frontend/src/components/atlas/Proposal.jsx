@@ -1,5 +1,6 @@
 import { values } from '../../lib/atlas/vocab'
 import { Method } from './Origin'
+import AtlasSelect from './AtlasSelect'
 
 const KIND = { personaje: 'Personaje', lugar: 'Lugar', tema: 'Tema', simbolo: 'Símbolo', nota: 'Nota', hito: 'Hito', idea: 'Idea', concepto: 'Concepto', sin_asignar: 'Sin asignar' }
 const kindName = (k) => KIND[k] || k
@@ -56,12 +57,12 @@ export function ProposalNote({ entity, onConfirm, onKind, onDismiss, compact = f
         <button type="button" className="atlas-btn is-primary is-sm" onClick={() => onConfirm?.(entity)}>
           {f.suggested ? `Confirmar como ${kindName(f.suggested).toLowerCase()}` : 'Confirmar'}
         </button>
-        <select aria-label={`Editar tipo de ${entity.name}`} value="" onChange={(ev) => ev.target.value && onKind?.(entity, ev.target.value)}>
+        <AtlasSelect aria-label={`Editar tipo de ${entity.name}`} value="" onChange={(ev) => ev.target.value && onKind?.(entity, ev.target.value)}>
           <option value="" disabled>Editar tipo…</option>
           {values('entity_kind').filter((k) => k !== 'sin_asignar' && k !== entity.kind).map((k) => (
             <option key={k} value={k}>{kindName(k)}</option>
           ))}
-        </select>
+        </AtlasSelect>
         <button type="button" className="atlas-btn is-sm" onClick={() => onDismiss?.(entity)}>Descartar</button>
       </div>
     </div>

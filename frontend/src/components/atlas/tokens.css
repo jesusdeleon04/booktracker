@@ -1,7 +1,7 @@
 /* Observatorio · variables compartidas por el Atlas y por su cajón junto a la máquina de escribir.
    Un solo sitio para el color (ámbar para lo que se puede accionar, violeta para lo que propuso la máquina) y para
    la escala de espaciado 4·8·12·16·24. Atlas (.atlas-root) y cajón (.atlas-drawer) las usan; nada sale de ellos. */
-.atlas-root, .atlas-drawer {
+.atlas-root, .atlas-drawer, .atlas-pop {
   --amber: #e0b25a;
   --amber-soft: #efd08f;
   --violet: #9b8cf0;

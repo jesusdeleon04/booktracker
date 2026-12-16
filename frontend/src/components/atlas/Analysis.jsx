@@ -9,6 +9,8 @@ import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 /** The author's groups of one type, for a filter select. */
 export function GroupSelect({ cfg, type = 'fichas', value, onChange, label = 'Grupo' }) {
@@ -17,10 +19,10 @@ export function GroupSelect({ cfg, type = 'fichas', value, onChange, label = 'Gr
   return (
     <label className="atlas-group-select">
       <span className="atlas-eyebrow">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+      <AtlasSelect value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
         <option value="">todos</option>
         {groups.map((g) => <option key={g.key} value={g.key}>{g.label} ({g.members.length})</option>)}
-      </select>
+      </AtlasSelect>
     </label>
   )
 }
@@ -89,9 +91,9 @@ export function QueryBuilder({ bookId, cards = [] }) {
             {terms.map((t, i) => (
               <div key={i} className="atlas-actions" style={{ marginTop: 4 }}>
                 {i > 0 && (
-                  <select value={t.join} onChange={(e) => setTerms((l) => l.map((x, k) => (k === i ? { ...x, join: e.target.value } : x)))} aria-label={`Unión del término ${i + 1}`}>
+                  <AtlasSelect value={t.join} onChange={(e) => setTerms((l) => l.map((x, k) => (k === i ? { ...x, join: e.target.value } : x)))} aria-label={`Unión del término ${i + 1}`}>
                     <option value="Y">Y</option><option value="O">O</option><option value="NO">NO</option>
-                  </select>
+                  </AtlasSelect>
                 )}
                 {pick(t.id, (v) => setTerms((l) => l.map((x, k) => (k === i ? { ...x, id: v } : x))), `Término ${i + 1}`)}
               </div>
@@ -181,13 +183,15 @@ export function WeightMap({ bookId, cards = [], onOpen, phone = false }) {
         : 'Área = densidad: cuántas fichas distintas están unidas a esta por una relación tuya o confirmada.'}</p>
       {blocks.length === 0 && <p className="atlas-empty">Nada que pesar todavía con esta medida.</p>}
       {phone ? (
-        <ul className="atlas-list" aria-label="Fichas por peso">
+        <Board title="Mapa de peso">
+        <ul className="atlas-notes-grid atlas-list" aria-label="Fichas por peso">
           {blocks.flatMap((c) => c.items).sort((x, y) => y.value - x.value).map((e) => (
             <li key={e.id}><button type="button" className="atlas-row" onClick={() => onOpen?.(e)}>
               <span className="atlas-row-name">{e.name}</span><span className="atlas-row-meta">{kindLabel(e.kind)} · {e.value} {unit}</span>
             </button></li>
           ))}
         </ul>
+        </Board>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} className="atlas-drawing atlas-treemap" role="img" aria-label={`Mapa de peso por ${measure === 'grounded' ? 'enraizamiento' : 'densidad'}`}>
           {blocks.map((c) => (

@@ -52,7 +52,7 @@ describe('abrir el Atlas de un libro', () => {
     open()
     expect(await screen.findByText(/aún no ha sido leído por el Atlas/)).toBeTruthy()
     expect(screen.queryByText(/no existe o no es tuyo/)).toBeNull()
-    expect(screen.getAllByText('aún sin fichas · añadir').length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: 'Personajes: aún sin fichas · añadir' })).toBeTruthy()
   })
   it('servidor sin reiniciar: lo dice y ofrece reintentar, no «no es tuyo»', async () => {
     state.mode = 'stale'

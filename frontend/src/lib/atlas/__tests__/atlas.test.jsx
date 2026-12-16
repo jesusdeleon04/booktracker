@@ -48,11 +48,11 @@ describe('la carta celeste', () => {
 
   it('el buzón rápido guarda una nota', async () => {
     const onInbox = vi.fn(async () => {})
-    const onOpen = vi.fn()
-    render(<MemoryRouter><Cover base="/atlas" title="La obra" counts={{ personajes: 2 }} onInbox={onInbox} onOpen={onOpen} /></MemoryRouter>)
+    render(<MemoryRouter><Cover base="/atlas" title="La obra" counts={{ personajes: 2 }} onInbox={onInbox} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'Personajes: 2 fichas' }).getAttribute('href')).toBe('/atlas/fichas?cat=personajes')
-    fireEvent.click(screen.getByRole('button', { name: /^Personajes/ }))
-    expect(onOpen).toHaveBeenCalled()
+    // sin paneles de resumen ni de origen: los objetos de la carta son los botones
+    expect(screen.queryByText('Resumen de la obra')).toBeNull()
+    expect(screen.queryByLabelText('Origen de cada dato')).toBeNull()
     fireEvent.change(screen.getByLabelText(/Buzón rápido/), { target: { value: 'la hermana que no aparece' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
     await screen.findByText(/espera en Notas/i)

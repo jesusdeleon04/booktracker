@@ -4,6 +4,8 @@ import { scanSummary } from '../../lib/atlas/scan'
 import { values } from '../../lib/atlas/vocab'
 import { Basis, CorpusScore, useCorpus } from './Basis'
 import { Method, OriginTag } from './Origin'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 const MARKS = { age: 'edad', season: 'estación', weekday: 'día', cycle: 'ciclo' }
 export const REL_TEXT = { antes: 'ocurre antes que', simultaneo: 'ocurre a la vez que', durante: 'ocurre durante', solapa: 'se solapa con', incomparable: 'no tiene orden con' }
@@ -63,7 +65,8 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       )}
       <div className="atlas-sec">Hitos en el orden del relato</div>
       {told.length === 0 && <p className="atlas-hint">Sin hitos todavía.</p>}
-      <ol className="atlas-tl-list">
+      <Board title="Hitos en el orden del relato">
+      <ol className="atlas-notes-grid is-wide atlas-tl-list">
         {told.map((m, i) => {
           const e = byId[m.id] || { id: m.id, name: m.name, origin: m.origin, attrs: {} }
           const open = editing === m.id
@@ -121,6 +124,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           )
         })}
       </ol>
+      </Board>
       {(timeline?.unanchored || []).length > 0 && (
         <div className="atlas-diagnostic" role="status">
           <p style={{ margin: 0 }}>Marcas de tiempo sin ancla: el Atlas no inventa a qué escena se refieren.</p>
@@ -159,7 +163,8 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       <div className="atlas-sec">Lo que ordena la historia</div>
       <CorpusScore corpus={corpus} method="tiempo" />
       {stored.length === 0 && onTheFly.length === 0 && <p className="atlas-hint">Ningún orden guardado todavía.</p>}
-      <ul className="atlas-tl-list">
+      <Board title="Lo que ordena la historia">
+      <ul className="atlas-notes-grid is-wide atlas-tl-list">
         {stored.map((c) => (
           <li key={c.id}>
             <div className="atlas-tl-row">
@@ -192,6 +197,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           </li>
         ))}
       </ul>
+      </Board>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
     </section>
   )
@@ -243,23 +249,23 @@ export function OrderControl({ told, name, preset = null, editing = null, onPlac
           <button type="button" aria-pressed={axis === 'historia'} onClick={() => pickAxis('historia')}>Historia · orden del tiempo</button>
         </div>
       )}
-      <select aria-label="Hito" value={who} onChange={(e) => setWho(e.target.value)}>
+      <AtlasSelect aria-label="Hito" value={who} onChange={(e) => setWho(e.target.value)}>
         {told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}
-      </select>
+      </AtlasSelect>
       {!editing && (
-        <select aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
+        <AtlasSelect aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
           {WHERE[axis].map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {where === 'relacion' && (
-        <select name="rel" aria-label="Relación temporal" defaultValue={editing?.rel || 'antes'}>
+        <AtlasSelect name="rel" aria-label="Relación temporal" defaultValue={editing?.rel || 'antes'}>
           {values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {needsRef && (
-        <select name="ref" aria-label="Respecto a qué hito" defaultValue={editing?.b ?? others[0]?.id}>
+        <AtlasSelect name="ref" aria-label="Respecto a qué hito" defaultValue={editing?.b ?? others[0]?.id}>
           {others.map((x) => <option key={x.id} value={x.id}>{name(x.id)}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {where === 'posicion' && <label>Posición <input name="n" type="number" min="1" max={told.length} defaultValue="1" /></label>}
       {where === 'relacion' && (

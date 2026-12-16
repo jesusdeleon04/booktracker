@@ -6,6 +6,7 @@ import { REL_COLOR, kindLabel } from './Cards'
 import GeminiDraft, { ResonanceResult } from './GeminiDraft'
 import { Method, OriginTag } from './Origin'
 import { RelationForm, RelationRow, useAtlasConfig } from './Editing'
+import AtlasSelect from './AtlasSelect'
 
 const W = 960
 const GW = 640
@@ -297,9 +298,9 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
           setPending(null)
         }}>
           <span className="atlas-hint">{byId[pending.source]?.name} → {byId[pending.target]?.name}</span>
-          <select name="type" aria-label="Tipo de relación" defaultValue="afecto">
+          <AtlasSelect name="type" aria-label="Tipo de relación" defaultValue="afecto">
             {values('relation_type').map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
-          </select>
+          </AtlasSelect>
           <button type="submit" className="atlas-btn is-primary">Crear relación</button>
           <button type="button" className="atlas-btn" onClick={() => setPending(null)}>Cancelar</button>
         </form>
@@ -431,9 +432,9 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           setPending(null)
         }}>
           <span className="atlas-hint">{name(pending.a)} …</span>
-          <select name="rel" aria-label="Relación temporal" defaultValue="antes">
+          <AtlasSelect name="rel" aria-label="Relación temporal" defaultValue="antes">
             {values('order_rel').map((r) => <option key={r} value={r}>{REL_LABEL[r] || r}</option>)}
-          </select>
+          </AtlasSelect>
           <span className="atlas-hint">… {name(pending.b)}</span>
           <button type="submit" className="atlas-btn is-primary">Fijar</button>
           <button type="button" className="atlas-btn" onClick={() => setPending(null)}>Cancelar</button>

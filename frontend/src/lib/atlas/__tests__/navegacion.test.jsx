@@ -65,9 +65,11 @@ describe('menú lateral de carpetas del Atlas', () => {
     fireEvent.click(await within(drawer).findByRole('button', { name: 'Símbolos' }))
     expect(within(rail).getByRole('link', { name: 'Símbolos' }).getAttribute('aria-current')).toBe('page')
   })
-  it('la portada no lleva cajón de filtros', async () => {
+  it('la portada no lleva cajón de filtros ni menú lateral; las otras vistas se abren desde ella', async () => {
     open('/estudio/libro/3/atlas')
-    await screen.findByRole('navigation', { name: 'Secciones del Atlas' })
+    const more = await screen.findByRole('navigation', { name: 'Más vistas del Atlas' })
+    expect(within(more).getByRole('link', { name: 'Historial' }).getAttribute('href')).toBe('/estudio/libro/3/atlas/historial')
+    expect(screen.queryByRole('navigation', { name: 'Secciones del Atlas' })).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Filtros y capas' })).toBeNull()
   })
 })

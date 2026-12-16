@@ -6,7 +6,7 @@ import './portal.css'
 // centre of that plate and `thumb` a square [x, y, side] of the object alone, all in image pixels.
 export const PORTAL_SIZE = [928, 666]
 export const PORTAL_OBJECTS = [
-  { key: 'obra', title: 'La obra', hint: 'Resumen', box: [330, 278, 166, 154], plate: [413, 422], thumb: [343, 262, 140] },
+  { key: 'obra', title: 'La obra', hint: 'Todas las fichas', to: '/fichas', box: [330, 278, 166, 154], plate: [413, 422], thumb: [343, 262, 140] },
   { key: 'relaciones', title: 'Relaciones', to: '/constelacion', box: [292, 28, 140, 172], plate: [362, 188], thumb: [292, 28, 140] },
   { key: 'cronologia', title: 'Cronología', to: '/cronologia', box: [550, 70, 195, 180], plate: [641, 237], thumb: [566, 72, 150] },
   { key: 'simbolos', title: 'Símbolos', to: '/fichas?cat=simbolos', box: [722, 245, 143, 153], plate: [793, 384], thumb: [733, 244, 122] },
@@ -32,7 +32,7 @@ function place({ box: [x, y, w, h], plate: [px, py], thumb: [tx, ty, side] }) {
 const toTop = () => { document.documentElement.scrollTop = 0 }
 
 /** `labels`: {key: spoken count}; `counts`: {key: number} shown on the plate; `base`: the Atlas route of this book. */
-export default function AtlasPortal({ base, counts = {}, labels = {}, onWork }) {
+export default function AtlasPortal({ base, counts = {}, labels = {} }) {
   return (
     <div className="atlas-portal">
       <div className="atlas-portal-stage">
@@ -50,11 +50,7 @@ export default function AtlasPortal({ base, counts = {}, labels = {}, onWork }) 
               </>
             )
             const name = `${o.title}: ${o.hint || labels[o.key]}`
-            return o.to ? (
-              <Link key={o.key} className={`atlas-door is-${o.key}`} style={place(o)} to={`${base}${o.to}`} aria-label={name} onClick={toTop}>{inner}</Link>
-            ) : (
-              <button key={o.key} type="button" className={`atlas-door is-${o.key}`} style={place(o)} onClick={onWork} aria-label={name}>{inner}</button>
-            )
+            return <Link key={o.key} className={`atlas-door is-${o.key}`} style={place(o)} to={`${base}${o.to}`} aria-label={name} onClick={toTop}>{inner}</Link>
           })}
         </nav>
       </div>

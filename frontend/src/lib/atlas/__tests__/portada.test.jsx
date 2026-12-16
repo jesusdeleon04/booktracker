@@ -27,17 +27,16 @@ const open = () => render(
 )
 
 describe('portada interactiva del Atlas', () => {
-  it('cada objeto lleva a su sección; La obra baja al resumen; la revisión queda a la vista', { timeout: 15000 }, async () => {
+  it('cada objeto lleva a su sección; La obra abre todas las fichas; la revisión queda a la vista', { timeout: 15000 }, async () => {
     open()
     const doors = await screen.findByRole('navigation', { name: 'Carta celeste: secciones del Atlas' }, { timeout: 8000 })
     const base = '/estudio/libro/3/atlas'
     expect(within(doors).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
-      `${base}/constelacion`, `${base}/cronologia`, `${base}/fichas?cat=simbolos`, `${base}/fichas?cat=notas`,
+      `${base}/fichas`, `${base}/constelacion`, `${base}/cronologia`, `${base}/fichas?cat=simbolos`, `${base}/fichas?cat=notas`,
       `${base}/fichas?cat=lugares`, `${base}/fichas?cat=personajes`, `${base}/fichas?cat=temas`,
     ])
     expect(within(doors).getByRole('link', { name: 'Personajes: 2 fichas' })).toBeTruthy()
-    fireEvent.click(within(doors).getByRole('button', { name: 'La obra: Resumen' }))
-    expect(document.activeElement.textContent).toBe('Resumen de la obra')
+    expect(within(doors).getByRole('link', { name: 'La obra: Todas las fichas' }).getAttribute('href')).toBe(`${base}/fichas`)
     expect(screen.getByRole('link', { name: 'Abrir la revisión' }).getAttribute('href')).toBe(`${base}/hallazgos`)
     expect(screen.queryByRole('link', { name: '← Carta celeste' })).toBeNull()
   })

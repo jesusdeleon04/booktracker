@@ -7,6 +7,8 @@ import { useAtlasConfig } from './Editing'
 import { OriginTag } from './Origin'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 /**
  * Bloque C1 · Linaje: the family tree by generations (longest path progenitor → child; partners and siblings on the same
@@ -79,7 +81,8 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
         </div>
       )}
       {tree && tree.people.length > 0 && phone && (
-        <ul className="atlas-tree-list" aria-label="Linaje en lista">
+        <Board title="Linaje">
+        <ul className="atlas-notes-grid is-wide atlas-tree-list" aria-label="Linaje en lista">
           {[...tree.people].sort((x, y) => x.generation - y.generation || x.name.localeCompare(y.name)).map((p) => (
             <li key={p.id}>
               <button type="button" className="atlas-tree-person" aria-pressed={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
@@ -89,6 +92,7 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
             </li>
           ))}
         </ul>
+        </Board>
       )}
       {open && (
         <article className="atlas-sheet" aria-label={`Parentescos de ${names[open]}`}>
@@ -112,7 +116,8 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
         </article>
       )}
       <div className="atlas-sec">Parentescos</div>
-      <ul className="atlas-kin-list">
+      <Board title="Parentescos">
+      <ul className="atlas-notes-grid is-wide atlas-kin-list">
         {edges.map((e) => (
           <li key={e.id} className="atlas-kin-tie">
             <span>«{names[e.a]}» {e.label} «{names[e.b]}»</span>
@@ -121,10 +126,10 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
             {!e.key && <small> · sin subtipo: elígelo para que cuente en las reglas</small>}
             {e.quotes?.[0] && <p className="atlas-kin-quote"><Basis kind="texto" /> <q>{e.quotes[0].quote}</q></p>}
             <div className="atlas-actions" style={{ marginTop: 4 }}>
-              <select aria-label={`Tipo de parentesco de ${names[e.a]} y ${names[e.b]}`} value={e.key || ''} onChange={(ev) => run(() => atlasApi.kinType(bookId, e.id, ev.target.value), 'Tipo cambiado: ahora es tuyo.')}>
+              <AtlasSelect aria-label={`Tipo de parentesco de ${names[e.a]} y ${names[e.b]}`} value={e.key || ''} onChange={(ev) => run(() => atlasApi.kinType(bookId, e.id, ev.target.value), 'Tipo cambiado: ahora es tuyo.')}>
                 {!e.key && <option value="">elige…</option>}
                 {kinTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-              </select>
+              </AtlasSelect>
               {e.origin === 'generated_unconfirmed' && (
                 <>
                   <button type="button" className="atlas-btn is-primary is-sm" onClick={() => run(() => atlasApi.act(bookId, 'relations', e.id, 'accept'), 'Parentesco confirmado.')}>Aceptar</button>
@@ -136,6 +141,7 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
           </li>
         ))}
       </ul>
+      </Board>
       {people.length >= 2 && (
         <form className="atlas-tl-form" aria-label="Nuevo parentesco" onSubmit={(ev) => {
           ev.preventDefault()
@@ -145,7 +151,7 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
           run(() => atlasApi.kinCreate(bookId, body), 'Parentesco creado: es tuyo.')
         }}>
           <CardSelect cards={cards} kinds={contextKinds('linaje')} name="a" label="Persona" defaultValue={people[0].id} />
-          <select name="key" aria-label="Es…" defaultValue="progenitor">{kinTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
+          <AtlasSelect name="key" aria-label="Es…" defaultValue="progenitor">{kinTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</AtlasSelect>
           <CardSelect cards={cards} kinds={contextKinds('linaje')} name="b" label="De quién" defaultValue={people[1].id} />
           <label>Nota <input name="note" maxLength={200} placeholder="opcional" /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Añadir parentesco</button>

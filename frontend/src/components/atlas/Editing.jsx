@@ -5,6 +5,7 @@ import { values } from '../../lib/atlas/vocab'
 import { OriginTag } from './Origin'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
+import AtlasSelect from './AtlasSelect'
 
 /**
  * Bloque A · editing by hand, everywhere: the book's own menus (relation types and work stages mapped to the base
@@ -81,13 +82,13 @@ export function RelationForm({ bookId, cards = [], cfg, source = null, onDone })
         </span>
       )}
       <label>Tipo
-        <select name="type" defaultValue="afecto">{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+        <AtlasSelect name="type" defaultValue="afecto">{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</AtlasSelect>
       </label>
       <span className="atlas-label">Destino
         <CardSelect cards={cards} kinds={contextKinds('relaciones')} name="target" exclude={source != null ? [source] : []} defaultValue={cards.find((c) => c.id !== source)?.id} label="Destino" />
       </span>
       <label>Signo
-        <select name="sign" defaultValue="0"><option value="1">a favor (+)</option><option value="0">neutro</option><option value="-1">en contra (−)</option></select>
+        <AtlasSelect name="sign" defaultValue="0"><option value="1">a favor (+)</option><option value="0">neutro</option><option value="-1">en contra (−)</option></AtlasSelect>
       </label>
       <label className="atlas-check"><input type="checkbox" name="directed" /> con dirección (origen → destino)</label>
       <label>Nota <input name="label" maxLength={200} placeholder="opcional: porque…, desde…" /></label>
@@ -115,8 +116,8 @@ export function RelationRow({ bookId, r, cfg, from, to, onDone }) {
         onDone?.('Relación guardada: ahora es tuya.')
       }}>
         <span className="atlas-hint" style={{ margin: 0 }}>{from} → {to}</span>
-        <label>Tipo <select name="type" defaultValue={current}>{typeOptions(cfg).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-        <label>Signo <select name="sign" defaultValue={String(r.sign)}><option value="1">+</option><option value="0">neutro</option><option value="-1">−</option></select></label>
+        <label>Tipo <AtlasSelect name="type" defaultValue={current}>{typeOptions(cfg).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</AtlasSelect></label>
+        <label>Signo <AtlasSelect name="sign" defaultValue={String(r.sign)}><option value="1">+</option><option value="0">neutro</option><option value="-1">−</option></AtlasSelect></label>
         <label className="atlas-check"><input type="checkbox" name="directed" defaultChecked={r.directed} /> con dirección</label>
         <label>Nota <input name="label" defaultValue={r.label || ''} maxLength={200} /></label>
         <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>

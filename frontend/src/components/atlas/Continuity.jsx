@@ -7,6 +7,7 @@ import { useAtlasConfig } from './Editing'
 import { Method } from './Origin'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
+import AtlasSelect from './AtlasSelect'
 
 export const RULE_KINDS = [
   ['debe_aparecer', 'debe aparecer', 'en cada capítulo del tramo'],
@@ -114,9 +115,9 @@ export function RuleForm({ rule, cards, onSave, onCancel }) {
         <CardSelect cards={cards} kinds={contextKinds('continuidad')} name="subject" defaultValue={rule.subject ?? cards[0]?.id} label="Ficha" />
       </span>
       <label>Condición
-        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Condición">
+        <AtlasSelect value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Condición">
           {RULE_KINDS.map(([k, t, hint]) => <option key={k} value={k}>{t} ({hint})</option>)}
-        </select>
+        </AtlasSelect>
       </label>
       {['exclusion', 'junto_a'].includes(kind) && (
         <span className="atlas-label">Otra ficha
