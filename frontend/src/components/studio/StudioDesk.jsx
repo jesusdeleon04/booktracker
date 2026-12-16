@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { BookOpen, Compass, Feather, Archive, PenLine } from 'lucide-react'
 import Room from '../room/Room'
-import { DESK_IMG, SHELF, deskCopy, deskObjects, sheetPlane } from '../../lib/studioDesk'
+import { DESK_IMG, deskCopy, deskObjects, sheetPlane } from '../../lib/studioDesk'
 import './studioDesk.css'
 
 const SCENE = { img: DESK_IMG, copy: { kicker: '', title: ['', ''], sub: '', sceneLabel: deskCopy.sceneLabel, groups: {} }, className: 'room-desk' }
@@ -33,45 +33,6 @@ function Plaque({ x, y, w, h, rot = 0, skew = 0, lines, wood = false }) {
           </text>
         </g>
       ))}
-    </g>
-  )
-}
-
-/** Un lomo con volumen: filetes, nervios, luz en los cantos y, al apuntarlo o elegirlo, sale hacia delante. */
-function Spine({ s, hot }) {
-  const out = s.active ? 6 : hot ? 4 : 0
-  const back = s.depth === 2 && !s.active && !hot
-  const { lines, fs } = s.fit || { lines: [s.label.toUpperCase()], fs: 9 }
-  return (
-    <g style={{ transform: `translate(${s.x}px, ${s.y - out}px)`, transition: EASE }} className={`desk-spine${s.active ? ' is-active' : ''}`}>
-      <rect width={s.w} height={s.h} rx="2.5" fill={s.color} filter="url(#desk-leather)" />
-      <rect width={s.w} height={s.h} rx="2.5" fill="url(#desk-spine-shade)" opacity=".7" />
-      <rect width={s.w} height={s.h} rx="1.5" fill="url(#desk-spine-v)" />
-      <rect width={s.w} height={s.h} rx="1.5" fill="#000" filter="url(#desk-grain)" opacity=".5" />
-      <rect x="0.6" y="-2.6" width={s.w - 1.2} height="3" rx="1" fill="rgba(255,225,160,.35)" />
-      <rect x={s.w - 1.2} y="1" width="1.2" height={s.h - 2} fill="rgba(0,0,0,.45)" />
-      {/* filetes dorados y nervios (los resaltes del cuero) */}
-      <rect y="8" width={s.w} height="2" fill="rgba(235,200,120,.55)" />
-      <rect y="12.5" width={s.w} height="1" fill="rgba(235,200,120,.35)" />
-      <rect y={s.h - 16} width={s.w} height="1" fill="rgba(235,200,120,.35)" />
-      <rect y={s.h - 12} width={s.w} height="2" fill="rgba(235,200,120,.55)" />
-      <rect y="17" width={s.w} height="1.6" fill="rgba(0,0,0,.28)" />
-      <rect y={s.h - 21} width={s.w} height="1.6" fill="rgba(0,0,0,.28)" />
-      {lines.map((l, i) => (
-        <text
-          key={l}
-          className="desk-spine-t"
-          fill={s.ink}
-          fontSize={fs}
-          transform={`translate(${s.w / 2 - (i - (lines.length - 1) / 2) * (fs * 1.25)} ${s.h / 2}) rotate(90)`}
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          {l}
-        </text>
-      ))}
-      {back && <rect width={s.w} height={s.h} rx="1.5" fill="#1a0f07" opacity=".3" />}
-      {s.active && <rect x="0" y="0" width={s.w} height="3" fill="#e9c66f" opacity=".9" />}
     </g>
   )
 }
@@ -245,27 +206,7 @@ export function DeskLayer({ model, lit, hotId = null }) {
           </filter>
         </defs>
       )}
-      {/* repisa: el fondo y el suelo se redibujan para que los lomos de la imagen no asomen detrás de los de verdad */}
-      {model.spines.map((s) => (
-        <g key={`sh-${s.id}`} className="desk-spine-shadow">
-          {(() => {
-            const up = s.active || hotId === `spine-${s.id}`
-            return (
-              <>
-                <rect x={s.x + s.w - 1} y={s.y + 8 - (up ? 5 : 0)} width={up ? 15 : 10} height={s.h - 8} fill="url(#desk-cast)" />
-                <ellipse cx={s.x + s.w / 2 + 5} cy={SHELF.bottom - 1} rx={s.w / 2 + (up ? 13 : 8)} ry={up ? 4.2 : 3} fill="#000" opacity={up ? 0.6 : 0.5} />
-              </>
-            )
-          })()}
-        </g>
-      ))}
-      <g filter="url(#desk-fine)">
-      {model.spines.map((s) => (
-        <Spine key={s.id} s={s} hot={hotId === `spine-${s.id}`} />
-      ))}
-      </g>
-      <rect x={SHELF.x - 2} y={SHELF.top} width={SHELF.w + 4} height={SHELF.floor - SHELF.top + 15} fill="url(#desk-lamp)" style={{ mixBlendMode: 'screen' }} />
-      <rect x={SHELF.x - 2} y={SHELF.bottom + 1} width={SHELF.w + 4} height="2" fill="rgba(255,220,160,.22)" />
+      {/* la repisa es la de la imagen, con sus libros pintados: no se dibuja nada encima */}
       {[...model.sheets].reverse().map((s) => (
         <Sheet key={s.id} s={s} hot={hotId === `sheet-${s.id}`} />
       ))}
