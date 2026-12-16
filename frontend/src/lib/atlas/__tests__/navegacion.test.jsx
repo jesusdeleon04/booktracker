@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Navegación y estilo unificados: 4 secciones del Atlas con segunda fila, barra del editor con menú «Más», variables compartidas.
-import { cleanup, render, screen, within } from '@testing-library/react'
+// Navegación y estilo unificados: menú lateral de carpetas del Atlas, barra del editor con menú «Más», variables compartidas.
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,27 +18,57 @@ vi.mock('../api', () => ({
     graph: vi.fn(async () => ({ nodes: [], edges: [] })),
   },
 }))
-import Atlas, { SECTIONS, TABS } from '../../../pages/studio/Atlas'
+import Atlas from '../../../pages/studio/Atlas'
+import { atlasApi } from '../api'
+import { FOLDERS } from '../../../components/atlas/Rail'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (p) => readFileSync(resolve(here, p), 'utf8')
 afterEach(cleanup)
 
-describe('pestañas del Atlas en cuatro secciones', () => {
-  it('cada una de las 17 vistas está en una sola sección y las rutas no cambian', () => {
-    const all = SECTIONS.flatMap((s) => s[2])
-    expect(SECTIONS.map((s) => s[1])).toEqual(['Fichas', 'Relaciones y tiempo', 'Lecturas', 'Revisión'])
-    expect([...all].sort()).toEqual(TABS.map((t) => t[0]).sort())
-    expect(new Set(all).size).toBe(17)
+describe('menú lateral de carpetas del Atlas', () => {
+  const open = (path) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/estudio/libro/:bookId/atlas/:vista?" element={<Atlas />} /></Routes></MemoryRouter>)
+
+  it('las 17 vistas cuelgan de las carpetas y ninguna ruta cambia', () => {
+    const views = FOLDERS.flatMap((f) => f.items.map((i) => i[0]))
+    expect([...new Set(views)].sort()).toEqual(['', 'ajustes', 'consultas', 'constelacion', 'continuidad', 'cronologia', 'familias', 'fichas', 'hallazgos', 'historial', 'huella', 'huerfanos', 'linaje', 'peso', 'porque', 'resonancias', 'tabla'].sort())
   })
-  it('una fila de secciones y debajo solo las vistas de la sección activa, con el contador de hallazgos', { timeout: 15000 }, async () => {
-    render(<MemoryRouter initialEntries={['/estudio/libro/3/atlas/resonancias']}><Routes><Route path="/estudio/libro/:bookId/atlas/:vista?" element={<Atlas />} /></Routes></MemoryRouter>)
-    const secs = await screen.findByRole('navigation', { name: 'Secciones del Atlas' }, { timeout: 8000 })
-    expect(within(secs).getAllByRole('link').map((a) => a.textContent)).toEqual(['Fichas', 'Relaciones y tiempo', 'Lecturas', 'Revisión · 3'])
-    expect(within(secs).getByRole('link', { name: 'Lecturas' }).getAttribute('aria-current')).toBe('true')
-    const views = screen.getByRole('navigation', { name: 'Vistas del Atlas' })
-    expect(within(views).getAllByRole('link').map((a) => a.textContent)).toEqual(['Resonancias', 'Huella', 'Tabla', 'Peso', 'Consultas', 'Continuidad', 'Familias'])
-    expect(within(views).getByRole('link', { name: 'Resonancias' }).getAttribute('href')).toBe('/estudio/libro/3/atlas/resonancias')
+  it('abre la carpeta de la vista activa, despliega otras y muestra el contador de hallazgos', { timeout: 15000 }, async () => {
+    open('/estudio/libro/3/atlas/resonancias')
+    const rail = await screen.findByRole('navigation', { name: 'Secciones del Atlas' }, { timeout: 8000 })
+    expect(within(rail).getByRole('button', { name: 'Relaciones' }).getAttribute('aria-expanded')).toBe('true')
+    const arcs = within(rail).getByRole('link', { name: 'Arcos de capítulos' })
+    expect(arcs.getAttribute('aria-current')).toBe('page')
+    expect(arcs.getAttribute('href')).toBe('/estudio/libro/3/atlas/resonancias')
+    expect(within(rail).queryByRole('link', { name: 'Huella' })).toBeNull()
+    fireEvent.click(within(rail).getByRole('button', { name: 'Lecturas' }))
+    expect(within(rail).getByRole('link', { name: 'Huella' })).toBeTruthy()
+    expect(await within(rail).findByRole('button', { name: /Revisión.*3/ })).toBeTruthy()
+  })
+  it('los filtros de los arcos viven en el cajón, funcionan desde él y el cajón se pliega', { timeout: 15000 }, async () => {
+    open('/estudio/libro/3/atlas/resonancias')
+    const drawer = await screen.findByRole('complementary', { name: 'Filtros y capas' }, { timeout: 8000 })
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Por distancia' }, { timeout: 8000 }))
+    await waitFor(() => expect(atlasApi.resonances).toHaveBeenLastCalledWith('3', { color: 'distancia', kinds: '', origin: undefined }))
+    for (const g of ['Color de los arcos', 'Qué fichas', 'Mostrar solo estas categorías']) {
+      for (const el of screen.getAllByRole('group', { name: g })) expect(drawer.contains(el)).toBe(true)
+    }
+    expect(drawer.contains(screen.getByLabelText('Origen de cada dato'))).toBe(true)
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Filtros y capas' }))
+    expect(within(drawer).queryByRole('button', { name: 'Por distancia' })).toBeNull()
+  })
+  it('las categorías de fichas están en el cajón y la carpeta sigue a la categoría', async () => {
+    open('/estudio/libro/3/atlas/fichas?cat=lugares')
+    const rail = await screen.findByRole('navigation', { name: 'Secciones del Atlas' })
+    expect(within(rail).getByRole('link', { name: 'Lugares' }).getAttribute('aria-current')).toBe('page')
+    const drawer = screen.getByRole('complementary', { name: 'Filtros y capas' })
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Símbolos' }))
+    expect(within(rail).getByRole('link', { name: 'Símbolos' }).getAttribute('aria-current')).toBe('page')
+  })
+  it('la portada no lleva cajón de filtros', async () => {
+    open('/estudio/libro/3/atlas')
+    await screen.findByRole('navigation', { name: 'Secciones del Atlas' })
+    expect(screen.queryByRole('complementary', { name: 'Filtros y capas' })).toBeNull()
   })
 })
 

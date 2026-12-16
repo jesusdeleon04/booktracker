@@ -481,33 +481,29 @@ function ArcsCanvas({ layout, height }) {
  * chapters that share a card, coloured by category or by distance; height = distance in chapters. A chapter or an arc
  * can be touched: the panel under the drawing says what it is and what it measures. Canvas past 2.000 arcs.
  */
-export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOrigin, pick, onPick }) {
-  const height = 440
-  const layout = useMemo(() => resonanceLayout(data?.chapters || [], data?.arcs || [], { width: W, height }), [data])
+export function ResonanceFilters({ color, onColor, kinds, onKinds, origin, onOrigin }) {
   const all = ['personaje', 'lugar', 'tema', 'simbolo', 'hito', 'idea', 'concepto', 'familia', 'eco']
-  const chapters = data?.chapters || []
-  const every = Math.max(1, Math.ceil(chapters.length / 40))
-  const isArc = (a) => pick?.arc && pick.arc.entity === a.entity && pick.arc.familyKey === a.familyKey && pick.arc.from === a.from && pick.arc.to === a.to && pick.arc.kind === a.kind
-  const maxWords = data?.legend?.maxWords ?? Math.max(0, ...chapters.map((c) => c.words || 0))
   return (
-    <figure className="atlas-figure">
-      <div className="atlas-actions" style={{ marginTop: 0 }}>
+    <>
+      <div className="atlas-cajon-group">
         <span className="atlas-eyebrow">Color de los arcos</span>
-        <div className="atlas-seg is-solid" role="group" aria-label="Color de los arcos" style={{ margin: 0 }}>
+        <div className="atlas-seg is-solid" role="group" aria-label="Color de los arcos">
           {[['categoria', 'Por categoría'], ['distancia', 'Por distancia']].map(([k, t]) => (
             <button key={k} type="button" aria-pressed={color === k} onClick={() => onColor?.(k)}>{t}</button>
           ))}
         </div>
+      </div>
+      <div className="atlas-cajon-group">
         <span className="atlas-eyebrow">Qué fichas</span>
-        <div className="atlas-seg is-solid" role="group" aria-label="Qué fichas" style={{ margin: 0 }}>
+        <div className="atlas-seg is-solid" role="group" aria-label="Qué fichas">
           {[['', 'Todas'], ['mine', 'Lo mío y confirmado'], ['generated_unconfirmed', 'Sin confirmar']].map(([k, t]) => (
             <button key={k || 'all'} type="button" aria-pressed={(origin || '') === k} onClick={() => onOrigin?.(k)}>{t}</button>
           ))}
         </div>
       </div>
-      <div className="atlas-actions" style={{ marginTop: 8 }}>
+      <div className="atlas-cajon-group">
         <span className="atlas-eyebrow">Mostrar solo</span>
-        <div className="atlas-seg" role="group" aria-label="Mostrar solo estas categorías" style={{ margin: 0 }}>
+        <div className="atlas-seg" role="group" aria-label="Mostrar solo estas categorías">
           <button type="button" aria-pressed={!kinds.length} onClick={() => onKinds?.([])}>Todas</button>
           {all.map((k) => (
             <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => onKinds?.(kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}>
@@ -517,6 +513,19 @@ export function Resonances({ data, color, onColor, kinds, onKinds, origin, onOri
           ))}
         </div>
       </div>
+    </>
+  )
+}
+
+export function Resonances({ data, color, pick, onPick }) {
+  const height = 440
+  const layout = useMemo(() => resonanceLayout(data?.chapters || [], data?.arcs || [], { width: W, height }), [data])
+  const chapters = data?.chapters || []
+  const every = Math.max(1, Math.ceil(chapters.length / 40))
+  const isArc = (a) => pick?.arc && pick.arc.entity === a.entity && pick.arc.familyKey === a.familyKey && pick.arc.from === a.from && pick.arc.to === a.to && pick.arc.kind === a.kind
+  const maxWords = data?.legend?.maxWords ?? Math.max(0, ...chapters.map((c) => c.words || 0))
+  return (
+    <figure className="atlas-figure">
       {layout.arcs.length === 0 && data?.diagnostic && (
         <div className="atlas-diagnostic" role="status">
           <p style={{ margin: 0 }}>No hay arcos que dibujar: ninguna ficha vuelve en dos capítulos {data.diagnostic.minGap > 1 ? 'separados' : 'distintos'}.</p>
