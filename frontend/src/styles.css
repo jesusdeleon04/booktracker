@@ -284,24 +284,15 @@
     pointer-events: none;
   }
   /* Lamplight button: it glows a little. */
-  .btn-primary,
-  .btn-primary:hover {
-    background: var(--btnmagic-face);
-    border: 2px solid transparent;
-    border-radius: 999px;
-    color: #f3f1ff;
-    font-weight: 500;
-    text-shadow: var(--btnmagic-ink-shadow);
-    box-shadow: var(--btnmagic-shadow);
+  .btn-primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-ink);
+    box-shadow: var(--glow);
   }
   .btn-primary:hover {
-    filter: brightness(1.07);
-    box-shadow: var(--btnmagic-shadow-up);
-    transform: translateY(-1px);
-  }
-  .btn-primary:active {
-    box-shadow: var(--btnmagic-shadow-down);
-    transform: translateY(2px);
+    background: var(--accent-2);
+    border-color: transparent;
   }
   .btn-ink {
     background: var(--text);
@@ -1469,7 +1460,7 @@ input[type="range"].slider::-moz-range-thumb {
   .studio-top .btn { min-height: 44px; min-width: 44px; }
 }
 
-/* The one «magic» button of the whole app: a night-blue pill inside a ring of light, violet to cyan. */
+/* The «magic» button of the Atlas: a night-blue pill inside a ring of light, violet to cyan. */
 :root {
   --btnmagic-face:
     radial-gradient(120% 90% at 50% 115%, rgba(96, 92, 255, 0.55), transparent 62%) padding-box,
