@@ -4,6 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { EyeOff, Undo2 } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { Stamp, WaxSeal } from '../../components/social/SocialBits'
+import PegarDialog from '../../components/pareja/album/PegarDialog'
+import { A } from '../../lib/pareja/album'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
 import { STATIONERY, initials, longDate } from '../../lib/social'
@@ -84,6 +86,7 @@ export default function LeerCarta() {
   const refresh = usePareja((s) => s.refresh)
   const [state, setState] = useState({ status: 'loading' })
   const [opened, setOpened] = useState(false)
+  const [paste, setPaste] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -134,6 +137,7 @@ export default function LeerCarta() {
               <Reading letter={letter} />
               <div className="mx-auto mt-8 flex max-w-[52rem] flex-wrap justify-center gap-2">
                 <Link to={BASE} className="btn btn-sm">{T.carta.all}</Link>
+                {letter.status === 'sent' && letter.coupleStatus === 'active' && <button className="btn btn-sm" onClick={() => setPaste({ refKind: 'letter', refId: letter.id })}>{A.paste}</button>}
                 <button className="btn btn-sm btn-ghost" onClick={hide}><EyeOff size={14} /> {T.carta.hide}</button>
                 {letter.mine && letter.coupleStatus === 'closed' && <button className="btn btn-sm btn-ghost" onClick={withdraw}><Undo2 size={14} /> {T.carta.withdraw}</button>}
               </div>
@@ -141,6 +145,7 @@ export default function LeerCarta() {
           )}
         </AnimatePresence>
       )}
+      <PegarDialog target={paste} onClose={() => setPaste(null)} />
     </div>
   )
 }

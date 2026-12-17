@@ -4,6 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, Plus, Bookmark } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { Spinner } from '../../components/ui/Bits'
+import Album from '../../components/pareja/album/Album'
+import PegarDialog from '../../components/pareja/album/PegarDialog'
+import { A } from '../../lib/pareja/album'
 import PieceForm from '../../components/pareja/PieceForm'
 import { Piece, PieceDialog, Sealed } from '../../components/pareja/Pieces'
 import { parejaApi } from '../../lib/pareja/api'
@@ -93,7 +96,7 @@ function Page({ page, book, side, n, onOpen }) {
 }
 
 /** Nuestro Libro: a living book. Two pages at 1280, one at 375; letters, pieces and lived dates are its pages. */
-export default function NuestroLibro({ data }) {
+function Cronica({ data }) {
   const toast = useStore((s) => s.toast)
   const reduce = useReducedMotion()
   const wide = useWide()
@@ -103,6 +106,7 @@ export default function NuestroLibro({ data }) {
   const [form, setForm] = useState(false)
   const [chapter, setChapter] = useState(null)
   const [piece, setPiece] = useState(null)
+  const [paste, setPaste] = useState(null)
   const touch = useRef(null)
   const writable = data.status === 'active' && !data.locked
 
@@ -194,10 +198,26 @@ export default function NuestroLibro({ data }) {
       </nav>
 
       <PieceForm open={form} onClose={() => setForm(false)} chapters={book.chapters} onSaved={load} />
-      <PieceDialog obj={piece} onClose={() => setPiece(null)} onWithdraw={withdraw} readOnly={!writable} />
+      <PieceDialog obj={piece} onClose={() => setPiece(null)} onWithdraw={withdraw} readOnly={!writable} onPaste={(o) => { setPaste({ refKind: 'object', refId: o.id }); setPiece(null) }} />
+      <PegarDialog target={paste} onClose={() => setPaste(null)} />
       <Dialog open={chapter !== null} onClose={() => setChapter(null)} title={T.libro.newChapter} footer={<button className="btn btn-primary" disabled={!chapter?.trim()} onClick={createChapter}>{T.libro.create}</button>}>
         <input className="pareja-field" autoFocus placeholder={T.libro.chapterName} value={chapter || ''} onChange={(e) => setChapter(e.target.value)} maxLength={120} onKeyDown={(e) => e.key === 'Enter' && chapter?.trim() && createChapter()} />
       </Dialog>
     </div>
+  )
+}
+
+/** El Libro: the album of pasted sheets and, one tab away, the book in the order things happened. */
+export default function NuestroLibro({ data }) {
+  const [tab, setTab] = useState('album')
+  return (
+    <>
+      <div className="album-tabs" role="group">
+        {[['album', A.albumTab], ['cronica', A.timelineTab]].map(([key, label]) => (
+          <button key={key} type="button" className="pareja-chip" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'album' ? <Album data={data} /> : <Cronica data={data} />}
+    </>
   )
 }

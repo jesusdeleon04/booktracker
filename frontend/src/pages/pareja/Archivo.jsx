@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import PieceForm from '../../components/pareja/PieceForm'
 import { Piece, PieceDialog } from '../../components/pareja/Pieces'
+import PegarDialog from '../../components/pareja/album/PegarDialog'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
 import { useStore } from '../../store/useStore'
@@ -16,6 +17,7 @@ export default function Archivo({ data }) {
   const [items, setItems] = useState(null)
   const [form, setForm] = useState(false)
   const [piece, setPiece] = useState(null)
+  const [paste, setPaste] = useState(null)
   const writable = data.status === 'active' && !data.locked
   const load = useCallback(() => parejaApi.objects(kind === 'all' ? undefined : kind).then(setItems).catch(() => setItems([])), [kind])
   useEffect(() => {
@@ -48,7 +50,8 @@ export default function Archivo({ data }) {
         {items?.map((o) => <Piece key={o.id} obj={o} onOpen={setPiece} />)}
       </div>
       <PieceForm open={form} onClose={() => setForm(false)} onSaved={load} firstKind={kind === 'all' ? 'photo' : kind} />
-      <PieceDialog obj={piece} onClose={() => setPiece(null)} onWithdraw={withdraw} readOnly={!writable} />
+      <PieceDialog obj={piece} onClose={() => setPiece(null)} onWithdraw={withdraw} readOnly={!writable} onPaste={(o) => { setPaste({ refKind: 'object', refId: o.id }); setPiece(null) }} />
+      <PegarDialog target={paste} onClose={() => setPaste(null)} />
     </div>
   )
 }

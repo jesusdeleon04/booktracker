@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { Spinner } from '../../components/ui/Bits'
+import PegarDialog from '../../components/pareja/album/PegarDialog'
+import { A } from '../../lib/pareja/album'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
 import { dayLabel, tilt } from '../../lib/pareja/kinds'
@@ -32,6 +34,7 @@ export default function Laboratorio({ data }) {
   const [form, setForm] = useState(null) // new plan fields
   const [open, setOpen] = useState(null)
   const [memory, setMemory] = useState(null)
+  const [paste, setPaste] = useState(null)
   const writable = data.status === 'active' && !data.locked
   const load = useCallback(() => parejaApi.plans().then(setPlans).catch(() => setPlans([])), [])
   useEffect(() => {
@@ -81,6 +84,7 @@ export default function Laboratorio({ data }) {
       <Dialog open={!!open} onClose={() => { setOpen(null); setMemory(null) }} title={open?.title}
         footer={open && (
           <>
+            {writable && memory === null && <button className="btn" onClick={() => { setPaste({ refKind: 'plan', refId: open.id }); setOpen(null) }}>{A.paste}</button>}
             {open.mine && writable && <button className="btn btn-ghost text-ember" onClick={() => run(() => parejaApi.withdrawPlan(open.id))}>{T.lab.withdraw}</button>}
             {memory === null ? actions(open).map(([label, fn]) => <button key={label} className="btn" onClick={fn}>{label}</button>)
               : <button className="btn btn-primary" onClick={() => run(() => parejaApi.editPlan(open.id, { action: 'done', memory }))}>{T.lab.done}</button>}
@@ -97,6 +101,8 @@ export default function Laboratorio({ data }) {
           </div>
         )}
       </Dialog>
+
+      <PegarDialog target={paste} onClose={() => setPaste(null)} />
 
       <Dialog open={!!form} onClose={() => setForm(null)} title={T.lab.add}
         footer={<button className="btn btn-primary" disabled={!form?.title.trim()} onClick={() => run(() => parejaApi.createPlan(form))}>{T.piece.save}</button>}>

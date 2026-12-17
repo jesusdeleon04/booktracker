@@ -629,3 +629,6 @@ def summary():
     if couple is None or couple.status in ("pending", "declined"):
         return ok({"unreadLetters": 0, "pendingInvite": bool(couple and couple.status == "pending" and couple.partner_id == user.id)})
     return ok({**_summary(user, open_or_closed), "pendingInvite": False})
+
+
+from . import pareja_sheets  # noqa: E402,F401  the album's sheets hang from this same blueprint

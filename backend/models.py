@@ -429,3 +429,5 @@ import atlas_models  # noqa: E402,F401
 
 # Nuestro Libro (couples) lives in its own module too; same metadata.
 import pareja_models  # noqa: E402,F401
+
+import pareja_sheets_models  # noqa: E402,F401  Eros: the album sheets

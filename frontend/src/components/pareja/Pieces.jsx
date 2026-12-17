@@ -4,6 +4,7 @@ import { Dialog } from '../ui/Dialog'
 import { EnvelopeCard } from '../social/SocialBits'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
+import { A } from '../../lib/pareja/album'
 import { KINDS, dayLabel, tilt } from '../../lib/pareja/kinds'
 
 /** A letter as a sealed (or opened) envelope. */
@@ -120,15 +121,18 @@ function Preview({ url }) {
 }
 
 /** The piece, whole. Its author may take it back. */
-export function PieceDialog({ obj, onClose, onWithdraw, readOnly }) {
+export function PieceDialog({ obj, onClose, onWithdraw, onPaste, readOnly }) {
   const src = usePhoto(obj?.photoUrl)
   return (
     <Dialog
       open={!!obj}
       onClose={onClose}
       title={obj ? T.piece.kinds[obj.kind] : ''}
-      footer={obj?.mine && !readOnly ? (
-        <button className="btn text-ember" onClick={() => onWithdraw(obj)}><Trash2 size={14} /> {T.piece.withdraw}</button>
+      footer={obj && !readOnly ? (
+        <>
+          {obj.mine && <button className="btn text-ember" onClick={() => onWithdraw(obj)}><Trash2 size={14} /> {T.piece.withdraw}</button>}
+          {onPaste && <button className="btn btn-primary" onClick={() => onPaste(obj)}>{A.paste}</button>}
+        </>
       ) : null}
     >
       {obj && (

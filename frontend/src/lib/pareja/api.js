@@ -75,6 +75,14 @@ export const parejaApi = {
     return URL.createObjectURL(await res.blob())
   },
 
+  sheets: () => api.get('/pareja/sheets'),
+  createSheet: (body) => api.post('/pareja/sheets', body),
+  editSheet: (id, body) => api.patch(`/pareja/sheets/${id}`, body),
+  deleteSheet: (id) => api.del(`/pareja/sheets/${id}`),
+  paste: (body) => api.post('/pareja/items', body),
+  editItem: (id, body) => api.patch(`/pareja/items/${id}`, body),
+  removeItem: (id) => api.del(`/pareja/items/${id}`),
+
   plans: () => api.get('/pareja/plans'),
   createPlan: (body) => api.post('/pareja/plans', body),
   editPlan: (id, body) => api.patch(`/pareja/plans/${id}`, body),

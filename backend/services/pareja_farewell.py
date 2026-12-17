@@ -17,7 +17,9 @@ from html import escape
 
 from models import db
 from pareja_models import Couple, CoupleChapter, CoupleLetter, CoupleMedia, CoupleObject, CouplePlan
+from pareja_sheets_models import CouplePage, CouplePageItem
 from services import pareja as P
+from services import pareja_sheets as H
 from social_models import Notification
 
 GRACE_DAYS = 30
@@ -57,6 +59,9 @@ def confirm(couple, me_id):
 def purge_couple(couple):
     cid = couple.id
     letter_ids = [i for (i,) in db.session.query(CoupleLetter.id).filter_by(couple_id=cid)]
+    if H.ready():
+        CouplePageItem.query.filter_by(couple_id=cid).delete(synchronize_session=False)
+        CouplePage.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CoupleObject.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CouplePlan.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CoupleLetter.query.filter_by(couple_id=cid).delete(synchronize_session=False)
@@ -178,11 +183,25 @@ def build_zip(couple, me_id):
         for ch in chapters:
             parts.append(f"<h2>{escape(ch.title)}</h2>")
             parts += [block(e) for e in entries if e["chapterId"] == ch.id]
+        sheets = H.pages_of(couple, me_id) if H.ready() else []
+        for n, page in enumerate(sheets, 1):
+            parts.append(f"<h2>Hoja {n}</h2>")
+            for item in page["items"]:
+                source = item["source"] or {}
+                out = ['<article><p class="meta">Pegado al libro</p>']
+                for text in (source.get("title"), item["caption"]):
+                    if text:
+                        out.append(f"<h3>{escape(text)}</h3>")
+                for text in (source.get("body"), item["note"]):
+                    if text:
+                        out.append(f'<div class="body">{escape(text)}</div>')
+                parts.append("".join(out) + "</article>")
         parts.append("</main></html>")
         z.writestr("index.html", "".join(parts))
         data = {"libro": "Nuestro Libro", "personas": [me_name, partner], "desde": couple.started_on,
                 "capitulos": [{"id": c.id, "titulo": c.title} for c in chapters],
-                "piezas": [{k: v for k, v in e.items() if k != "mediaId"} for e in entries]}
+                "piezas": [{k: v for k, v in e.items() if k != "mediaId"} for e in entries],
+                "hojas": sheets}
         z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=2))
     buf.seek(0)
     return buf
