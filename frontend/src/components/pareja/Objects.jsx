@@ -1,4 +1,4 @@
-// Little painted objects of the clearing: they are the buttons of the scene and the icons of the rail and the dock.
+// Little painted objects: decoration for the threshold and farewell screens.
 // Drawn in code (SVG); nothing here comes from a photograph.
 
 const wrap = (size, children, label) => (

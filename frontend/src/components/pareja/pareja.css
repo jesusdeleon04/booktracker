@@ -66,13 +66,13 @@
   .pareja-line { display: none; }
 }
 .pareja-star { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 6px; color: var(--text-3); transition: color 0.25s; text-decoration: none; background: none; border: 0; }
-.pareja-star .glyph { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; transition: transform 0.35s, background 0.3s; }
-.pareja-star .glyph svg { width: 40px; height: 40px; }
+.pareja-star .glyph { display: block; width: 52px; height: 52px; padding: 2px; border-radius: 14px; background: linear-gradient(145deg, #c9a45c, #6d4a22 55%, #b08b47); box-shadow: 0 6px 12px -6px rgba(40, 20, 5, 0.7); transition: transform 0.3s, box-shadow 0.3s, filter 0.3s; }
+.pareja-star .glyph img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
 .pareja-star .name { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
 .pareja-star:hover { color: var(--text); }
-.pareja-star:hover .glyph { transform: translateY(-3px) rotate(-3deg); }
+.pareja-star:hover .glyph, .pareja-star:focus-visible .glyph { transform: translateY(-2px) scale(1.05); filter: brightness(1.1); box-shadow: 0 0 16px rgba(245, 170, 60, 0.55); }
 .pareja-star[aria-current='page'] { color: var(--accent); }
-.pareja-star[aria-current='page'] .glyph { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pareja-star[aria-current='page'] .glyph { box-shadow: 0 0 0 2px var(--accent); }
 .pareja-star .badge { position: absolute; top: 8px; right: calc(50% - 30px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font: 700 10px/17px 'Courier Prime', monospace; text-align: center; }
 .candle-flame { transform-origin: center bottom; animation: pareja-flicker 2.4s ease-in-out infinite; }
 @keyframes pareja-flicker { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(0.92, 1.08); } 70% { transform: scale(1.05, 0.94); } }
@@ -86,12 +86,12 @@
 }
 @media (min-width: 768px) { .pareja-dock { display: none; } }
 .pareja-dock .pareja-star { padding: 6px 2px 7px; min-height: 44px; }
-.pareja-dock .pareja-star .glyph { width: 42px; height: 38px; border-radius: 12px; }
-.pareja-dock .pareja-star .glyph svg { width: 34px; height: 34px; }
+.pareja-dock .pareja-star .glyph { width: 40px; height: 40px; border-radius: 11px; }
+.pareja-dock .pareja-star .glyph img { border-radius: 9px; }
 .pareja-dock .pareja-star .badge { right: calc(50% - 26px); top: 2px; }
 .pareja-dock .pareja-star-carta { transform: translateY(-12px); }
-.pareja-dock .pareja-star-carta .glyph { width: 56px; height: 52px; border-radius: 50% 50% 14px 14px; background: var(--surface); box-shadow: 0 8px 20px -8px rgba(90, 50, 10, 0.55), inset 0 0 0 1px var(--line-strong); }
-.pareja-dock .pareja-star-carta .glyph svg { width: 46px; height: 46px; }
+.pareja-dock .pareja-star-carta .glyph { width: 52px; height: 52px; border-radius: 50%; }
+.pareja-dock .pareja-star-carta .glyph img { border-radius: 50%; }
 .pareja-dock .pareja-star-carta .badge { right: calc(50% - 32px); }
 
 /* ── the clearing (La Entrada) ── */

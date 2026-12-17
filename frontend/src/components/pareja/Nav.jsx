@@ -1,7 +1,6 @@
 import { NavLink, useLocation } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
 import { SHORT, SPACES, T } from '../../lib/pareja/copy'
-import { OBJECTS } from './Objects'
 
 const BASE = '/tertulia/pareja'
 
@@ -23,14 +22,14 @@ function Link({ space, badge }) {
       aria-label={space.label}
       title={space.label}
     >
-      <span className="glyph">{(() => { const Icon = OBJECTS[space.key]; return <Icon size={40} /> })()}</span>
+      <span className="glyph"><img src={space.photo} alt="" width="900" height="900" /></span>
       <span className="name">{SHORT[space.key]}</span>
       {badge > 0 && <span className="badge">{badge}</span>}
     </NavLink>
   )
 }
 
-/** Five stars: a rail of 88 px on the desktop, a five-point dock with the Carta in the middle on the phone. */
+/** Five small photographs: a rail of 88 px on the desktop, a five-point dock with the Carta in the middle on the phone. */
 export default function Nav({ summary }) {
   const badges = { carta: summary?.unreadLetters || 0, laboratorio: summary?.proposals || 0 }
   return (
