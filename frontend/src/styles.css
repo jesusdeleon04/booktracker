@@ -286,21 +286,21 @@
   /* Lamplight button: it glows a little. */
   .btn-primary,
   .btn-primary:hover {
-    background: var(--btn3d-face);
-    border-color: transparent;
+    background: var(--btnmagic-face);
+    border: 2px solid transparent;
     border-radius: 999px;
-    color: #fff;
-    font-weight: 700;
-    text-shadow: var(--btn3d-ink-shadow);
-    box-shadow: var(--btn3d-shadow);
+    color: #f3f1ff;
+    font-weight: 500;
+    text-shadow: var(--btnmagic-ink-shadow);
+    box-shadow: var(--btnmagic-shadow);
   }
   .btn-primary:hover {
     filter: brightness(1.07);
-    box-shadow: var(--btn3d-shadow-up);
+    box-shadow: var(--btnmagic-shadow-up);
     transform: translateY(-1px);
   }
   .btn-primary:active {
-    box-shadow: var(--btn3d-shadow-down);
+    box-shadow: var(--btnmagic-shadow-down);
     transform: translateY(2px);
   }
   .btn-ink {
@@ -1469,11 +1469,14 @@ input[type="range"].slider::-moz-range-thumb {
   .studio-top .btn { min-height: 44px; min-width: 44px; }
 }
 
-/* The one raised, coloured button of the whole app: a glossy orange pill with depth. */
+/* The one «magic» button of the whole app: a night-blue pill inside a ring of light, violet to cyan. */
 :root {
-  --btn3d-face: linear-gradient(180deg, #ffc27a 0%, #ff9d3c 38%, #f57f17 72%, #ea6f0c 100%);
-  --btn3d-ink-shadow: 0 1px 2px rgba(120, 48, 0, 0.55);
-  --btn3d-shadow: inset 0 2px 1px rgba(255, 238, 214, 0.75), inset 0 -4px 7px rgba(160, 62, 0, 0.45), 0 3px 0 #b4530a, 0 9px 18px rgba(20, 8, 0, 0.45);
-  --btn3d-shadow-up: inset 0 2px 1px rgba(255, 238, 214, 0.8), inset 0 -4px 7px rgba(160, 62, 0, 0.45), 0 4px 0 #b4530a, 0 13px 24px rgba(20, 8, 0, 0.5);
-  --btn3d-shadow-down: inset 0 2px 1px rgba(255, 238, 214, 0.6), inset 0 -2px 6px rgba(160, 62, 0, 0.5), 0 1px 0 #b4530a, 0 4px 9px rgba(20, 8, 0, 0.45);
+  --btnmagic-face:
+    radial-gradient(120% 90% at 50% 115%, rgba(96, 92, 255, 0.55), transparent 62%) padding-box,
+    linear-gradient(180deg, #0d0b2a 0%, #151046 100%) padding-box,
+    linear-gradient(100deg, #b93cf0 0%, #d9b8ff 16%, #ffffff 34%, #8f86ff 58%, #3a3f9e 78%, #7fe9e4 100%) border-box;
+  --btnmagic-ink-shadow: 0 0 10px rgba(190, 180, 255, 0.55);
+  --btnmagic-shadow: inset 0 0 12px rgba(150, 130, 255, 0.55), -6px 0 18px -4px rgba(185, 60, 240, 0.65), 6px 0 18px -4px rgba(80, 225, 225, 0.5), 0 0 10px rgba(150, 140, 255, 0.45);
+  --btnmagic-shadow-up: inset 0 0 16px rgba(170, 150, 255, 0.75), -8px 0 26px -3px rgba(185, 60, 240, 0.85), 8px 0 26px -3px rgba(80, 225, 225, 0.7), 0 0 16px rgba(170, 160, 255, 0.65);
+  --btnmagic-shadow-down: inset 0 0 18px rgba(150, 130, 255, 0.8), 0 0 8px rgba(150, 140, 255, 0.45);
 }
