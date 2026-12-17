@@ -284,15 +284,24 @@
     pointer-events: none;
   }
   /* Lamplight button: it glows a little. */
-  .btn-primary {
-    background: var(--accent);
+  .btn-primary,
+  .btn-primary:hover {
+    background: var(--btn3d-face);
     border-color: transparent;
-    color: var(--accent-ink);
-    box-shadow: var(--glow);
+    border-radius: 999px;
+    color: #fff;
+    font-weight: 700;
+    text-shadow: var(--btn3d-ink-shadow);
+    box-shadow: var(--btn3d-shadow);
   }
   .btn-primary:hover {
-    background: var(--accent-2);
-    border-color: transparent;
+    filter: brightness(1.07);
+    box-shadow: var(--btn3d-shadow-up);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active {
+    box-shadow: var(--btn3d-shadow-down);
+    transform: translateY(2px);
   }
   .btn-ink {
     background: var(--text);
@@ -1458,4 +1467,13 @@ input[type="range"].slider::-moz-range-thumb {
 /* Barra superior del editor: objetivos táctiles de 44 px (el menú «Más» recoge lo que no se usa de continuo) */
 @media (pointer: coarse) {
   .studio-top .btn { min-height: 44px; min-width: 44px; }
+}
+
+/* The one raised, coloured button of the whole app: a glossy orange pill with depth. */
+:root {
+  --btn3d-face: linear-gradient(180deg, #ffc27a 0%, #ff9d3c 38%, #f57f17 72%, #ea6f0c 100%);
+  --btn3d-ink-shadow: 0 1px 2px rgba(120, 48, 0, 0.55);
+  --btn3d-shadow: inset 0 2px 1px rgba(255, 238, 214, 0.75), inset 0 -4px 7px rgba(160, 62, 0, 0.45), 0 3px 0 #b4530a, 0 9px 18px rgba(20, 8, 0, 0.45);
+  --btn3d-shadow-up: inset 0 2px 1px rgba(255, 238, 214, 0.8), inset 0 -4px 7px rgba(160, 62, 0, 0.45), 0 4px 0 #b4530a, 0 13px 24px rgba(20, 8, 0, 0.5);
+  --btn3d-shadow-down: inset 0 2px 1px rgba(255, 238, 214, 0.6), inset 0 -2px 6px rgba(160, 62, 0, 0.5), 0 1px 0 #b4530a, 0 4px 9px rgba(20, 8, 0, 0.45);
 }
