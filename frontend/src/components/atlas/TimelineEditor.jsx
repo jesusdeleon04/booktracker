@@ -28,8 +28,12 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
   const [editing, setEditing] = useState(null)
   const [sure, setSure] = useState(null)
   const [placing, setPlacing] = useState(null)
+  const [axis, setAxis] = useState('relato') // the list below shows the order being worked on
   const byId = Object.fromEntries(entities.map((e) => [e.id, e]))
   const told = timeline?.narrative || []
+  const rank = (m) => timeline?.story?.layer?.[m.id] ?? Infinity
+  const listed = axis === 'historia' ? [...told].sort((a, b) => rank(a) - rank(b) || 0) : told
+  const listName = axis === 'historia' ? 'Hitos en el orden de la historia' : 'Hitos en el orden del relato'
   const name = (id) => byId[id]?.name || told.find((m) => m.id === id)?.name || `#${id}`
   const stored = (timeline?.constraints || []).filter((c) => c.orderId)
   const onTheFly = (timeline?.constraints || []).filter((c) => !c.orderId && ['regla', 'derivada'].includes(c.source))
@@ -56,24 +60,24 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           <div className="atlas-sec" style={{ marginTop: 0 }}>Ordenar o colocar</div>
           <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Un solo control para los dos órdenes: el del relato (cómo lo cuenta el libro) y el de la historia (cuándo ocurre). Lo que fijas aquí es tuyo.</p>
           <OrderControl key={placing ? `${placing.preset ?? ''}-${placing.editing?.orderId ?? ''}-${placing.at ?? ''}` : 'base'} told={told} name={name}
-            preset={placing?.preset} editing={placing?.editing}
+            preset={placing?.preset} editing={placing?.editing} start={axis} onAxis={setAxis}
             onCancel={placing ? () => setPlacing(null) : undefined}
             onPlace={(id, body) => run(() => atlasApi.place(bookId, id, body), body.axis === 'relato' ? 'Colocado en el relato: posición fijada por ti.' : 'Orden de la historia fijado por ti.')}
             onOrder={(body) => run(() => atlasApi.createOrder(bookId, body), 'Orden fijado.')}
             onUpdate={(orderId, body) => run(() => atlasApi.updateOrder(bookId, orderId, body), 'Orden cambiado: ahora es tuyo.')} />
         </div>
       )}
-      <div className="atlas-sec">Hitos en el orden del relato</div>
+      <div className="atlas-sec">{listName}</div>
       {told.length === 0 && <p className="atlas-hint">Sin hitos todavía.</p>}
-      <Board title="Hitos en el orden del relato">
+      <Board title={listName}>
       <ol className="atlas-notes-grid is-wide atlas-tl-list">
-        {told.map((m, i) => {
+        {listed.map((m, i) => {
           const e = byId[m.id] || { id: m.id, name: m.name, origin: m.origin, attrs: {} }
           const open = editing === m.id
           return (
             <li key={m.id}>
               <div className="atlas-tl-row">
-                <span className="atlas-tl-n">{i + 1}</span>
+                <span className="atlas-tl-n">{axis !== 'historia' ? i + 1 : rank(m) === Infinity ? '·' : rank(m) + 1}</span>
                 <b>{e.name}</b>
                 <OriginTag row={e} />
                 {m.method && <Method value={m.method} />}
@@ -214,8 +218,8 @@ const WHERE = {
  * the story (the order of time: the author's own order rows). Placing at the start, the end, before, after, with, at
  * position N, or with a precise relation (days, a cycle); and editing a stored order. Nothing else orders milestones.
  */
-export function OrderControl({ told, name, preset = null, editing = null, onPlace, onOrder, onUpdate, onCancel }) {
-  const [axis, setAxis] = useState(editing ? 'historia' : 'relato')
+export function OrderControl({ told, name, preset = null, editing = null, onPlace, onOrder, onUpdate, onCancel, start = 'relato', onAxis }) {
+  const [axis, setAxis] = useState(editing ? 'historia' : start)
   const [where, setWhere] = useState(editing ? 'relacion' : 'inicio')
   const [who, setWho] = useState(String(editing?.a ?? preset ?? told[0]?.id ?? ''))
   const others = told.filter((x) => String(x.id) !== who)
@@ -226,6 +230,7 @@ export function OrderControl({ told, name, preset = null, editing = null, onPlac
   const pickAxis = (a) => {
     setAxis(a)
     setWhere('inicio')
+    onAxis?.(a)
   }
   return (
     <form className="atlas-tl-form atlas-order-control" aria-label={editing ? `Editar orden de ${label}` : `Colocar ${label}`} onSubmit={(ev) => {
