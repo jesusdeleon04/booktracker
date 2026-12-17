@@ -15,3 +15,6 @@
 /* the frame belongs to the box, not to the drawing, so zooming never moves it */
 .atlas-timeline-scroll { border: 1px solid var(--line); background: radial-gradient(circle at 50% 45%, rgba(70, 55, 130, 0.28), rgba(6, 6, 11, 0.15) 70%); }
 .atlas-timeline-scroll > svg.atlas-drawing { border: 0; background: none; }
+/* dragging on a map never paints a text selection; fields and quotes can still be selected and copied */
+.atlas-expand { -webkit-user-select: none; user-select: none; }
+.atlas-expand :is(input, textarea, blockquote) { -webkit-user-select: text; user-select: text; }
