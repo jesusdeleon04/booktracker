@@ -14,9 +14,12 @@ function Face({ item }) {
     <span className="scrap-face">
       {item.missing && <span className="scrap-gone">{A.gone}</span>}
       {s?.photoUrl && (src ? <img src={src} alt="" draggable="false" /> : <span className="scrap-blank" />)}
+      {s?.type === 'music' && (s.style === 'vinilo'
+        ? <span className="scrap-vinyl"><b>{s.title}</b></span>
+        : <span className="scrap-cassette"><b>{s.title}</b><i /></span>)}
       {s?.artworkUrl && <img src={s.artworkUrl} alt="" referrerPolicy="no-referrer" draggable="false" />}
       {item.refKind === 'plan' && s && <span className={`scrap-stamp is-${s.status}`}>{PLAN_STATUS[s.status]}</span>}
-      {s?.title && <span className="scrap-title">{s.title}</span>}
+      {s?.title && s.type !== 'music' && <span className="scrap-title">{s.title}</span>}
       {s?.body && <span className="scrap-body">{s.body}</span>}
       {(s?.date || s?.authorName) && <span className="scrap-meta">{[s.date && dayLabel(s.date), s.authorName].filter(Boolean).join(' · ')}</span>}
       {item.note && <span className="scrap-note">{item.note}</span>}
@@ -26,12 +29,14 @@ function Face({ item }) {
 }
 
 /** One sheet: a free canvas. Drag with the finger or the mouse; arrows move the selected piece. */
-export default function Sheet({ page, writable, selected, onSelect, onMove, number }) {
+export default function Sheet({ page, writable, selected, onSelect, onMove, onOpen, editing, children, number }) {
   const paper = useRef(null)
   const drag = useRef(null)
   const [live, setLive] = useState(null) // { id, x, y } while dragging
+  const dragged = useRef(false)
 
   const down = (item) => (e) => {
+    dragged.current = false
     onSelect(item.id)
     if (!writable || item.locked || e.button > 0) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -42,6 +47,7 @@ export default function Sheet({ page, writable, selected, onSelect, onMove, numb
     const d = drag.current
     if (!d || (!d.last && Math.abs(e.clientX - d.px) + Math.abs(e.clientY - d.py) <= 4)) return
     d.last = { id: d.id, x: clamp(d.x + ((e.clientX - d.px) / d.w) * 100), y: clamp(d.y + ((e.clientY - d.py) / d.h) * 100) }
+    dragged.current = true
     setLive(d.last)
   }
   const up = async () => {
@@ -64,18 +70,20 @@ export default function Sheet({ page, writable, selected, onSelect, onMove, numb
     <div ref={paper} className={`sheet paper-${page.paper}`} aria-label={`${A.sheet} ${number}`} role="group" onPointerDown={(e) => e.target === paper.current && onSelect(null)}>
       {page.items.map((item) => {
         const at = live?.id === item.id ? live : item
+        if (editing === item.id) return null
         return (
           <button
             key={item.id} type="button" data-item={item.id}
             className={`scrap fix-${item.fixStyle} kind-${item.source?.type || item.refKind} ${selected === item.id ? 'is-selected' : ''} ${item.locked ? 'is-locked' : ''} ${live?.id === item.id ? 'is-dragging' : ''}`}
             style={{ left: `${at.x}%`, top: `${at.y}%`, width: `${item.size}%`, zIndex: live?.id === item.id ? 999 : item.z, '--rot': `${item.rot}deg` }}
-            onPointerDown={down(item)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => onSelect(item.id)} onKeyDown={key(item)}
+            onPointerDown={down(item)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { onSelect(item.id); if (!dragged.current && writable && !item.locked) onOpen?.(item) }} onKeyDown={key(item)}
           >
             <span className="scrap-fix" aria-hidden="true" />
             <Face item={item} />
           </button>
         )
       })}
+      {children}
       <span className="folio">{number}</span>
     </div>
   )

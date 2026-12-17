@@ -1,0 +1,46 @@
+/* Eros · reliquias: cada cosa con su forma. */
+.reliquia-board { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 22px; margin-top: 22px; }
+.reliquia { position: relative; display: grid; align-content: center; justify-items: center; gap: 4px; width: 190px; min-height: 120px; padding: 14px; border: 0; border-radius: 6px; background: #fbf5e6; color: #2b1b0f; text-align: center; rotate: var(--tilt, 0deg); box-shadow: 0 10px 18px -8px rgba(20, 8, 0, 0.65); overflow-wrap: anywhere; transition: translate 0.2s, box-shadow 0.2s; }
+.reliquia:hover, .reliquia:focus-visible { translate: 0 -4px; box-shadow: 0 18px 24px -10px rgba(20, 8, 0, 0.7), 0 0 14px rgba(255, 185, 90, 0.6); }
+.reliquia:active { translate: 0 1px; }
+.reliquia .name { font: 600 1.15rem/1.2 var(--font-display); }
+.reliquia .words { font-size: 13px; line-height: 1.35; }
+.reliquia .by { font: 10px var(--font-mono); opacity: 0.6; }
+.reliquia img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.reliquia.is-polaroid { padding: 10px 10px 16px; border-radius: 2px; background: #fffdf8; }
+.reliquia.is-postal { width: 250px; border: 6px solid #fffdf8; }
+.reliquia.is-postal img { aspect-ratio: 3 / 2; }
+.reliquia.is-casete { width: 220px; min-height: 138px; border-radius: 10px; background: linear-gradient(#3a302a, #1f1915); color: #f3e7cf; border: 1px solid #6b5a48; }
+.reliquia.is-casete .name { order: -1; width: 92%; padding: 3px 8px; border-radius: 3px; background: #f3e7cf; color: #2b1b0f; font: 1.15rem var(--font-hand); }
+.reels { display: flex; gap: 46px; padding: 6px 18px; border-radius: 30px; background: #0f0b08; }
+.reels i { width: 24px; height: 24px; border-radius: 50%; border: 4px dashed #d8c7a6; }
+.reliquia.is-vinilo { width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, #b4572f 0 28%, #120d0a 29% 33%, #1c1512 34%), #1c1512; color: #fff3dc; box-shadow: inset 0 0 0 10px #14100d, inset 0 0 0 11px #3a302a, 0 12px 20px -8px rgba(0, 0, 0, 0.7); }
+.reliquia.is-vinilo .reels, .reliquia.is-tarjeta .reels { display: none; }
+.reliquia.is-vinilo .name { font: 1.05rem var(--font-hand); max-width: 100px; }
+.reliquia.is-tarjeta { border: 2px double #8a5a22; background: #f4e3bf; }
+.reliquia.is-envelope { width: 220px; height: 140px; background: linear-gradient(160deg, transparent 49.6%, rgba(90, 55, 20, 0.25) 50%, transparent 50.6%) left / 50% 70% no-repeat, linear-gradient(200deg, transparent 49.6%, rgba(90, 55, 20, 0.25) 50%, transparent 50.6%) right / 50% 70% no-repeat, #c9a677; }
+.reliquia.env-lacre { background-color: #b98172; }
+.reliquia.env-azul { background-color: #9db0c4; }
+.reliquia.env-verde { background-color: #a7b490; }
+.wax { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d4503a, #7d1c12 70%); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 0 0 5px rgba(0, 0, 0, 0.15); }
+.reliquia.is-slip { width: 160px; background: linear-gradient(#fdf6d8, #f4e7b8); font-family: var(--font-hand); }
+.reliquia.is-slip .words { font-size: 1.15rem; }
+.reliquia.is-voucher { border: 2px dashed #8a5a22; background: #f0d9a8; }
+.reliquia.is-film { border-block: 8px dotted #2b1b0f; background: #f4e3bf; }
+.reliquia.is-weather .sky { font-size: 2.2rem; }
+.reliquia .stamp { font: 700 10px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #8c2f1b; border: 1.5px solid; border-radius: 3px; padding: 1px 5px; rotate: -5deg; }
+
+.pliego { position: relative; max-width: 720px; aspect-ratio: 4 / 3; margin: 12px auto 0; border-radius: 6px; cursor: crosshair; color: #2b1b0f; box-shadow: 0 20px 30px -14px rgba(20, 8, 0, 0.7); background: repeating-linear-gradient(0deg, rgba(110, 76, 34, 0.14) 0 1px, transparent 1px 12.5%), repeating-linear-gradient(90deg, rgba(110, 76, 34, 0.14) 0 1px, transparent 1px 10%), radial-gradient(80% 70% at 50% 45%, #f2e2b4, #d9bd7f 72%, #a97f43); }
+.pliego .reliquia { position: absolute; width: auto; min-width: 44px; min-height: 44px; padding: 0; translate: -50% -100%; background: none; box-shadow: none; }
+.pliego .reliquia span { font: 1.05rem var(--font-hand); background: rgba(252, 244, 227, 0.9); padding: 0 6px; border-radius: 3px; white-space: nowrap; }
+.alfiler { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9d8a, #a4261a 65%); box-shadow: 2px 5px 4px rgba(0, 0, 0, 0.45); }
+
+.sheet-of { display: grid; gap: 12px; padding: 18px; border-radius: 6px; color: #2b1b0f; }
+.sheet-of.paper-cartulina { color: #f3e7cf; }
+.sheet-of .btn, .sheet-of .pareja-field { color: #2b1b0f; background: #fbf5e6; }
+.flip { display: grid; transform-style: preserve-3d; transition: transform 0.7s; }
+.flip.is-back { transform: rotateY(180deg); }
+.flip .face { grid-area: 1 / 1; backface-visibility: hidden; padding: 10px; background: #fffdf8; color: #2b1b0f; text-align: center; box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.6); min-height: 180px; }
+.flip .face img { width: 100%; max-height: 50dvh; object-fit: contain; }
+.flip .rear { transform: rotateY(180deg); text-align: left; font: 1.3rem/1.35 var(--font-hand); }
+@media (prefers-reduced-motion: reduce) { .reliquia, .flip { transition: none; } }

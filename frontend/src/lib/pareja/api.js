@@ -17,6 +17,20 @@ async function sendPhoto(blob, { width, height } = {}) {
   return payload.data
 }
 
+async function sendAudio(id, file) {
+  const form = new FormData()
+  form.append('file', file, file.name || 'audio')
+  let res
+  try {
+    res = await fetch(`/api/pareja/keepsakes/${id}/audio`, { method: 'POST', body: form, headers: authHeaders() })
+  } catch {
+    throw new ApiError('No se pudo conectar con el servidor para subir el audio.', 0)
+  }
+  const payload = await res.json().catch(() => null)
+  if (!res.ok || payload?.ok === false) throw new ApiError(payload?.error || `Error ${res.status}`, res.status, payload)
+  return payload.data
+}
+
 /** The farewell copy: fetched with the session, then handed to the browser as a file. */
 async function downloadCopy() {
   let res
@@ -26,7 +40,7 @@ async function downloadCopy() {
     throw new ApiError('No se pudo conectar con el servidor.', 0)
   }
   if (!res.ok) throw new ApiError(`No se pudo preparar tu copia (${res.status}).`, res.status)
-  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'nuestro-libro.zip'
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'eros.zip'
   const url = URL.createObjectURL(await res.blob())
   const a = document.createElement('a')
   a.href = url
@@ -66,6 +80,7 @@ export const parejaApi = {
   musicSearch: (q) => api.get('/pareja/music/search', { q }),
   objects: (kind) => api.get('/pareja/objects', kind ? { kind } : undefined),
   createObject: (body) => api.post('/pareja/objects', body),
+  editObject: (id, body) => api.patch(`/pareja/objects/${id}`, body),
   withdrawObject: (id) => api.del(`/pareja/objects/${id}`),
   uploadPhoto: sendPhoto,
   /** Photos are private: fetched with the session and shown from memory. */
@@ -74,6 +89,15 @@ export const parejaApi = {
     if (!res.ok) throw new ApiError('No se pudo cargar la foto.', res.status)
     return URL.createObjectURL(await res.blob())
   },
+
+  keepsakes: () => api.get('/pareja/keepsakes'),
+  createKeepsake: (body) => api.post('/pareja/keepsakes', body),
+  editKeepsake: (id, body) => api.patch(`/pareja/keepsakes/${id}`, body),
+  withdrawKeepsake: (id) => api.del(`/pareja/keepsakes/${id}`),
+  openKeepsake: (id) => api.post(`/pareja/keepsakes/${id}/open`),
+  addTurn: (id, text) => api.post(`/pareja/keepsakes/${id}/turn`, { text }),
+  redeemVoucher: (id) => api.post(`/pareja/keepsakes/${id}/redeem`),
+  uploadKeepsakeAudio: sendAudio,
 
   sheets: () => api.get('/pareja/sheets'),
   createSheet: (body) => api.post('/pareja/sheets', body),

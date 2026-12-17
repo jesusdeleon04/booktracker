@@ -8,9 +8,11 @@ from flask import abort
 from sqlalchemy import inspect
 
 from models import db
+from pareja_keepsake_models import CoupleKeepsake
 from pareja_models import CoupleLetter, CoupleObject, CouplePlan
 from pareja_sheets_models import CouplePage, CouplePageItem
 from services import pareja as P
+from services import pareja_keepsakes as K
 from services.serializers import iso
 
 _ready = {}
@@ -50,14 +52,28 @@ def original(item, couple_id, me_id):
         return {"type": o.kind, "title": o.title, "body": o.body, "source": o.source or "", "date": o.happened_on,
                 "authorName": o.author_name, "photoUrl": f"/api/pareja/media/{o.media_id}" if o.media_id else None,
                 "artworkUrl": o.artwork_url or None}
+    if item.ref_kind == "keepsake" and ready("couple_keepsakes"):
+        k = db.session.get(CoupleKeepsake, item.ref_id)
+        if not k or k.couple_id != couple_id or k.withdrawn_at:
+            return None
+        sealed = K.sealed_for(k, me_id)
+        return {"type": k.kind, "title": k.title, "body": "" if sealed else excerpt_of(k), "authorName": k.author_name,
+                "date": (k.extra or {}).get("day") or None,
+                "style": (k.extra or {}).get("style"), "spotify": None if sealed else (k.extra or {}).get("spotify") or None,
+                "audioUrl": f"/api/pareja/keepsakes/{k.id}/audio" if k.audio_mime and not sealed else None,
+                "photoUrl": f"/api/pareja/media/{k.media_id}" if k.media_id and not sealed else None}
     return None
+
+
+def excerpt_of(k):
+    return P.excerpt(k.body or (k.extra or {}).get("lyric") or (k.extra or {}).get("back"), 220)
 
 
 def withdrawn(item):
     """Was the original taken back (for both)? Hiding a letter from one view does not count."""
     if item.ref_kind == "note":
         return False
-    model = {"plan": CouplePlan, "letter": CoupleLetter, "object": CoupleObject}[item.ref_kind]
+    model = {"plan": CouplePlan, "letter": CoupleLetter, "object": CoupleObject, "keepsake": CoupleKeepsake}[item.ref_kind]
     row = db.session.get(model, item.ref_id)
     return row is None or row.withdrawn_at is not None
 

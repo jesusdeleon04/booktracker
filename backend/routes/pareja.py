@@ -180,7 +180,7 @@ def farewell_export():
     user = _me()
     couple = _closed_book(user)
     return send_file(F.build_zip(couple, user.id), mimetype="application/zip", as_attachment=True,
-                     download_name=f"nuestro-libro-{couple.closed_at.date().isoformat() if couple.closed_at else 'cerrado'}.zip")
+                     download_name=f"eros-{couple.closed_at.date().isoformat() if couple.closed_at else 'cerrado'}.zip")
 
 
 @bp.post("/farewell/confirm")
@@ -440,6 +440,40 @@ def create_object():
     return ok(P.object_dict(obj, user.id), 201)
 
 
+@bp.patch("/objects/<int:object_id>")
+def edit_object(object_id):
+    """Its author rewrites a piece where it lies. Only what the request names changes."""
+    user = _me()
+    couple = P.my_book(user, need_active=True)
+    obj = db.session.get(CoupleObject, object_id)
+    if not obj or obj.couple_id != couple.id or obj.withdrawn_at or obj.author_id != user.id:
+        abort(404, description="Esta pieza no existe o no es tuya.")
+    data = _payload()
+    kind = data.get("kind", obj.kind)
+    if kind not in P.OBJECT_KINDS or (kind == "photo") != (obj.kind == "photo"):
+        return fail("Una foto no se convierte en otra cosa, ni al revés.")
+    title = P.short(data.get("title"), 200) if "title" in data else obj.title
+    body = obj.body
+    if "body" in data:
+        body = (data.get("body") if isinstance(data.get("body"), str) else "").strip()[:20000]
+    url = P.short(data.get("url"), 600) if "url" in data else (obj.url or "")
+    if kind in ("song", "video"):
+        if not url.lower().startswith(("http://", "https://")) and not obj.music_id:
+            return fail("Pega el enlace completo (empieza por https://).")
+        if not title:
+            return fail("Escribe el título tú: la app no lo adivina.")
+    elif kind in ("memory", "quote", "milestone") and not (title or body):
+        return fail("Escribe algo antes de guardarlo.")
+    obj.kind, obj.title, obj.body = kind, title, body
+    obj.url = (url or None) if kind in ("song", "video") else None
+    if "source" in data and not obj.music_id:
+        obj.source = P.short(data.get("source"), 200) or None
+    if "happenedOn" in data:
+        obj.happened_on = P.clean_date(data.get("happenedOn"))
+    db.session.commit()
+    return ok(P.object_dict(obj, user.id))
+
+
 @bp.get("/music/search")
 def music_search():
     """Songs from the catalog, to dedicate one. Only people in an open universe may search."""
@@ -632,3 +666,4 @@ def summary():
 
 
 from . import pareja_sheets  # noqa: E402,F401  the album's sheets hang from this same blueprint
+from . import pareja_keepsakes  # noqa: E402,F401

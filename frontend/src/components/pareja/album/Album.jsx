@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowUpToLine, ChevronLeft, ChevronRight, Lock, Maximize2, Minimize2, Pencil, Plus, RotateCcw, RotateCw, Trash2, Unlock } from 'lucide-react'
-import { Dialog } from '../../ui/Dialog'
+import { useCallback, useEffect, useState, useRef } from 'react'
+import { ChevronLeft, ChevronRight, FilePlus2, Pencil, Plus, Trash2, Unlock } from 'lucide-react'
 import { Spinner } from '../../ui/Bits'
 import Sheet from './Sheet'
-import PegarDialog from './PegarDialog'
+import AlbumEditor, { Tool } from './AlbumEditor'
+import Leaf from './Leaf'
+import { usePhoto } from '../Pieces'
 import { parejaApi } from '../../../lib/pareja/api'
-import { A, FIXES, PAPERS } from '../../../lib/pareja/album'
+import { A, PAPER, PAPERS } from '../../../lib/pareja/album'
+import { T } from '../../../lib/pareja/copy'
 import { useStore } from '../../../store/useStore'
 import './album.css'
 
@@ -22,22 +23,32 @@ const useWide = () => {
   return wide
 }
 
-function Tool({ label, icon: Icon, ...rest }) {
-  return <button type="button" className="album-tool" aria-label={label} title={label} {...rest}><Icon size={17} /></button>
+/** Own audio or Spotify of the selected song, unfolded under the book only on demand. */
+function Sound({ source }) {
+  const src = usePhoto(source.audioUrl)
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="eros-sonido">
+      <p className="font-display text-lg">{source.title}</p>
+      {src && <audio controls src={src} className="w-full" />}
+      {source.spotify && <button type="button" className="btn min-h-11 w-fit" aria-expanded={shown} onClick={() => setShown(!shown)}>Spotify</button>}
+      {shown && <iframe title="Spotify" src={`https://open.spotify.com/embed/${source.spotify}`} className="h-[152px] w-full rounded-xl border-0" allow="encrypted-media" referrerPolicy="no-referrer" />}
+    </div>
+  )
 }
 
 /** The album: two sheets side by side at 1280, one at 375, with an index by sheet and chapter. */
 export default function Album({ data }) {
   const toast = useStore((s) => s.toast)
-  const reduce = useReducedMotion()
   const wide = useWide()
   const [album, setAlbum] = useState(null)
   const [at, setAt] = useState(0)
   const [dir, setDir] = useState(1)
   const [selected, setSelected] = useState(null)
-  const [writing, setWriting] = useState(null) // { id, caption, note }
-  const [paste, setPaste] = useState(null)
-  const [paper, setPaper] = useState('kraft')
+  const [editing, setEditing] = useState(null) // { pageId, draft } for a new piece, { pageId, itemId } for a pasted one
+  const [paper, setPaper] = useState(PAPER)
+  const [turn, setTurn] = useState(0)
+  const touch = useRef(null)
   const writable = data.status === 'active' && !data.locked
 
   const load = useCallback(() => parejaApi.sheets().then(setAlbum).catch((err) => {
@@ -58,12 +69,13 @@ export default function Album({ data }) {
 
   const go = useCallback((d) => {
     setDir(d)
+    setTurn((t) => t + 1)
     setSelected(null)
     setAt((v) => Math.max(0, Math.min(last, v + d)))
   }, [last])
   useEffect(() => {
     const on = (e) => {
-      if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [role="dialog"], .scrap')) return
+      if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [role="dialog"], .scrap, .inline-piece')) return
       if (e.key === 'ArrowRight') go(1)
       if (e.key === 'ArrowLeft') go(-1)
     }
@@ -88,6 +100,23 @@ export default function Album({ data }) {
       setDir(1)
       setAt(Math.floor(pages.length / per))
     }
+    return made
+  }
+  // a new piece is written on the sheet in front of you (or on the first one, made now)
+  const addHere = async (draft) => {
+    const target = view[0] || await addSheet()
+    if (target) setEditing({ pageId: target.id, draft })
+  }
+  const closeEditor = () => {
+    setEditing(null)
+    setSelected(null)
+    load()
+  }
+  const editorFor = (p) => {
+    if (editing?.pageId !== p.id) return null
+    const open = editing.itemId ? p.items.find((i) => i.id === editing.itemId) : null
+    if (editing.itemId && !open) return null
+    return <AlbumEditor key={editing.itemId || editing.draft} pageId={p.id} draft={editing.draft} item={open} onEdit={edit} onRemove={(id) => run(() => parejaApi.removeItem(id))} onDone={closeEditor} />
   }
 
   if (!album) return <div className="grid min-h-[50dvh] place-items-center"><Spinner /></div>
@@ -109,7 +138,8 @@ export default function Album({ data }) {
               {PAPERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             <button type="button" className="btn min-h-11" onClick={addSheet}><Plus size={15} /> {A.add}</button>
-            <button type="button" className="btn btn-primary min-h-11" onClick={() => setPaste({ refKind: 'note' })}><Pencil size={15} /> {A.scrap}</button>
+            <button type="button" className="btn min-h-11" onClick={() => addHere('note')}><Pencil size={15} /> {A.scrap}</button>
+            <button type="button" className="btn btn-primary min-h-11" onClick={() => addHere('piece')}><FilePlus2 size={15} /> {T.libro.addPiece}</button>
           </div>
         )}
       </header>
@@ -117,35 +147,27 @@ export default function Album({ data }) {
       {pages.length === 0 && <p className="pareja-glass mt-6 p-8 text-center text-ink-2">{A.empty}</p>}
       {pages.length > 0 && (
         <div className="album-book">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={spread} className={`album-spread ${view.length === 1 ? 'is-single' : ''}`}
-              initial={reduce ? false : { rotateY: dir > 0 ? -35 : 35, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} exit={reduce ? undefined : { opacity: 0 }}
-              transition={{ duration: reduce ? 0 : 0.55, ease: [0.2, 0.75, 0.2, 1] }}
-            >
-              {view.map((p, i) => <Sheet key={p.id} page={p} number={spread * per + i + 1} writable={writable} selected={selected} onSelect={setSelected} onMove={edit} />)}
-            </motion.div>
-          </AnimatePresence>
+          <div key={spread} onTouchStart={(e) => { touch.current = e.target.closest('.scrap, .inline-piece') ? null : e.touches[0].clientX }}
+            onTouchEnd={(e) => {
+              const dx = touch.current == null ? 0 : e.changedTouches[0].clientX - touch.current
+              if (Math.abs(dx) > 55) go(dx < 0 ? 1 : -1)
+            }} className={`album-spread ${wide ? '' : 'is-single'}`}>
+            {view.map((p, i) => (
+              <Sheet key={p.id} page={p} number={spread * per + i + 1} writable={writable} selected={selected} onSelect={setSelected} onMove={edit}
+                editing={editing?.itemId} onOpen={(it) => setEditing({ pageId: p.id, itemId: it.id })}>
+                {editorFor(p)}
+              </Sheet>
+            ))}
+            {view.length < per && <div className="sheet paper-algodon" aria-hidden="true" />}
+            <Leaf turn={turn} dir={dir} />
+          </div>
         </div>
       )}
 
-      {item && writable && (
+      {item?.source && (item.source.audioUrl || item.source.spotify) && <Sound key={item.id} source={item.source} />}
+      {item && writable && item.locked && (
         <div className="album-tools" role="toolbar" aria-label={item.source?.title || item.note || A.sheet}>
-          {!item.locked && (
-            <>
-              <Tool label={A.left} icon={RotateCcw} onClick={() => edit(item.id, { rot: item.rot - 4 })} />
-              <Tool label={A.right} icon={RotateCw} onClick={() => edit(item.id, { rot: item.rot + 4 })} />
-              <Tool label={A.smaller} icon={Minimize2} onClick={() => edit(item.id, { size: item.size - 6 })} />
-              <Tool label={A.bigger} icon={Maximize2} onClick={() => edit(item.id, { size: item.size + 6 })} />
-              <Tool label={A.front} icon={ArrowUpToLine} onClick={() => edit(item.id, { front: true })} />
-              <select className="pareja-field album-fix" aria-label={A.fix} value={item.fixStyle} onChange={(e) => edit(item.id, { fixStyle: e.target.value })}>
-                {FIXES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-              <Tool label={A.edit} icon={Pencil} onClick={() => setWriting({ id: item.id, caption: item.caption, note: item.note })} />
-            </>
-          )}
-          <Tool label={item.locked ? A.unlock : A.lock} icon={item.locked ? Unlock : Lock} onClick={() => edit(item.id, { locked: !item.locked })} />
-          {!item.locked && <Tool label={A.remove} icon={Trash2} onClick={() => run(() => parejaApi.removeItem(item.id))} />}
+          <Tool label={A.unlock} icon={Unlock} onClick={() => edit(item.id, { locked: false })} />
         </div>
       )}
       {item && !writable && data.status === 'closed' && item.mine && !item.locked && (
@@ -153,7 +175,7 @@ export default function Album({ data }) {
       )}
 
       {pages.length > 0 && (
-        <nav className="mt-4 flex items-center justify-center gap-4" aria-label={A.index}>
+        <nav className="album-nav mt-4 flex items-center justify-center gap-4" aria-label={A.index}>
           <button type="button" className="btn btn-icon min-h-11 min-w-11" onClick={() => go(-1)} disabled={spread === 0} aria-label={A.prev}><ChevronLeft size={18} /></button>
           <span className="font-mono text-xs text-ink-3">{spread + 1} {A.of} {last + 1}</span>
           <button type="button" className="btn btn-icon min-h-11 min-w-11" onClick={() => go(1)} disabled={spread >= last} aria-label={A.next}><ChevronRight size={18} /></button>
@@ -177,18 +199,6 @@ export default function Album({ data }) {
         </div>
       )}
 
-      <PegarDialog target={paste} onClose={() => setPaste(null)} onPasted={load} />
-      <Dialog
-        open={Boolean(writing)} onClose={() => setWriting(null)} title={A.edit}
-        footer={writing && <button className="btn btn-primary" onClick={async () => { await edit(writing.id, { caption: writing.caption, note: writing.note }); setWriting(null) }}>{A.save}</button>}
-      >
-        {writing && (
-          <div className="grid gap-3">
-            <input className="pareja-field" aria-label={A.caption} placeholder={A.caption} value={writing.caption} maxLength={200} onChange={(e) => setWriting({ ...writing, caption: e.target.value })} />
-            <textarea className="pareja-field min-h-28" aria-label={A.note} placeholder={A.note} value={writing.note} maxLength={4000} onChange={(e) => setWriting({ ...writing, note: e.target.value })} />
-          </div>
-        )}
-      </Dialog>
     </div>
   )
 }

@@ -52,6 +52,30 @@ describe('El álbum de Eros', () => {
     expect(screen.getByRole('button', { name: A.unlock })).toBeTruthy()
   })
 
+  it('tocar un papelito lo abre en la misma hoja, se guarda solo y «Hecho» lo cierra', async () => {
+    vi.spyOn(parejaApi, 'sheets').mockResolvedValue(album([piece({ refKind: 'note', refId: null, source: null, note: 'antes' })]))
+    const edit = vi.spyOn(parejaApi, 'editItem').mockResolvedValue({})
+    draw()
+    fireEvent.click((await screen.findByText('antes')).closest('button'))
+    fireEvent.change(screen.getByLabelText(A.note), { target: { value: 'después' } })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: A.done }))
+    await waitFor(() => expect(edit).toHaveBeenCalledWith(1, { note: 'después' }))
+    await waitFor(() => expect(screen.queryByLabelText(A.note)).toBeNull())
+  })
+
+  it('«Añadir una pieza» la escribe en la hoja: crea una sola vez y la pega', async () => {
+    vi.spyOn(parejaApi, 'sheets').mockResolvedValue(album([]))
+    const create = vi.spyOn(parejaApi, 'createObject').mockResolvedValue({ id: 30 })
+    const paste = vi.spyOn(parejaApi, 'paste').mockResolvedValue({ id: 31 })
+    draw()
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir una pieza' }))
+    fireEvent.change(await screen.findByLabelText('Título'), { target: { value: 'la feria' } })
+    fireEvent.keyDown(screen.getByLabelText('Título'), { key: 'Escape' })
+    await waitFor(() => expect(paste).toHaveBeenCalledWith({ refKind: 'object', refId: 30, pageId: 7 }))
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   it('«Pegar al libro» envía la referencia, no una copia', async () => {
     vi.spyOn(parejaApi, 'sheets').mockResolvedValue(album([]))
     const paste = vi.spyOn(parejaApi, 'paste').mockResolvedValue({ id: 2 })

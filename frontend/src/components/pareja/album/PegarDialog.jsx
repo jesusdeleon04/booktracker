@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Dialog } from '../../ui/Dialog'
 import { Spinner } from '../../ui/Bits'
 import { parejaApi } from '../../../lib/pareja/api'
-import { A, FIXES, PAPERS } from '../../../lib/pareja/album'
+import { A, FIXES, PAPER, PAPERS } from '../../../lib/pareja/album'
 import { useStore } from '../../../store/useStore'
 import './album.css'
 
@@ -11,7 +11,7 @@ import './album.css'
 export default function PegarDialog({ target, onClose, onPasted }) {
   const toast = useStore((s) => s.toast)
   const [album, setAlbum] = useState(null)
-  const [form, setForm] = useState({ pageId: '', chapterId: '', paper: 'kraft', fixStyle: 'washi', note: '' })
+  const [form, setForm] = useState({ pageId: '', chapterId: '', paper: PAPER, fixStyle: 'washi', note: '' })
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const open = Boolean(target)

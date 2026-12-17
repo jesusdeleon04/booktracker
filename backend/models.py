@@ -431,3 +431,4 @@ import atlas_models  # noqa: E402,F401
 import pareja_models  # noqa: E402,F401
 
 import pareja_sheets_models  # noqa: E402,F401  Eros: the album sheets
+import pareja_keepsake_models  # noqa: E402,F401  Eros: reliquias

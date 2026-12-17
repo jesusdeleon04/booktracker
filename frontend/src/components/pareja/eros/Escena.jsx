@@ -65,9 +65,8 @@ export default function Escena({ title, lead, note, summary, writable = true, ch
                       <img src={SCENE.src} alt="" draggable="false" />
                     </span>
                   </span>
-                  <span className="spot-plate" aria-hidden="true" style={{ left: pct(spot.at[0], SCENE.w), top: pct(spot.at[1], SCENE.h) }}>
-                    {spot.plate}{count > 0 && <i className="spot-news" />}
-                  </span>
+                  <span className="spot-hit" aria-hidden="true" style={{ left: pct(cx, SCENE.w), top: pct(cy, SCENE.h) }} />
+                  {count > 0 && <i className="spot-news" aria-hidden="true" style={{ left: pct(spot.at[0], SCENE.w), top: pct(spot.at[1], SCENE.h) }} />}
                 </>
               )
               const props = { className: `spot ${pressed === spot.id ? 'is-pressed' : ''}`, 'data-spot': spot.id, 'aria-label': count > 0 ? `${spot.label}, hay novedades` : spot.label }

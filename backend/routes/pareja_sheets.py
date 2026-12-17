@@ -37,12 +37,12 @@ def _item(item_id, couple):
     return item
 
 
-def _new_page(couple, user, paper="kraft", chapter_id=None):
+def _new_page(couple, user, paper="algodon", chapter_id=None):
     if CouplePage.query.filter_by(couple_id=couple.id).count() >= MAX_PAGES:
         abort(409, description="El álbum ya tiene todas sus hojas.")
     last = db.session.query(db.func.max(CouplePage.position)).filter_by(couple_id=couple.id).scalar()
     page = CouplePage(couple_id=couple.id, author_id=user.id, position=0 if last is None else last + 1,
-                      paper=paper if paper in PAPERS else "kraft", chapter_id=chapter_id)
+                      paper=paper if paper in PAPERS else "algodon", chapter_id=chapter_id)
     db.session.add(page)
     db.session.flush()
     return page

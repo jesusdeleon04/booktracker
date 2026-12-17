@@ -87,7 +87,7 @@ export default function Laboratorio({ data }) {
             {writable && memory === null && <button className="btn" onClick={() => { setPaste({ refKind: 'plan', refId: open.id }); setOpen(null) }}>{A.paste}</button>}
             {open.mine && writable && <button className="btn btn-ghost text-ember" onClick={() => run(() => parejaApi.withdrawPlan(open.id))}>{T.lab.withdraw}</button>}
             {memory === null ? actions(open).map(([label, fn]) => <button key={label} className="btn" onClick={fn}>{label}</button>)
-              : <button className="btn btn-primary" onClick={() => run(() => parejaApi.editPlan(open.id, { action: 'done', memory }))}>{T.lab.done}</button>}
+              : <button className="btn btn-primary" onClick={() => run(async () => { await parejaApi.editPlan(open.id, { action: 'done', memory }); setPaste({ refKind: 'plan', refId: open.id }) })}>{T.lab.done}</button>}
           </>
         )}>
         {open && (

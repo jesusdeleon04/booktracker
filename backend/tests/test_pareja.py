@@ -368,7 +368,7 @@ def test_the_farewell_copy_has_everything_each_person_may_see(c):
     assert len(txt) == 1 and "Aquí estoy." in z.read(txt[0]).decode()  # Bea sees hers; Ana's withdrawn letter is not in it
     html = z.read("index.html").decode()
     assert "El tren" in html and "Llovía." in html and "Borrador mío" not in html  # Ana's draft is Ana's alone
-    assert json.loads(before.read("datos.json"))["libro"] == "Nuestro Libro"
+    assert json.loads(before.read("datos.json"))["libro"] == "Eros"
     assert c.get(CARO, "/api/pareja/farewell/export").status_code == 404
 
 
@@ -413,3 +413,16 @@ def test_an_open_book_cannot_be_farewelled(c):
     couple(c)
     assert c.post(ANA, "/api/pareja/farewell/confirm").status_code == 404
     assert c.get(ANA, "/api/pareja/farewell/export").status_code == 404
+
+
+def test_only_its_author_edits_a_piece_and_only_what_is_named_changes(c):
+    couple(c)
+    o = data(c.post(ANA, "/api/pareja/objects", json={"kind": "memory", "title": "uno", "body": "igual"}), 201)
+    url = f"/api/pareja/objects/{o['id']}"
+    assert c.patch(BEA, url, json={"title": "ajeno"}).status_code == 404
+    after = data(c.patch(ANA, url, json={"title": "dos"}))
+    assert (after["title"], after["body"]) == ("dos", "igual")
+    assert c.patch(ANA, url, json={"kind": "photo"}).status_code == 400
+    assert c.patch(ANA, url, json={"title": "", "body": ""}).status_code == 400
+    data(c.post(ANA, "/api/pareja/close"))
+    assert c.patch(ANA, url, json={"title": "tarde"}).status_code == 409

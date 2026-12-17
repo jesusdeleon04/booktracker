@@ -35,7 +35,7 @@ export async function shrink(file) {
 const EMPTY = { kind: 'memory', title: '', body: '', source: '', url: '', happenedOn: '', chapterId: '' }
 
 /** Search the catalog and pick one song: the card (title, artist, cover) comes from the catalog, the words are the author's. */
-function SongPicker({ song, onPick }) {
+export function SongPicker({ song, onPick }) {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)

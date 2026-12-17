@@ -39,7 +39,7 @@ create table if not exists public.couple_page_items (
 	created_at TIMESTAMP WITHOUT TIME ZONE, 
 	updated_at TIMESTAMP WITHOUT TIME ZONE, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_couple_item_ref CHECK (ref_kind in ('plan', 'letter', 'object', 'note')), 
+	CONSTRAINT ck_couple_item_ref CHECK (ref_kind in ('plan', 'letter', 'object', 'keepsake', 'note')), 
 	CONSTRAINT ck_couple_item_fix CHECK (fix_style in ('washi', 'esquineras', 'clip', 'alfiler', 'boleto', 'marco')), 
 	CONSTRAINT ck_couple_item_origin CHECK (origin in ('author', 'synced')), 
 	CONSTRAINT ck_couple_item_sync CHECK (sync_state in ('clean', 'dirty', 'conflict')), 

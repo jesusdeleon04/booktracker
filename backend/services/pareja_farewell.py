@@ -16,9 +16,11 @@ from datetime import datetime, timedelta
 from html import escape
 
 from models import db
+from pareja_keepsake_models import CoupleKeepsake
 from pareja_models import Couple, CoupleChapter, CoupleLetter, CoupleMedia, CoupleObject, CouplePlan
 from pareja_sheets_models import CouplePage, CouplePageItem
 from services import pareja as P
+from services import pareja_keepsakes as K
 from services import pareja_sheets as H
 from social_models import Notification
 
@@ -62,6 +64,8 @@ def purge_couple(couple):
     if H.ready():
         CouplePageItem.query.filter_by(couple_id=cid).delete(synchronize_session=False)
         CouplePage.query.filter_by(couple_id=cid).delete(synchronize_session=False)
+    if H.ready("couple_keepsakes"):
+        CoupleKeepsake.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CoupleObject.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CouplePlan.query.filter_by(couple_id=cid).delete(synchronize_session=False)
     CoupleLetter.query.filter_by(couple_id=cid).delete(synchronize_session=False)
@@ -196,12 +200,39 @@ def build_zip(couple, me_id):
                     if text:
                         out.append(f'<div class="body">{escape(text)}</div>')
                 parts.append("".join(out) + "</article>")
+        keepsakes = []
+        rows = CoupleKeepsake.query.filter_by(couple_id=couple.id, withdrawn_at=None).order_by(CoupleKeepsake.id).all() if H.ready("couple_keepsakes") else []
+        if rows:
+            parts.append("<h2>Reliquias</h2>")
+        for k in rows:
+            d = K.keepsake_dict(k, me_id)
+            files = []
+            if not d["sealed"]:  # a note never opened is not part of the other person's copy
+                photo = media.get(k.media_id)
+                if photo is not None:
+                    files.append(f"reliquias/{k.id:04d}.{EXT.get(photo.mime, 'img')}")
+                    z.writestr(files[-1], bytes(photo.data))
+                if k.audio_mime:
+                    files.append(f"reliquias/{k.id:04d}-audio.{k.audio_mime.split('/')[1].replace('mpeg', 'mp3').replace('x-', '')}")
+                    z.writestr(files[-1], bytes(k.audio))
+            d["files"] = files
+            keepsakes.append(d)
+            out = [f'<article><p class="meta">{escape(k.author_name)}</p>']
+            if d["title"]:
+                out.append(f"<h3>{escape(d['title'])}</h3>")
+            extra = d.get("extra") or {}
+            texts = [d.get("body"), extra.get("lyric"), extra.get("note"), extra.get("back")] + [t["text"] for t in extra.get("turns", [])]
+            out += [f'<div class="body">{escape(t)}</div>' for t in texts if t]
+            out += [f'<p><img src="{escape(f)}" alt=""></p>' if "-audio" not in f else f'<p><audio controls src="{escape(f)}"></audio></p>' for f in files]
+            if extra.get("spotify"):
+                out.append(f'<p><a href="https://open.spotify.com/{escape(extra["spotify"])}">Spotify</a></p>')
+            parts.append("".join(out) + "</article>")
         parts.append("</main></html>")
         z.writestr("index.html", "".join(parts))
-        data = {"libro": "Nuestro Libro", "personas": [me_name, partner], "desde": couple.started_on,
+        data = {"libro": "Eros", "personas": [me_name, partner], "desde": couple.started_on,
                 "capitulos": [{"id": c.id, "titulo": c.title} for c in chapters],
                 "piezas": [{k: v for k, v in e.items() if k != "mediaId"} for e in entries],
-                "hojas": sheets}
+                "hojas": sheets, "reliquias": keepsakes}
         z.writestr("datos.json", json.dumps(data, ensure_ascii=False, indent=2))
     buf.seek(0)
     return buf

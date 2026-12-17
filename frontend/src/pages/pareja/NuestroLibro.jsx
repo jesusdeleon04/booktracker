@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Plus, Bookmark } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Bookmark, BookPlus, Trash2 } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
 import { Spinner } from '../../components/ui/Bits'
 import Album from '../../components/pareja/album/Album'
+import Leaf from '../../components/pareja/album/Leaf'
+import InlinePiece from '../../components/pareja/album/InlinePiece'
+import { BLANK, fromObject, usePieceSaver } from '../../components/pareja/album/usePieceSaver'
+import { Tool } from '../../components/pareja/album/AlbumEditor'
+import Portada from '../../components/pareja/album/Portada'
+import '../../components/pareja/album/album.css'
+import '../../components/pareja/album/libro.css'
 import PegarDialog from '../../components/pareja/album/PegarDialog'
 import { A } from '../../lib/pareja/album'
-import PieceForm from '../../components/pareja/PieceForm'
 import { Piece, PieceDialog, Sealed } from '../../components/pareja/Pieces'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
@@ -68,7 +73,24 @@ function EntryPage({ entry, onOpen }) {
   )
 }
 
-function Page({ page, book, side, n, onOpen }) {
+/** A piece being written on this page of the book. */
+function PageEditor({ obj, onDone, onPaste, onWithdraw }) {
+  const { save } = usePieceSaver(obj?.id || null)
+  return (
+    <InlinePiece
+      value={obj ? fromObject(obj) : BLANK} isNew={!obj} onSave={save} onDone={onDone}
+      bar={obj ? () => (
+        <>
+          <Tool label={T.piece.withdraw} icon={Trash2} onClick={() => onWithdraw(obj)} />
+          {onPaste && <Tool label={A.paste} icon={BookPlus} onClick={() => onPaste(obj)} />}
+        </>
+      ) : undefined}
+    />
+  )
+}
+
+function Page({ page, book, side, n, onOpen, editor }) {
+  if (editor) return <div className={`book-page ${side}`}>{editor}</div>
   if (!page) return <div className={`book-page ${side}`} aria-hidden="true" />
   if (page.type === 'cover') {
     return (
@@ -98,12 +120,16 @@ function Page({ page, book, side, n, onOpen }) {
 /** Nuestro Libro: a living book. Two pages at 1280, one at 375; letters, pieces and lived dates are its pages. */
 function Cronica({ data }) {
   const toast = useStore((s) => s.toast)
-  const reduce = useReducedMotion()
   const wide = useWide()
   const [book, setBook] = useState(null)
   const [at, setAt] = useState(0)
   const [dir, setDir] = useState(1)
-  const [form, setForm] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const [editing, setEditing] = useState(null) // { obj } — null obj for a new piece
+  const [sheetsOn, setSheetsOn] = useState(false)
+  useEffect(() => {
+    parejaApi.sheets().then((a) => setSheetsOn(a.available)).catch(() => {})
+  }, [])
   const [chapter, setChapter] = useState(null)
   const [piece, setPiece] = useState(null)
   const [paste, setPaste] = useState(null)
@@ -119,6 +145,7 @@ function Cronica({ data }) {
   const last = Math.max(0, wide ? Math.ceil((pages.length - 1) / 2) : pages.length - 1)
   const go = useCallback((d) => {
     setDir(d)
+    setTurn((t) => t + 1)
     setAt((v) => Math.max(0, Math.min(last, v + d)))
   }, [last])
   useEffect(() => {
@@ -131,6 +158,12 @@ function Cronica({ data }) {
     return () => window.removeEventListener('keydown', on)
   }, [go])
   useEffect(() => setAt((v) => Math.min(v, last)), [last])
+
+  const closeEditor = async () => {
+    setEditing(null)
+    await load()
+  }
+  const openPiece = (obj) => (writable && obj.mine ? setEditing({ obj }) : setPiece(obj))
 
   if (!book) return <div className="grid min-h-[60dvh] place-items-center"><Spinner /></div>
   const view = wide ? (at === 0 ? [pages[0]] : [pages[2 * at - 1], pages[2 * at]]) : [pages[at]]
@@ -148,6 +181,7 @@ function Cronica({ data }) {
     try {
       await parejaApi.withdrawObject(obj.id)
       setPiece(null)
+      setEditing(null)
       load()
     } catch (err) {
       toast(err.message, { tone: 'error' })
@@ -160,35 +194,26 @@ function Cronica({ data }) {
         <h1 className="pareja-title text-4xl md:text-5xl">{T.libro.cover}</h1>
         {writable && (
           <div className="flex gap-2">
-            <button className="btn btn-sm" onClick={() => setChapter('')}>{T.libro.newChapter}</button>
-            <button className="btn btn-sm btn-primary" onClick={() => setForm(true)}><Plus size={14} /> {T.libro.addPiece}</button>
+            <button className="btn btn-sm min-h-11" onClick={() => setChapter('')}>{T.libro.newChapter}</button>
+            <button className="btn btn-sm btn-primary min-h-11" onClick={() => setEditing({ obj: null })}><Plus size={14} /> {T.libro.addPiece}</button>
           </div>
         )}
       </header>
 
       <div
-        className="pareja-book"
-        style={wide && at === 0 ? { gridTemplateColumns: 'minmax(0, 32rem)', justifyContent: 'center' } : undefined}
+        className={`pareja-book ${!wide || view.length === 1 ? 'is-single' : ''}`}
         onTouchStart={(e) => { touch.current = e.touches[0].clientX }}
         onTouchEnd={(e) => {
           const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX)
           if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1)
         }}
       >
-        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-          <motion.div
-            key={at}
-            className="contents"
-            initial={reduce ? false : { opacity: 0, x: 40 * dir }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduce ? undefined : { opacity: 0, x: -40 * dir }}
-            transition={{ duration: reduce ? 0 : 0.35 }}
-          >
-            {view.map((p, i) => (
-              <Page key={i} page={p} book={book} side={wide ? (view.length === 1 ? '' : i === 0 ? 'left' : 'right') : ''} n={first + i} onOpen={setPiece} />
-            ))}
-          </motion.div>
-        </AnimatePresence>
+        {view.map((p, i) => (
+          <Page key={`${at}-${i}`} page={p} book={book} side={wide ? (view.length === 1 ? '' : i === 0 ? 'left' : 'right') : ''} n={first + i} onOpen={openPiece}
+            editor={editing && i === view.length - 1 ? <PageEditor key={editing.obj?.id || 'new'} obj={editing.obj} onDone={closeEditor} onWithdraw={withdraw}
+              onPaste={sheetsOn ? (o) => { setEditing(null); setPaste({ refKind: 'object', refId: o.id }) } : null} /> : null} />
+        ))}
+        <Leaf turn={turn} dir={dir} />
       </div>
 
       <nav className="mt-6 flex items-center justify-center gap-4" aria-label={T.libro.cover}>
@@ -197,7 +222,6 @@ function Cronica({ data }) {
         <button className="btn btn-icon" onClick={() => go(1)} disabled={at >= last} aria-label={T.libro.next}><ChevronRight size={18} /></button>
       </nav>
 
-      <PieceForm open={form} onClose={() => setForm(false)} chapters={book.chapters} onSaved={load} />
       <PieceDialog obj={piece} onClose={() => setPiece(null)} onWithdraw={withdraw} readOnly={!writable} onPaste={(o) => { setPaste({ refKind: 'object', refId: o.id }); setPiece(null) }} />
       <PegarDialog target={paste} onClose={() => setPaste(null)} />
       <Dialog open={chapter !== null} onClose={() => setChapter(null)} title={T.libro.newChapter} footer={<button className="btn btn-primary" disabled={!chapter?.trim()} onClick={createChapter}>{T.libro.create}</button>}>
@@ -207,17 +231,36 @@ function Cronica({ data }) {
   )
 }
 
-/** El Libro: the album of pasted sheets and, one tab away, the book in the order things happened. */
+/** El Libro: first the closed album; inside, the collage sheets and, one tab away, the book in the order things happened. */
 export default function NuestroLibro({ data }) {
+  const [opened, setOpened] = useState(false)
   const [tab, setTab] = useState('album')
+  const [sheets, setSheets] = useState(null) // are the collage sheets switched on for this server?
+  useEffect(() => {
+    let alive = true
+    parejaApi.sheets().then((a) => alive && setSheets(a.available)).catch(() => alive && setSheets(false))
+    return () => {
+      alive = false
+    }
+  }, [])
+
   return (
-    <>
-      <div className="album-tabs" role="group">
-        {[['album', A.albumTab], ['cronica', A.timelineTab]].map(([key, label]) => (
-          <button key={key} type="button" className="pareja-chip" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
-        ))}
-      </div>
-      {tab === 'album' ? <Album data={data} /> : <Cronica data={data} />}
-    </>
+    <div className="eros-libro">
+      {!opened ? (
+        <Portada partner={data.couple?.partner?.name} since={data.couple?.startedOn} onOpen={() => setOpened(true)} />
+      ) : (
+        <>
+          <div className="eros-barra" role="group">
+            <button type="button" className="btn" onClick={() => setOpened(false)}>{A.close}</button>
+            {sheets && [['album', A.albumTab], ['cronica', A.timelineTab]].map(([key, label]) => (
+              <button key={key} type="button" className="pareja-chip" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>
+            ))}
+          </div>
+          {sheets === false && <p className="eros-aviso">{A.off}</p>}
+          {sheets === null && <div className="grid min-h-40 place-items-center"><Spinner /></div>}
+          {sheets !== null && (sheets && tab === 'album' ? <Album data={data} /> : <Cronica data={data} />)}
+        </>
+      )}
+    </div>
   )
 }

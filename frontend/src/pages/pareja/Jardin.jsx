@@ -45,7 +45,7 @@ export default function Jardin({ data, onAgain }) {
   ]
 
   const objects = [
-    ['libro', 'Nuestro Libro', Book, null],
+    ['libro', 'Eros', Book, null],
     ['carta', 'La Carta', Envelopes, summary.unreadLetters],
     ['laboratorio', 'Las Citas', Candles, summary.proposals],
     ['archivo', 'El Archivo', Basket, null],

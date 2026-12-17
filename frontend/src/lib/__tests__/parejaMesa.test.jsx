@@ -25,6 +25,13 @@ describe('La escena de Eros', () => {
     expect(screen.queryByRole('link', { name: /pluma/ })).toBeNull()
   })
 
+  it('no pinta carteles sobre la escena: ni texto ni tooltips, solo nombres accesibles', () => {
+    scene()
+    const nav = screen.getByRole('navigation', { name: 'La escena' })
+    expect(nav.textContent).toBe('')
+    expect(nav.querySelector('[title]')).toBeNull()
+  })
+
   it('la foto y las miniaturas existen, y las zonas caen dentro de la foto', () => {
     for (const src of [SCENE.src, ...SPACES.map((s) => s.thumb)]) expect(existsSync(`${process.cwd()}/public${src}`)).toBe(true)
     for (const [x, y] of SPOTS.flatMap((s) => s.poly)) {
