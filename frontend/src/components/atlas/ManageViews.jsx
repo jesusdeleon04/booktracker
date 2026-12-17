@@ -9,7 +9,7 @@ import { CrossTable, History, Settings } from './Manage'
 export default function ManageViews({ vista, bookId, names, onOpen, cards = [] }) {
   const phone = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches
   if (vista === 'linaje') return <Lineage bookId={bookId} cards={cards} phone={phone} />
-  if (vista === 'porque') return <Why bookId={bookId} cards={cards} />
+  if (vista === 'porque') return <Why bookId={bookId} cards={cards} onOpen={onOpen} />
   if (vista === 'continuidad') return <Continuity bookId={bookId} cards={cards} />
   if (vista === 'familias') return <Families bookId={bookId} cards={cards} />
   if (vista === 'consultas') return <QueryBuilder bookId={bookId} cards={cards} />

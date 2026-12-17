@@ -5,6 +5,7 @@ import { Basis, BasisLegend, CorpusScore, useCorpus } from './Basis'
 import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
 import Board from './Board'
+import CausalMap from './CausalMap'
 
 const pct = (x) => `${Math.round((x || 0) * 100)} %`
 
@@ -13,7 +14,7 @@ const pct = (x) => `${Math.round((x || 0) * 100)} %`
  * Explicit links (a connector of the text, with its sentence; or the author's decision) and inferred ones (a chain of
  * explicit links, with its confidence, computed now and never stored) are kept apart and say which is which.
  */
-export default function Why({ bookId, cards = [] }) {
+export default function Why({ bookId, cards = [], onOpen }) {
   const corpus = useCorpus()
   const rev = useAtlasRevision(bookId)
   const [id, setId] = useState('')
@@ -50,9 +51,13 @@ export default function Why({ bookId, cards = [] }) {
   }
   return (
     <section aria-label="¿Por qué?">
-      <p className="atlas-lead">Elige un hecho o una ficha: hacia atrás, sus causas; hacia delante, sus consecuencias. Cada paso dice si viene de un conector del texto, de tu decisión o de una cadena calculada.</p>
-      <BasisLegend />
-      <CorpusScore corpus={corpus} method="causa" />
+      <CausalMap bookId={bookId} cards={cards} selected={id} onSelect={setId} onOpen={onOpen} />
+      <details className="atlas-more atlas-quiet">
+        <summary>Cómo leer este mapa</summary>
+        <p className="atlas-lead">Hacia atrás, las causas; hacia delante, las consecuencias. Cada paso dice si viene de un conector del texto, de tu decisión o de una cadena calculada.</p>
+        <BasisLegend />
+        <CorpusScore corpus={corpus} method="causa" />
+      </details>
       <span className="atlas-group-select">
         <span className="atlas-eyebrow">Ficha o hecho</span>
         <CardSelect cards={cards} kinds={contextKinds('porque')} value={id} onChange={setId} label="Ficha o hecho" placeholder="elige…" />

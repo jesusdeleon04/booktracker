@@ -28,6 +28,19 @@ function usePhone() {
  * The graphic views of the Atlas (Fase 8). On a phone (≤ 640 px) each one is its list equivalent, with
  * a button to see the drawing anyway.
  */
+/** A slide on the timeline: in the telling, a new pinned place; in the story, the orders of that milestone that the new
+ *  place contradicts go away (they are in the history, undoable) and its new neighbours are fixed by the author. */
+export async function moveMilestone(bookId, data, axis, id, { prev, next, sequence }) {
+  if (axis === 'relato') return atlasApi.place(bookId, id, next != null ? { axis, where: 'antes', ref: next } : { axis, where: 'despues', ref: prev })
+  const rank = new Map(sequence.map((x, i) => [x, i]))
+  for (const c of data?.constraints || []) {
+    if (!c.orderId || (c.a !== id && c.b !== id) || !rank.has(c.a) || !rank.has(c.b)) continue
+    if (c.rel !== 'antes' || rank.get(c.a) > rank.get(c.b)) await atlasApi.deleteOrder(bookId, c.orderId)
+  }
+  if (prev != null) await atlasApi.place(bookId, id, { axis, where: 'despues', ref: prev })
+  if (next != null) await atlasApi.place(bookId, id, { axis, where: 'antes', ref: next })
+}
+
 export default function Views({ vista, bookId, entities, layer = 'todo', onOpen, onChanged }) {
   const phone = usePhone()
   const [drawing, setDrawing] = useState(false)
@@ -110,8 +123,20 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     return (
       <section>
         {toggle}
-        <DualTimeline timeline={data} names={names} origins={Object.fromEntries(entities.map((e) => [e.id, e.origin]))} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }} />
-        {editor}
+        <DualTimeline timeline={data} names={names} origins={Object.fromEntries(entities.map((e) => [e.id, e.origin]))} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }}
+          onOpen={(id) => byId[id] && onOpen?.(byId[id])}
+          onMove={async (axis, id, to) => {
+            try {
+              await moveMilestone(bookId, data, axis, id, to)
+            } finally {
+              load()
+              onChanged?.()
+            }
+          }} />
+        <details className="atlas-more atlas-quiet">
+          <summary>Editar como lista (fechas, días, confirmar y borrar)</summary>
+          {editor}
+        </details>
       </section>
     )
   }

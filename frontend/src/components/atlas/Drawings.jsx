@@ -317,7 +317,7 @@ const REL_LABEL = { antes: 'antes', simultaneo: 'a la vez', durante: 'durante', 
  * Contradictions in amber with their cycle explained; intentional loops as a ring. Dragging a milestone of the
  * story onto another proposes an order (the author picks the relation).
  */
-export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
+export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, onOpen }) {
   const lay = useMemo(() => dualTimelineLayout(timeline, { width: W }), [timeline])
   const [mode, setMode] = useState('orden')
   const people = timeline?.lanes?.people || []
@@ -328,6 +328,35 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
   const fit = Math.max(6, Math.floor((W - 80) / Math.max(1, told.length) / 6.6))
   const [drag, setDrag] = useState(null)
   const [pending, setPending] = useState(null)
+  const svg = useRef(null)
+  const toLocal = (e) => {
+    const r = svg.current?.getBoundingClientRect()
+    if (!r?.width) return { x: e.clientX || 0, y: e.clientY || 0 }
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * height }
+  }
+  const grab = (e, id, axis) => {
+    e.target.releasePointerCapture?.(e.pointerId) // on touch, so that the drop reaches whatever is under the finger
+    const p = toLocal(e)
+    setDrag({ id: Number(id), axis, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false })
+  }
+  /** A click opens the card; a drop on another milestone asks for the precise relation; a drop between two moves it. */
+  const drop = (e, over) => {
+    if (!drag) return
+    setDrag(null)
+    if (over === drag.id && !drag.moved) return onOpen?.(drag.id)
+    if (over != null && over !== drag.id) {
+      if (drag.axis === 'historia') return setPending({ a: drag.id, b: over })
+    }
+    if (!drag.moved) return
+    const at = drag.axis === 'relato' ? lay.told : lay.story
+    const rest = Object.entries(at).map(([id, p]) => ({ id: Number(id), x: p.x })).filter((n) => n.id !== drag.id).sort((a, b) => a.x - b.x)
+    const x = toLocal(e).x
+    const k = rest.filter((n) => n.x <= x).length
+    const own = at[drag.id]?.x
+    if (k === rest.filter((n) => n.x <= own).length) return
+    onMove?.(drag.axis, drag.id, { prev: rest[k - 1]?.id ?? null, next: rest[k]?.id ?? null, sequence: [...rest.slice(0, k).map((n) => n.id), drag.id, ...rest.slice(k).map((n) => n.id)] })
+  }
+  const lifted = (id, p, axis) => (drag?.moved && drag.axis === axis && drag.id === Number(id) ? { x: drag.x, y: drag.y } : p)
   const conflict = new Set((timeline?.contradictions || []).flatMap((k) => k.constraints.map((c) => String(c.id))))
   const looped = new Set((timeline?.loops || []).flatMap((l) => l.constraints))
   const inConflict = new Set()
@@ -363,17 +392,18 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
       </div>
     )
   }
-  const storyCart = (id, p, key) => (
-    <g key={key} className="atlas-node" tabIndex={0} role="button" aria-label={name(id)}
-      onPointerDown={() => setDrag(String(id))}
-      onPointerUp={() => {
-        if (drag && drag !== String(id)) setPending({ a: Number(drag), b: Number(id) })
-        setDrag(null)
-      }}>
-      {inLoop.has(Number(id)) && <ellipse cx={p.x} cy={p.y} rx={86} ry={24} className="atlas-loop" />}
-      {cart(id, p, inConflict.has(Number(id)) ? 'is-conflict' : 'is-c')}
-    </g>
-  )
+  const storyCart = (id, at, key) => {
+    const p = lifted(id, at, 'historia')
+    return (
+      <g key={key} style={drag?.moved && drag.id === Number(id) ? { pointerEvents: "none" } : undefined} className="atlas-node atlas-slide" tabIndex={0} role="button" aria-label={name(id)}
+        onPointerDown={(e) => grab(e, id, 'historia')}
+        onPointerUp={(e) => { e.stopPropagation(); drop(e, Number(id)) }}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen?.(Number(id)))}>
+        {inLoop.has(Number(id)) && <ellipse cx={p.x} cy={p.y} rx={86} ry={24} className="atlas-loop" />}
+        {cart(id, p, inConflict.has(Number(id)) ? 'is-conflict' : 'is-c')}
+      </g>
+    )
+  }
   return (
     <figure className="atlas-figure">
       {people.length > 0 && (
@@ -386,7 +416,14 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           </div>
         </div>
       )}
-      <svg viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Cronología: relato arriba, historia abajo${byLanes ? ', un carril por personaje' : ''}`}>
+      <p className="atlas-hint" style={{ marginTop: 0 }}>Desliza un hito para cambiar su sitio. Tócalo para abrir su ficha. Suéltalo encima de otro para unirlos.</p>
+      <svg ref={svg} viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Cronología: relato arriba, historia abajo${byLanes ? ', un carril por personaje' : ''}`}
+        onPointerMove={(e) => {
+          if (!drag) return
+          const p = toLocal(e)
+          setDrag({ ...drag, x: p.x, y: p.y, moved: drag.moved || Math.hypot(p.x - drag.x0, p.y - drag.y0) > 6 })
+        }}
+        onPointerUp={(e) => drop(e, null)} onPointerLeave={() => setDrag(null)}>
         <defs>
           <marker id="atlas-arrow-t" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ece8dc" /></marker>
         </defs>
@@ -400,11 +437,15 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           <line key={`${a}-${b}`} x1={lay.story[a].x + 40} y1={lay.story[a].y} x2={lay.story[b].x - 44} y2={lay.story[b].y} stroke="rgba(236,232,220,.6)" strokeWidth="1.2" markerEnd="url(#atlas-arrow-t)" />
         ))}
         {told.map((m, i) => {
-          const p = lay.told[m.id]
-          if (!p) return null
+          if (!lay.told[m.id]) return null
+          const p = lifted(m.id, lay.told[m.id], 'relato')
           const t = name(m.id)
           return (
-            <g key={`t${m.id}`}>
+            <g key={`t${m.id}`} style={drag?.moved && drag.id === Number(m.id) ? { pointerEvents: "none" } : undefined} className="atlas-node atlas-slide" tabIndex={0} role="button" aria-label={`En el relato: ${t}`}
+              onPointerDown={(e) => grab(e, m.id, 'relato')}
+              onPointerUp={(e) => { e.stopPropagation(); drop(e, Number(m.id)) }}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen?.(m.id))}>
+              <circle cx={p.x} cy={p.y} r={16} fill="transparent" />
               <circle cx={p.x} cy={p.y} r={4} fill="#e0b25a" />
               <text x={p.x} y={p.y + 18} textAnchor="middle" className="atlas-axis">{i + 1}</text>
               <text x={p.x} y={p.y - 10} className="atlas-star-label"><title>{t}{m.evidence?.chapter ? ` · ${m.evidence.chapter}` : ''}</title>{t.length > fit ? `${t.slice(0, fit - 1)}…` : t}</text>
@@ -440,7 +481,10 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           <button type="button" className="atlas-btn" onClick={() => setPending(null)}>Cancelar</button>
         </form>
       )}
-      {(timeline?.contradictions || []).map((k, i) => (
+      {(timeline?.contradictions || []).length > 0 && (
+      <details className="atlas-more atlas-quiet">
+        <summary>{timeline.contradictions.length} {timeline.contradictions.length === 1 ? 'cosa' : 'cosas'} por revisar</summary>
+      {timeline.contradictions.map((k, i) => (
         <div key={i} className="atlas-find is-aviso">
           <div className="meta"><span className="atlas-pill is-regla">{label('method', 'regla')}</span></div>
           <h4>{k.authorOnly ? 'Tus datos no pueden ser ciertos a la vez:' : 'Se apartó una deducción que chocaba con tus datos:'}</h4>
@@ -452,7 +496,12 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate }) {
           ))}
         </div>
       ))}
-      <p className="atlas-hint">Arriba, el relato: los hitos numerados en el orden en que el libro los cuenta. Abajo, la historia: las flechas dicen «antes que»; dos hitos sin flecha entre sí van en paralelo y el Atlas no inventa cuál va primero. Arrastra un hito sobre otro para fijar su orden. {timeline?.note}</p>
+      </details>
+      )}
+      <details className="atlas-more atlas-quiet">
+        <summary>Cómo leer la línea</summary>
+        <p className="atlas-hint">Arriba, el relato: los hitos numerados en el orden en que el libro los cuenta. Abajo, la historia: las flechas dicen «antes que»; dos hitos sin flecha entre sí van en paralelo y el Atlas no inventa cuál va primero. {timeline?.note}</p>
+      </details>
     </figure>
   )
 }
