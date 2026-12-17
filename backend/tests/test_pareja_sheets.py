@@ -94,3 +94,12 @@ def test_without_the_tables_the_book_still_works(c, monkeypatch):
     assert c.post(ANA, "/api/pareja/sheets", json={}).status_code == 503
     data(c.post(ANA, "/api/pareja/close"))
     assert c.get(ANA, "/api/pareja/farewell/export").status_code == 200
+
+
+def test_the_same_piece_is_not_pasted_twice_on_one_sheet(c):
+    couple(c)
+    memo = data(c.post(ANA, "/api/pareja/objects", json={"kind": "memory", "title": "uno"}), 201)
+    first = data(c.post(ANA, "/api/pareja/items", json={"refKind": "object", "refId": memo["id"]}), 201)
+    again = c.post(BEA, "/api/pareja/items", json={"refKind": "object", "refId": memo["id"], "pageId": first["pageId"]})
+    assert again.status_code == 409
+    data(c.post(ANA, "/api/pareja/items", json={"refKind": "object", "refId": memo["id"]}), 201)  # another sheet is fine

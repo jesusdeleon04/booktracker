@@ -124,6 +124,8 @@ def paste_item():
     there = CouplePageItem.query.filter_by(page_id=page.id).all()
     if len(there) >= MAX_ITEMS:
         return fail("Esta hoja ya está llena: pégalo en otra.", 409)
+    if kind != "note" and any(i.ref_kind == kind and i.ref_id == ref_id for i in there):
+        return fail("Eso ya está pegado en esta hoja.", 409)
     # pieces land in a loose cascade so the new one never hides the others completely
     n = len(there)
     item = CouplePageItem(

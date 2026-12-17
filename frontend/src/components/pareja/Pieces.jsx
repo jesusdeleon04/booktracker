@@ -6,6 +6,7 @@ import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
 import { A } from '../../lib/pareja/album'
 import { KINDS, dayLabel, tilt } from '../../lib/pareja/kinds'
+import Sound, { spotifyRef } from './Sound'
 
 /** A letter as a sealed (or opened) envelope. */
 export function Sealed({ letter }) {
@@ -143,6 +144,7 @@ export function PieceDialog({ obj, onClose, onWithdraw, onPaste, readOnly }) {
           {obj.title && <p className="font-display text-2xl">{obj.title}</p>}
           {obj.body && <p className="leading-relaxed whitespace-pre-wrap">{obj.body}</p>}
           {obj.source && <p className="text-sm text-ink-2">{obj.source}</p>}
+          {obj.kind === 'song' && spotifyRef(obj.url) && <Sound key={obj.id} spotify={spotifyRef(obj.url)} />}
           {obj.url && (
             <a href={obj.url} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-sm w-fit"><ExternalLink size={14} /> {obj.music ? T.music.open : obj.url.replace(/^https?:\/\//, '').slice(0, 48)}</a>
           )}

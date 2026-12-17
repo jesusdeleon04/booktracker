@@ -4,7 +4,7 @@ import { Spinner } from '../../ui/Bits'
 import Sheet from './Sheet'
 import AlbumEditor, { Tool } from './AlbumEditor'
 import Leaf from './Leaf'
-import { usePhoto } from '../Pieces'
+import Sound from '../Sound'
 import { parejaApi } from '../../../lib/pareja/api'
 import { A, PAPER, PAPERS } from '../../../lib/pareja/album'
 import { T } from '../../../lib/pareja/copy'
@@ -21,20 +21,6 @@ const useWide = () => {
     return () => m?.removeEventListener('change', on)
   }, [])
   return wide
-}
-
-/** Own audio or Spotify of the selected song, unfolded under the book only on demand. */
-function Sound({ source }) {
-  const src = usePhoto(source.audioUrl)
-  const [shown, setShown] = useState(false)
-  return (
-    <div className="eros-sonido">
-      <p className="font-display text-lg">{source.title}</p>
-      {src && <audio controls src={src} className="w-full" />}
-      {source.spotify && <button type="button" className="btn min-h-11 w-fit" aria-expanded={shown} onClick={() => setShown(!shown)}>Spotify</button>}
-      {shown && <iframe title="Spotify" src={`https://open.spotify.com/embed/${source.spotify}`} className="h-[152px] w-full rounded-xl border-0" allow="encrypted-media" referrerPolicy="no-referrer" />}
-    </div>
-  )
 }
 
 /** The album: two sheets side by side at 1280, one at 375, with an index by sheet and chapter. */
@@ -164,7 +150,12 @@ export default function Album({ data }) {
         </div>
       )}
 
-      {item?.source && (item.source.audioUrl || item.source.spotify) && <Sound key={item.id} source={item.source} />}
+      {item?.source && (item.source.audioUrl || item.source.spotify) && (
+        <div className="eros-sonido" key={item.id}>
+          <p className="font-display text-lg">{item.source.title}</p>
+          <Sound audioUrl={item.source.audioUrl} spotify={item.source.spotify} />
+        </div>
+      )}
       {item && writable && item.locked && (
         <div className="album-tools" role="toolbar" aria-label={item.source?.title || item.note || A.sheet}>
           <Tool label={A.unlock} icon={Unlock} onClick={() => edit(item.id, { locked: false })} />

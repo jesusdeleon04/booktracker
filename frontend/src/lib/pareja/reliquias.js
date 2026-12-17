@@ -21,6 +21,7 @@ export const KINDS = [
 ]
 export const kindOf = (key) => KINDS.find((k) => k.key === key)
 export const R = {
+  ownSong: 'Canción con audio propio',
   tab: 'Reliquias', pieces: 'Piezas', off: 'Las reliquias aún no están activadas en este servidor.', empty: 'Aquí todavía no hay nada.',
   save: 'Guardar', withdraw: 'Retirar', lock: 'Fijar', unlock: 'Soltar', edit: 'Cambiar', open: 'Abrir', sealed: 'Sellado', from: 'De',
   notYet: 'Se podrá abrir el', flip: 'Dar la vuelta', record: 'Grabar voz', stop: 'Terminar', file: 'Subir audio', own: 'Audio propio', spotify: 'Enlace de Spotify',
