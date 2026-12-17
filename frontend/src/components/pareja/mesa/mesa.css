@@ -1,0 +1,157 @@
+/* Filia · La Mesa: noche cálida, una sola lámpara. Lo que se mueve cada cuadro usa solo transform y opacity. */
+.pareja-root.is-night {
+  --bg: #0b1026;
+  --text: #f3ead6;
+  --text-2: #d8cdb2;
+  --text-3: #b3a98f;
+  --accent: #e8c56a;
+  --accent-ink: #1a1230;
+  --line: rgba(243, 234, 214, 0.16);
+  color-scheme: dark;
+  color: var(--text);
+  background: #0b1026;
+}
+.pareja-root.is-night .pareja-rail,
+.pareja-root.is-night .pareja-dock,
+.pareja-root.is-night .pareja-top { background: rgba(11, 14, 34, 0.94); border-color: rgba(243, 234, 214, 0.12); }
+.pareja-root.is-night .pareja-main { padding-top: 0; padding-bottom: 0; }
+.pareja-root.is-night .pareja-rail .badge,
+.pareja-root.is-night .pareja-dock .badge { font-size: 0; min-width: 9px; width: 9px; height: 9px; padding: 0; }
+
+.mesa {
+  position: relative;
+  height: calc(100dvh - 72px - env(safe-area-inset-bottom) - 56px);
+  min-height: 540px;
+  overflow: hidden;
+  background: #0b1026;
+  isolation: isolate;
+}
+@media (min-width: 768px) { .mesa { height: 100dvh; min-height: 620px; } }
+.mesa-stage { position: absolute; inset: 0; transform-origin: var(--ox, 50%) var(--oy, 62%); transition: transform 1.7s cubic-bezier(0.6, 0, 0.2, 1); }
+
+/* plano de fondo: pared y ventana */
+.mesa-wall { position: absolute; inset: -20px -20px 56% -20px; background: linear-gradient(#10142f, #241b3a); transform: translate3d(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -5px), 0); }
+.mesa-window { position: absolute; left: 50%; bottom: 0; translate: -50% 0; width: min(46%, 520px); height: 72%; border: 12px solid #2a1a12; border-bottom-width: 16px; border-radius: 180px 180px 4px 4px; box-shadow: 0 0 0 3px #4a2f1d, 0 24px 60px rgba(0, 0, 0, 0.55); overflow: hidden; }
+.mesa-window canvas { width: 100%; height: 100%; display: block; }
+.mesa-window::before, .mesa-window::after { content: ''; position: absolute; background: #2a1a12; z-index: 1; }
+.mesa-window::before { left: 50%; top: 0; bottom: 0; width: 7px; margin-left: -3px; }
+.mesa-window::after { left: 0; right: 0; top: 46%; height: 7px; }
+
+/* plano de la escena: la mesa */
+.mesa-table {
+  position: absolute; left: -8%; right: -8%; bottom: -6%; top: 42%;
+  clip-path: polygon(9% 0, 91% 0, 100% 100%, 0 100%);
+  background:
+    repeating-linear-gradient(1deg, transparent 0 13px, rgba(0, 0, 0, 0.16) 13px 14px, transparent 14px 29px, rgba(255, 190, 120, 0.05) 29px 31px),
+    repeating-linear-gradient(-0.6deg, transparent 0 96px, rgba(0, 0, 0, 0.4) 96px 98px),
+    linear-gradient(#5a3620, #341d11 60%, #1c0f09);
+}
+.mesa-table::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 10px; background: linear-gradient(rgba(255, 205, 140, 0.35), transparent); }
+
+/* la luz: un velo grande que se mueve (oscurece lejos, calienta cerca) */
+.mesa-light { position: absolute; left: 0; top: 0; width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax; pointer-events: none; z-index: 6; will-change: transform; }
+.mesa-light i { position: absolute; inset: 0; transition: opacity 0.9s, transform 0.9s; }
+.mesa-light .shade { background: radial-gradient(circle closest-side, transparent 0, rgba(6, 6, 20, 0.1) 8%, rgba(6, 6, 20, 0.46) 18%, rgba(6, 6, 20, 0.7) 34%, rgba(6, 6, 20, 0.74)); }
+.mesa-light .warm { background: radial-gradient(circle closest-side, rgba(255, 196, 110, 0.3), rgba(255, 170, 90, 0.11) 9%, transparent 20%); }
+.mesa.is-dim .mesa-light .warm { opacity: 0.25; }
+.mesa.is-dim .mesa-light .shade { transform: scale(0.66); }
+.mesa.is-opening .mesa-light .warm { transform: scale(1.6); }
+.mesa-dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7; }
+
+/* objetos-puerta */
+.thing {
+  --ux: 0; --uy: 0.4; --near: 0;
+  position: absolute; left: var(--x); top: var(--y); width: var(--w); translate: -50% -50%;
+  display: block; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; z-index: 3;
+  outline: none; -webkit-tap-highlight-color: transparent; perspective: 900px;
+}
+.thing .art { display: block; position: relative; transform: translateY(calc(var(--near) * -8px)) rotateX(calc(var(--near) * 10deg)) rotate(var(--r, 0deg)); transform-origin: 50% 80%; transform-style: preserve-3d; }
+.thing .art > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.thing .glint { transform: translate(calc(var(--ux) * -7px), calc(var(--uy) * -5px)); }
+.thing:hover, .thing:focus-visible { z-index: 8; }
+.thing::before { content: ''; position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(closest-side, rgba(232, 197, 106, 0.34), transparent); opacity: calc(var(--near) * 0.8); pointer-events: none; z-index: -1; }
+.thing:hover::before, .thing:focus-visible::before { opacity: 1; }
+.thing:focus-visible .art { outline: 2px solid #e8c56a; outline-offset: 8px; border-radius: 6px; }
+/* tres sombras: contacto, intermedia y proyectada, alejándose de la lámpara */
+.thing .cast { position: absolute; left: 4%; right: 4%; bottom: -5%; border-radius: 50%; pointer-events: none; z-index: -1; }
+.thing .c1 { height: 18%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.5) 60%, transparent); transform: translate(calc(var(--ux) * 4px), calc(var(--uy) * 3px)); }
+.thing .c2 { height: 30%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); transform: translate(calc(var(--ux) * 18px), calc(var(--uy) * 9px + 3px)) scale(1.1); }
+.thing .c3 { height: 46%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.4), transparent); transform: translate(calc(var(--ux) * 54px), calc(var(--uy) * 24px + 6px)) scale(1.3, calc(1.1 + var(--near) * 0.2)); }
+.thing .tag {
+  position: absolute; left: 50%; top: calc(100% + 8px); translate: -50% 0; white-space: nowrap;
+  font: 600 13px/1.2 var(--font-sans); letter-spacing: 0.03em; padding: 5px 11px; border-radius: 999px;
+  background: rgba(11, 14, 34, 0.9); color: #f3ead6; border: 1px solid rgba(232, 197, 106, 0.35);
+  opacity: 0; transform: translateY(-4px); transition: opacity 0.2s, transform 0.2s; pointer-events: none;
+}
+.thing:hover .tag, .thing:focus-visible .tag { opacity: 1; transform: none; }
+/* sin cursor, los rótulos se ven solos; los que repiten destino o no son puertas se quedan callados */
+@media (hover: none), (max-width: 767px) {
+  .thing .tag { opacity: 1; transform: none; font-size: 11.5px; padding: 3px 8px; top: calc(100% + 2px); }
+  .thing[data-k='atado'] .tag, .thing[data-k='marco'] .tag, .thing[data-k='lampara'] .tag { display: none; }
+}
+
+.thing[data-k='libro'] { --x: 50%; --y: 68%; --w: min(19vw, 230px); z-index: 4; }
+.thing[data-k='carta'] { --x: 29%; --y: 78%; --w: min(16vw, 200px); --r: -7deg; }
+.thing[data-k='atado'] { --x: 21%; --y: 57%; --w: min(12vw, 150px); }
+.thing[data-k='caja'] { --x: 71%; --y: 62%; --w: min(11vw, 140px); }
+.thing[data-k='marco'] { --x: 66%; --y: 45%; --w: min(7.5vw, 100px); }
+.thing[data-k='codigo'] { --x: 76%; --y: 83%; --w: min(11.5vw, 146px); --r: 6deg; }
+.thing[data-k='lampara'] { --x: 86%; --y: 38%; --w: min(14vw, 180px); z-index: 5; }
+@media (max-width: 767px) {
+  .thing[data-k='libro'] { --x: 50%; --y: 62%; --w: 42vw; }
+  .thing[data-k='carta'] { --x: 27%; --y: 84%; --w: 37vw; }
+  .thing[data-k='atado'] { --x: 14%; --y: 48%; --w: 24vw; }
+  .thing[data-k='caja'] { --x: 81%; --y: 63%; --w: 22vw; }
+  .thing[data-k='marco'] { --x: 37%; --y: 42%; --w: 13vw; }
+  .thing[data-k='codigo'] { --x: 73%; --y: 82%; --w: 29vw; }
+  .thing[data-k='lampara'] { --x: 82%; --y: 39%; --w: 26vw; }
+  .mesa-window { width: 66%; height: 56%; }
+  .mesa-keep { right: 8px; top: 8px; bottom: auto; font-size: 11.5px; }
+  .mesa-title { top: 44px; }
+}
+
+/* el libro: tapas que se separan */
+.tome { display: block; position: relative; aspect-ratio: 200 / 250; transform-style: preserve-3d; transform: rotateX(30deg) rotate(-3deg); }
+.tome > span { display: block; position: absolute; }
+.tome-back { inset: 3% -5% -5% 3%; border-radius: 7px; background: #0b0d27; box-shadow: inset 0 0 0 1px rgba(232, 197, 106, 0.3); }
+.tome-pages { inset: 2% -2% -2% 4%; border-radius: 3px; background: repeating-linear-gradient(90deg, #efe4c8 0 2px, #cbbb92 2px 3px); }
+.tome-edge { position: absolute; top: 2%; bottom: 2%; right: 0; width: 6%; background: linear-gradient(90deg, transparent, #ffe29a); opacity: 0; transition: opacity 0.6s 0.35s; box-shadow: 0 0 22px 6px rgba(255, 214, 130, 0.7); }
+.tome-cover { inset: 0; transform-origin: 0 50%; transform: translateZ(8px); transition: transform 1.25s cubic-bezier(0.55, 0.05, 0.25, 1) 0.25s; box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.35); }
+.tome-cover svg { display: block; width: 100%; height: 100%; }
+.tome-ribbon { right: 22%; bottom: -13%; width: 8%; height: 17%; background: #7d2530; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); z-index: -1; }
+.thing:hover .tome-cover { transform: translateZ(8px) rotateY(-9deg); }
+
+/* abrir el libro: la cámara se inclina, se acerca y cae dentro */
+.mesa.is-opening .tome-cover { transform: translateZ(8px) rotateY(-148deg); }
+.mesa.is-opening .tome-edge { opacity: 1; }
+.mesa.is-opening .mesa-stage { transform: perspective(1200px) translate3d(calc(50% - var(--ox)), calc(52% - var(--oy)), 0) rotateX(8deg) scale(2.5); }
+.mesa.is-opening .tag, .mesa.is-opening .mesa-title, .mesa.is-opening .mesa-keep { opacity: 0 !important; transition: opacity 0.3s; }
+.mesa.is-brief .mesa-stage { transition-duration: 0.65s; }
+.mesa.is-brief .tome-cover { transition-duration: 0.45s; transition-delay: 0.05s; }
+.mesa-fall { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 52%, #fff2cc, #e8c56a 30%, #3a2a3c 75%); }
+.mesa.is-opening .mesa-fall { opacity: 1; transition: opacity 0.6s 1.45s; pointer-events: auto; cursor: pointer; }
+.mesa.is-brief .mesa-fall { transition: opacity 0.3s 0.45s; }
+.mesa-arrival { position: fixed; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at 50% 52%, #fff2cc, #e8c56a 30%, #3a2a3c 75%); animation: mesa-arrive 0.7s ease-out forwards; }
+@keyframes mesa-arrive { to { opacity: 0; visibility: hidden; } }
+
+/* rótulo y gestos discretos */
+.mesa-title { position: absolute; left: 0; right: 0; top: 10px; z-index: 8; text-align: center; pointer-events: none; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85); }
+.mesa-title h1 { font: 500 clamp(2rem, 5vw, 3.4rem)/1.05 var(--font-display); color: #f3ead6; }
+.mesa-title p { font: 500 13px/1.4 var(--font-sans); color: #d8cdb2; }
+.mesa-title .hand { font: 500 1.35rem/1.2 var(--font-hand); color: #f3d99a; }
+.mesa-keep { position: absolute; right: 12px; bottom: 12px; z-index: 8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa-stage, .tome-cover, .tome-edge, .thing .tag, .mesa-light i { transition: none !important; }
+  .mesa-arrival { display: none; }
+}
+
+/* por dentro: la guarda de la tapa y la primera hoja */
+.tome-cover { transform-style: preserve-3d; border-radius: 7px; }
+.tome-cover svg { backface-visibility: hidden; }
+.tome-cover::after { content: ''; position: absolute; inset: 0; border-radius: 7px; transform: rotateY(180deg) translateZ(1px); backface-visibility: hidden; background: radial-gradient(circle at 50% 45%, rgba(232, 197, 106, 0.22), transparent 55%), #2a2458; box-shadow: inset 0 0 0 7px #171a3c, inset 0 0 0 8px rgba(232, 197, 106, 0.6); }
+.tome-pages::before { content: ''; position: absolute; inset: 1% 5% 1% 0; background: radial-gradient(ellipse at 0 50%, #d9c9a0, #f6eed8 26%); }
+
+/* sin cursor los rótulos están siempre a la vista: los objetos quedan por encima del velo para que se lean */
+@media (hover: none), (max-width: 767px) { .thing, .thing[data-k='libro'], .thing[data-k='lampara'] { z-index: 7; } }
+@media (max-width: 767px) { .thing[data-k='libro'] { z-index: 8; } .thing[data-k='codigo'] { z-index: 7; } .thing[data-k='codigo'] { --y: 84%; } }
