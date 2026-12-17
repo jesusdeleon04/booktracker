@@ -457,14 +457,29 @@ def edit_object(object_id):
     if "body" in data:
         body = (data.get("body") if isinstance(data.get("body"), str) else "").strip()[:20000]
     url = P.short(data.get("url"), 600) if "url" in data else (obj.url or "")
+    card = None
+    if kind == "song" and data.get("musicId") and str(data["musicId"]) != (obj.music_id or ""):
+        try:
+            card = M.provider.lookup(str(data["musicId"]))
+        except M.MusicUnavailable:
+            return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
+        if not card:
+            return fail("Esa canción no está en el catálogo.")
+        title, url = card["title"], card["storeUrl"] or ""
+    catalog = bool(card) or (kind == "song" and bool(obj.music_id))
     if kind in ("song", "video"):
-        if not url.lower().startswith(("http://", "https://")) and not obj.music_id:
+        if not catalog and not url.lower().startswith(("http://", "https://")):
             return fail("Pega el enlace completo (empieza por https://).")
         if not title:
             return fail("Escribe el título tú: la app no lo adivina.")
     elif kind in ("memory", "quote", "milestone") and not (title or body):
         return fail("Escribe algo antes de guardarlo.")
     obj.kind, obj.title, obj.body = kind, title, body
+    if card:
+        obj.source, obj.music_provider, obj.music_id = card["artist"], card["provider"], card["id"]
+        obj.artwork_url, obj.preview_url, obj.store_url = card["artworkUrl"], card["previewUrl"], card["storeUrl"]
+    elif kind != "song" and obj.music_id:  # it is no longer a song: the catalog card goes with it
+        obj.source = obj.music_provider = obj.music_id = obj.artwork_url = obj.preview_url = obj.store_url = None
     obj.url = (url or None) if kind in ("song", "video") else None
     if "source" in data and not obj.music_id:
         obj.source = P.short(data.get("source"), 200) or None

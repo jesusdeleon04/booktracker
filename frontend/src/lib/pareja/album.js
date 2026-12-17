@@ -10,6 +10,7 @@ export const A = {
   off: 'Las hojas del álbum aún no están activadas en este servidor. El resto del libro sigue igual.',
   gone: 'La pieza original se retiró', left: 'Girar a la izquierda', right: 'Girar a la derecha', smaller: 'Más pequeña', bigger: 'Más grande',
   front: 'Traer al frente', edit: 'Escribir en la pieza', lock: 'Fijar en su sitio', unlock: 'Soltar', remove: 'Despegar', save: 'Guardar',
+  badLink: 'El enlace tiene que empezar por https://', needSong: 'Elige una canción del catálogo o pega su enlace.', needVideo: 'Pega el enlace del vídeo.',
   done: 'Hecho', open: 'Abrir', openAlbum: 'Abrir el álbum', close: 'Cerrar el álbum', listen: 'Escuchar',
   prev: 'Hoja anterior', next: 'Hoja siguiente', of: 'de', removeSheet: 'Quitar hoja vacía',
 }

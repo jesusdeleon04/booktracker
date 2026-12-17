@@ -426,3 +426,18 @@ def test_only_its_author_edits_a_piece_and_only_what_is_named_changes(c):
     assert c.patch(ANA, url, json={"title": "", "body": ""}).status_code == 400
     data(c.post(ANA, "/api/pareja/close"))
     assert c.patch(ANA, url, json={"title": "tarde"}).status_code == 409
+
+
+def test_a_saved_memory_can_become_a_catalog_song_and_back(c, monkeypatch):
+    from services import pareja_music as M
+
+    card = {"provider": "itunes", "id": "7", "title": "tema", "artist": "alguien", "artworkUrl": "", "previewUrl": "", "storeUrl": ""}
+    monkeypatch.setattr(M.provider, "lookup", lambda _id: card)
+    couple(c)
+    o = data(c.post(ANA, "/api/pareja/objects", json={"kind": "memory", "title": "borrador"}), 201)
+    url = f"/api/pareja/objects/{o['id']}"
+    song = data(c.patch(ANA, url, json={"kind": "song", "musicId": "7", "url": "", "title": "borrador"}))
+    assert (song["kind"], song["title"]) == ("song", "tema")
+    assert data(c.patch(ANA, url, json={"kind": "song", "musicId": "7", "body": "para ti", "url": ""}))["body"] == "para ti"
+    back = data(c.patch(ANA, url, json={"kind": "memory", "title": "otra vez"}))
+    assert back["kind"] == "memory" and not back.get("music")

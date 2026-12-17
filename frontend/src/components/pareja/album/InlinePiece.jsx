@@ -4,7 +4,6 @@ import { SongPicker } from '../PieceForm'
 import { T } from '../../../lib/pareja/copy'
 import { A } from '../../../lib/pareja/album'
 import { KINDS } from '../../../lib/pareja/kinds'
-import { useStore } from '../../../store/useStore'
 
 const ORDER = ['memory', 'milestone', 'quote', 'photo', 'song', 'video']
 const AUTOSAVE = 900
@@ -14,9 +13,20 @@ export function readyToSave(v, fields) {
   if (fields === 'note') return Boolean(v.note?.trim())
   if (fields === 'layout') return true
   if (v.kind === 'photo') return Boolean(v.file || v.hasPhoto)
-  if (v.kind === 'song') return Boolean(v.song || (v.title?.trim() && v.url?.trim().startsWith('http')))
+  if (v.kind === 'song') return Boolean(v.song || v.hasMusic || (v.title?.trim() && v.url?.trim().startsWith('http')))
   if (v.kind === 'video') return Boolean(v.title?.trim() && v.url?.trim().startsWith('http'))
   return Boolean(v.title?.trim() || v.body?.trim())
+}
+
+const LINK = /^https?:\/\/\S+$/i
+
+/** What is wrong with the link of a song or a video, or ''. Nothing else needs one. */
+export function linkProblem(v, fields) {
+  if (fields !== 'piece' || !['song', 'video'].includes(v.kind) || v.song || v.hasMusic) return ''
+  const url = v.url?.trim()
+  if (url) return LINK.test(url) ? '' : A.badLink
+  if (!(v.title?.trim() || v.body?.trim())) return '' // nothing written: there is nothing to lose
+  return v.kind === 'song' ? A.needSong : A.needVideo
 }
 
 /**
@@ -24,9 +34,10 @@ export function readyToSave(v, fields) {
  * `fields`: 'piece' (a new or own piece), 'note' (a loose paper) or 'layout' (what you wrote on someone's pasted piece).
  */
 export default function InlinePiece({ value, fields = 'piece', isNew, onSave, onDone, bar, style, className = '' }) {
-  const toast = useStore((s) => s.toast)
   const [v, setV] = useState(value)
   const [preview, setPreview] = useState(null)
+  const [savedKind, setSavedKind] = useState(null)
+  const [problem, setProblem] = useState('')
   const box = useRef(null)
   const latest = useRef(value)
   const dirty = useRef(false)
@@ -34,6 +45,7 @@ export default function InlinePiece({ value, fields = 'piece', isNew, onSave, on
   const queue = useRef(Promise.resolve(true))
   const set = (patch) => {
     dirty.current = true
+    setProblem('')
     latest.current = { ...latest.current, ...patch }
     setV(latest.current)
     clearTimeout(timer.current)
@@ -46,17 +58,21 @@ export default function InlinePiece({ value, fields = 'piece', isNew, onSave, on
       if (!dirty.current || !readyToSave(latest.current, fields)) return true
       dirty.current = false
       try {
+        const { kind } = latest.current
         await onSave(latest.current)
+        setSavedKind(kind)
         return true
       } catch (err) {
         dirty.current = true
-        toast(err.message, { tone: 'error' })
+        setProblem(err.message)
         return false
       }
     })
     return queue.current
   }
   const done = async () => {
+    const wrong = dirty.current ? linkProblem(latest.current, fields) : ''
+    if (wrong) return setProblem(wrong)
     if (await flush()) onDone()
   }
   const doneRef = useRef(done)
@@ -99,7 +115,8 @@ export default function InlinePiece({ value, fields = 'piece', isNew, onSave, on
     >
       {fields === 'piece' && isNew && (
         <div className="inline-kinds" role="group" aria-label={T.libro.addPiece}>
-          {ORDER.map((k) => {
+          {/* once saved, a photo stays a photo and words stay words */}
+          {ORDER.filter((k) => !savedKind || (k === 'photo') === (savedKind === 'photo')).map((k) => {
             const Icon = KINDS[k].icon
             return <button key={k} type="button" className="inline-kind" aria-pressed={v.kind === k} aria-label={T.piece.kinds[k]} title={T.piece.kinds[k]} onClick={() => set({ kind: k })}><Icon size={15} /></button>
           })}
@@ -120,11 +137,12 @@ export default function InlinePiece({ value, fields = 'piece', isNew, onSave, on
           {v.kind === 'song' && isNew && !v.url && <SongPicker song={v.song || null} onPick={(song) => set({ song })} />}
           {!(v.kind === 'song' && v.song) && line('title', T.piece.title, { maxLength: 200 })}
           {v.kind !== 'video' && area('body', v.kind === 'song' ? T.music.dedication : T.piece.body, 20000)}
-          {(v.kind === 'video' || (v.kind === 'song' && !v.song)) && line('url', `${T.piece.url} (https://…)`, { inputMode: 'url' })}
+          {(v.kind === 'video' || (v.kind === 'song' && !v.song)) && line('url', `${T.piece.url} (https://…)`, { inputMode: 'url', 'aria-invalid': Boolean(problem), onBlur: () => v.url?.trim() && setProblem(linkProblem(v, fields)) })}
           {v.kind === 'quote' && line('source', T.piece.source, { maxLength: 200 })}
           <input type="date" className="inline-line" aria-label={T.piece.date} value={v.happenedOn || ''} onChange={(e) => set({ happenedOn: e.target.value })} />
         </>
       )}
+      {problem && <p className="inline-problem" role="alert">{problem}</p>}
       <div className="inline-bar">
         {bar?.({ flush })}
         {isNew && <button type="button" className="album-tool" aria-label={T.piece.cancel} title={T.piece.cancel} onClick={() => { dirty.current = false; clearTimeout(timer.current); onDone() }}><X size={17} /></button>}

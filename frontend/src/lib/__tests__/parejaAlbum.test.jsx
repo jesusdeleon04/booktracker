@@ -76,6 +76,21 @@ describe('El álbum de Eros', () => {
     expect(create).toHaveBeenCalledTimes(1)
   })
 
+  it('una canción sin enlace avisa junto al campo, no guarda y no cierra; un recuerdo no pide enlace', async () => {
+    vi.spyOn(parejaApi, 'sheets').mockResolvedValue(album([]))
+    const create = vi.spyOn(parejaApi, 'createObject').mockResolvedValue({ id: 30 })
+    draw()
+    fireEvent.click(await screen.findByRole('button', { name: 'Añadir una pieza' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Canción' }))
+    fireEvent.change(screen.getByLabelText('Tu dedicatoria'), { target: { value: 'para ti' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: A.done }))
+    expect(screen.getByRole('alert').textContent).toBe(A.needSong)
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Recuerdo' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('«Pegar al libro» envía la referencia, no una copia', async () => {
     vi.spyOn(parejaApi, 'sheets').mockResolvedValue(album([]))
     const paste = vi.spyOn(parejaApi, 'paste').mockResolvedValue({ id: 2 })
