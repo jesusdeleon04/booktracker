@@ -1,0 +1,85 @@
+/* La placa es una franja baja: la foto del libro trae su propio rótulo y no se tapa.
+   La Entrada: una mesa de madera a la luz de una lámpara, con cinco objetos fotografiados. */
+.pareja-root.is-night {
+  --bg: #0b1026;
+  --text: #f3ead6;
+  --text-2: #d8cdb2;
+  --text-3: #b3a98f;
+  --accent: #e8c56a;
+  --accent-ink: #1a1230;
+  --line: rgba(243, 234, 214, 0.16);
+  color-scheme: dark;
+  color: var(--text);
+  background: #0b1026;
+}
+.pareja-root.is-night .pareja-rail,
+.pareja-root.is-night .pareja-dock,
+.pareja-root.is-night .pareja-top { background: rgba(11, 14, 34, 0.94); border-color: rgba(243, 234, 214, 0.12); }
+.pareja-root.is-night .pareja-main { padding-top: 0; padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .pareja-root.is-night .pareja-main { padding-bottom: 0; } }
+.pareja-root.is-night .pareja-rail .badge,
+.pareja-root.is-night .pareja-dock .badge { font-size: 0; min-width: 9px; width: 9px; height: 9px; padding: 0; }
+
+.mesa {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  min-height: calc(100dvh - 52px - var(--dock)); padding: 22px 14px 28px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255, 190, 110, 0.22), transparent 60%),
+    repeating-linear-gradient(0.4deg, transparent 0 96px, rgba(0, 0, 0, 0.35) 96px 98px),
+    repeating-linear-gradient(-0.6deg, transparent 0 13px, rgba(0, 0, 0, 0.14) 13px 14px, transparent 14px 29px, rgba(255, 190, 120, 0.04) 29px 31px),
+    linear-gradient(#3b2416, #1c0f09);
+}
+@media (min-width: 768px) { .mesa { min-height: 100dvh; padding: 30px 32px; } }
+.mesa-title { text-align: center; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85); }
+.mesa-title h1 { font: 500 clamp(2rem, 5vw, 3.2rem)/1.05 var(--font-display); color: #f3ead6; }
+.mesa-title p { font: 500 13px/1.4 var(--font-sans); color: #d8cdb2; }
+.mesa-title .hand { font: 500 1.35rem/1.2 var(--font-hand); color: #f3d99a; }
+
+.tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; max-width: 58rem; }
+@media (min-width: 768px) { .tiles { gap: 24px; } }
+.tile {
+  position: relative; display: block; aspect-ratio: 1; width: calc(50% - 6px); padding: 5px; border-radius: 16px; text-decoration: none;
+  /* marco de nogal con filo de latón */
+  background: linear-gradient(145deg, #8a5a2e, #3d2412 40%, #5c381c 70%, #2a170b);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.35), 0 16px 28px -14px rgba(0, 0, 0, 0.9), 0 3px 8px rgba(0, 0, 0, 0.45);
+  transition: all 0.3s;
+}
+@media (min-width: 768px) { .tile { width: calc((100% - 48px) / 3); padding: 8px; } }
+/* en pantallas bajas las dos filas deben caber bajo el título */
+@media (min-width: 768px) and (max-height: 940px) { .tiles { max-width: calc((100dvh - 290px) * 1.5 + 24px); min-width: 36rem; } }
+.tile-window { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 11px; box-shadow: 0 0 0 1px #b8924e; }
+.tile-window img { display: block; width: 100%; height: 100%; object-fit: cover; transition: all 0.3s; }
+.tile-plate {
+  position: absolute; left: 8%; right: 8%; bottom: 6px; display: grid; justify-items: center; padding: 1px 4px 2px; border-radius: 5px; text-align: center;
+  background: linear-gradient(165deg, #e9cf8d, #b88f45 45%, #d9b76e 70%, #9a7332);
+  color: #2c1a07; box-shadow: inset 0 0 0 1px rgba(70, 45, 12, 0.55), inset 0 0 0 3px rgba(255, 236, 180, 0.3), 0 4px 10px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.55); transition: all 0.3s;
+}
+.tile-plate strong { font: 700 13px/1.15 var(--font-display); letter-spacing: 0.04em; }
+.tile-plate small { font: 600 10px/1.15 var(--font-display); }
+@media (min-width: 768px) {
+  .tile-plate { left: 12%; right: 12%; bottom: 10px; padding: 2px 10px 3px; }
+  .tile-plate strong { font-size: 16px; }
+  .tile-plate small { font-size: 11.5px; }
+}
+/* con cursor, la placa aparece al acercarse; sin él, está siempre a la vista */
+@media (hover: hover) and (min-width: 768px) {
+  .tile-plate { opacity: 0; transform: translateY(6px); }
+  .tile:hover .tile-plate, .tile:focus-visible .tile-plate { opacity: 1; transform: none; }
+}
+.tile:hover, .tile:focus-visible { box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.5), 0 20px 34px -14px rgba(0, 0, 0, 0.9), 0 0 34px rgba(245, 170, 60, 0.4); }
+.tile:hover img, .tile:focus-visible img { transform: scale(1.05); filter: brightness(1.1); }
+.pareja-root .tile:focus-visible { outline: 2px solid #e8c56a; outline-offset: 4px; }
+.tile-news { position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #c2452a; box-shadow: 0 0 0 2px #e8c56a, 0 0 10px rgba(245, 170, 60, 0.8); }
+.mesa-keep { align-self: flex-end; }
+
+/* el destello al abrir Nuestro Libro desde la mesa */
+.mesa-arrival { position: fixed; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at 50% 52%, #fff2cc, #e8c56a 30%, #3a2a3c 75%); animation: mesa-arrive 0.7s ease-out forwards; }
+@keyframes mesa-arrive { to { opacity: 0; visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile, .tile-window img, .tile-plate, .pareja-star .glyph { transition: none; }
+  .tile:hover img, .tile:focus-visible img { transform: none; }
+  .tile-plate { transform: none !important; }
+  .mesa-arrival { display: none; }
+}
