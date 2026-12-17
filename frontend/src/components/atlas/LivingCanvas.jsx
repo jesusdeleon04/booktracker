@@ -149,7 +149,7 @@ export default function LivingCanvas({ bookId, cards = [], layer = 'todo', onOpe
     if (!el) return undefined
     const wheel = (e) => {
       e.preventDefault()
-      zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, toScreen(e))
+      zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), toScreen(e))
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)

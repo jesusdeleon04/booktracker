@@ -7,3 +7,8 @@
 .atlas-expand.is-full .atlas-timeline-scroll > svg { min-height: calc(100vh - 220px); }
 .atlas-expand.is-full .atlas-causal-scroll { max-height: none; height: calc(100vh - 150px); }
 .atlas-expand.is-full .atlas-causal-map { min-width: 100%; }
+.atlas-expand-bar { gap: 6px; }
+.atlas-expand-zoom { display: none; gap: 6px; }
+.atlas-expand:has(.atlas-timeline-scroll, .atlas-causal-scroll) .atlas-expand-zoom { display: inline-flex; }
+.atlas-timeline-scroll { max-height: 80vh; overflow: auto; }
+.atlas-expand.is-full .atlas-timeline-scroll { max-height: calc(100vh - 190px); }
