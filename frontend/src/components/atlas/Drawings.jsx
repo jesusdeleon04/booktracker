@@ -309,6 +309,23 @@ export function Constellation({ graph, layer = 'todo', onOpen, onCreate, onAct, 
   )
 }
 
+/** A new event, written by the author, straight onto the line. */
+function NewEvent({ onNew }) {
+  return (
+    <form className="atlas-new-event" aria-label="Nuevo acontecimiento" onSubmit={(e) => {
+      e.preventDefault()
+      const form = e.currentTarget
+      const name = form.elements.namedItem('name').value.trim()
+      if (!name) return
+      form.reset()
+      onNew(name)
+    }}>
+      <input name="name" maxLength={200} placeholder="Lo que ocurre…" aria-label="Nuevo acontecimiento" />
+      <button type="submit" className="atlas-btn is-primary">+ Añadir acontecimiento</button>
+    </form>
+  )
+}
+
 const REL_LABEL = { antes: 'antes', simultaneo: 'a la vez', durante: 'durante', solapa: 'se solapa con', incomparable: 'sin orden con' }
 
 /**
@@ -317,22 +334,42 @@ const REL_LABEL = { antes: 'antes', simultaneo: 'a la vez', durante: 'durante', 
  * Contradictions in amber with their cycle explained; intentional loops as a ring. Dragging a milestone of the
  * story onto another proposes an order (the author picks the relation).
  */
-export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, onOpen }) {
-  const lay = useMemo(() => dualTimelineLayout(timeline, { width: W }), [timeline])
+export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, onOpen, onNew, storageKey }) {
+  const count = timeline?.narrative?.length || 0
+  const width = Math.max(W, count * 230)
+  const lay = useMemo(() => dualTimelineLayout(timeline, { width, rowHeight: 90 }), [timeline, width])
+  // where the author left each milestone of the story: the board is theirs to arrange
+  const [saved, setSaved] = useState(() => {
+    try {
+      return (storageKey && JSON.parse(localStorage.getItem(storageKey))) || {}
+    } catch {
+      return {}
+    }
+  })
+  const keepPlaces = (next) => {
+    setSaved(next)
+    try {
+      if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch {
+      /* the arrangement is a convenience of this browser */
+    }
+  }
+  const low = Math.max(0, ...Object.entries(saved).filter(([id]) => lay.story[id]).map(([, p]) => p.y)) // new ones land below what is arranged
+  const story = Object.fromEntries(Object.entries(lay.story).map(([id, p]) => [id, saved[id] || { x: p.x, y: low ? low + 80 + (p.y - 150) : p.y + 20 }]))
   const [mode, setMode] = useState('orden')
   const people = timeline?.lanes?.people || []
-  const byPerson = useMemo(() => personLanesLayout(timeline, lay.story), [timeline, lay])
+  const byPerson = useMemo(() => personLanesLayout(timeline, lay.story, { rowHeight: 70 }), [timeline, lay])
   const byLanes = mode === 'personaje' && people.length > 0
-  const height = byLanes ? Math.max(lay.height, byPerson.height) : lay.height
+  const height = byLanes ? Math.max(lay.height, byPerson.height) : Math.max(520, lay.height + 160, ...Object.values(story).map((p) => p.y + 60))
   const told = timeline?.narrative || []
-  const fit = Math.max(6, Math.floor((W - 80) / Math.max(1, told.length) / 6.6))
+  const fit = Math.max(6, Math.floor((width - 80) / Math.max(1, told.length) / 7.4))
   const [drag, setDrag] = useState(null)
   const [pending, setPending] = useState(null)
   const svg = useRef(null)
   const toLocal = (e) => {
     const r = svg.current?.getBoundingClientRect()
     if (!r?.width) return { x: e.clientX || 0, y: e.clientY || 0 }
-    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * height }
+    return { x: ((e.clientX - r.left) / r.width) * width, y: ((e.clientY - r.top) / r.height) * height }
   }
   const grab = (e, id, axis) => {
     e.target.releasePointerCapture?.(e.pointerId) // on touch, so that the drop reaches whatever is under the finger
@@ -348,9 +385,11 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
       if (drag.axis === 'historia') return setPending({ a: drag.id, b: over })
     }
     if (!drag.moved) return
-    const at = drag.axis === 'relato' ? lay.told : lay.story
+    const at = drag.axis === 'relato' ? lay.told : story
+    const end = toLocal(e)
+    if (drag.axis === 'historia' && !byLanes) keepPlaces({ ...story, [drag.id]: { x: Math.min(width - 90, Math.max(90, end.x)), y: Math.min(height - 30, Math.max(150, end.y)) } })
     const rest = Object.entries(at).map(([id, p]) => ({ id: Number(id), x: p.x })).filter((n) => n.id !== drag.id).sort((a, b) => a.x - b.x)
-    const x = toLocal(e).x
+    const x = end.x
     const k = rest.filter((n) => n.x <= x).length
     const own = at[drag.id]?.x
     if (k === rest.filter((n) => n.x <= own).length) return
@@ -368,12 +407,12 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
     const o = origins[id]
     const stroke = inConflict.has(Number(id)) ? '#d98f4a' : o === 'generated_unconfirmed' ? '#9b8cf0' : o === 'author_written' ? '#e0b25a' : 'rgba(236,232,220,.7)'
     const t = name(id)
-    const w = Math.max(70, Math.min(150, t.length * 7.5 + 24))
+    const w = Math.max(110, Math.min(200, t.length * 8.6 + 30))
     return (
       <g>
-        <rect x={p.x - w / 2} y={p.y - 15} width={w} height="30" rx="3" fill="rgba(6,6,11,.92)" stroke={stroke} strokeDasharray={o === 'generated_unconfirmed' ? '3 3' : undefined} />
+        <rect x={p.x - w / 2} y={p.y - 24} width={w} height="48" rx="6" fill="rgba(6,6,11,.92)" stroke={stroke} strokeDasharray={o === 'generated_unconfirmed' ? '3 3' : undefined} />
         <circle cx={p.x - w / 2 + 9} cy={p.y} r="3" className={`atlas-star ${cls}`} fill={stroke} />
-        <text x={p.x + 4} y={p.y + 4} textAnchor="middle" style={{ fontFamily: 'var(--display)', fontSize: 13.5, fill: 'var(--text)' }}>{t.length > 18 ? `${t.slice(0, 17)}…` : t}</text>
+        <text x={p.x + 4} y={p.y + 4} textAnchor="middle" style={{ fontFamily: 'var(--display)', fontSize: 16, fill: 'var(--text)' }}>{t.length > 21 ? `${t.slice(0, 20)}…` : t}</text>
       </g>
     )
   }
@@ -388,7 +427,8 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
             <li>Regla: cada {d.rule} es un hito propuesto (hasta {d.maxPerChapter} por capítulo).</li>
           </ul>
         )}
-        <p className="atlas-hint">Pulsa «Leer libro» o crea tu primer hito aquí abajo.</p>
+        <p className="atlas-hint">Pulsa «Leer libro» o crea tu primer acontecimiento.</p>
+        {onNew && <NewEvent onNew={onNew} />}
       </div>
     )
   }
@@ -416,8 +456,11 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
           </div>
         </div>
       )}
-      <p className="atlas-hint" style={{ marginTop: 0 }}>Desliza un hito para cambiar su sitio. Tócalo para abrir su ficha. Suéltalo encima de otro para unirlos.</p>
-      <svg ref={svg} viewBox={`0 0 ${W} ${height}`} className="atlas-drawing" role="img" aria-label={`Cronología: relato arriba, historia abajo${byLanes ? ', un carril por personaje' : ''}`}
+      {onNew && <NewEvent onNew={onNew} />}
+      <p className="atlas-hint" style={{ marginTop: 0 }}>Mueve cada acontecimiento a donde quieras: de izquierda a derecha es el orden del tiempo. Tócalo para abrir su ficha. Suéltalo encima de otro para unirlos.</p>
+      {Object.keys(saved).length > 0 && <button type="button" className="atlas-btn is-sm" onClick={() => keepPlaces({})}>Acomodar solo</button>}
+      <div className="atlas-timeline-scroll">
+      <svg ref={svg} viewBox={`0 0 ${width} ${height}`} style={{ minWidth: Math.max(640, count * 200) }} className="atlas-drawing" role="img" aria-label={`Cronología: relato arriba, historia abajo${byLanes ? ', un carril por personaje' : ''}`}
         onPointerMove={(e) => {
           if (!drag) return
           const p = toLocal(e)
@@ -427,15 +470,23 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
         <defs>
           <marker id="atlas-arrow-t" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ece8dc" /></marker>
         </defs>
-        <ellipse cx={W / 2} cy={lay.height / 2 + 20} rx={W * 0.42} ry={lay.height * 0.42} fill="none" stroke="rgba(236,232,220,.08)" />
-        <ellipse cx={W / 2} cy={lay.height / 2 + 20} rx={W * 0.27} ry={lay.height * 0.25} fill="none" stroke="rgba(236,232,220,.06)" strokeDasharray="2 6" />
+        <ellipse cx={width / 2} cy={height / 2 + 20} rx={width * 0.42} ry={height * 0.42} fill="none" stroke="rgba(236,232,220,.08)" />
+        <ellipse cx={width / 2} cy={height / 2 + 20} rx={width * 0.27} ry={height * 0.25} fill="none" stroke="rgba(236,232,220,.06)" strokeDasharray="2 6" />
         <text x="14" y="20" className="atlas-axis">RELATO · ORDEN EN EL LIBRO</text>
         <text x="14" y="110" className="atlas-axis">HISTORIA · ORDEN EN EL TIEMPO</text>
-        <line x1="30" x2={W - 30} y1={45} y2={45} className="atlas-baseline" />
-        {!byLanes && Object.entries(lay.told).map(([id, p]) => lay.story[id] && <line key={`j${id}`} x1={p.x} y1={p.y} x2={lay.story[id].x} y2={lay.story[id].y} className="atlas-join" />)}
-        {!byLanes && (timeline?.story?.hasse || []).map(([a, b]) => lay.story[a] && lay.story[b] && (
-          <line key={`${a}-${b}`} x1={lay.story[a].x + 40} y1={lay.story[a].y} x2={lay.story[b].x - 44} y2={lay.story[b].y} stroke="rgba(236,232,220,.6)" strokeWidth="1.2" markerEnd="url(#atlas-arrow-t)" />
-        ))}
+        <line x1="30" x2={width - 30} y1={45} y2={45} className="atlas-baseline" />
+        {!byLanes && Object.entries(lay.told).map(([id, p]) => story[id] && <line key={`j${id}`} x1={p.x} y1={p.y} x2={lifted(id, story[id], 'historia').x} y2={lifted(id, story[id], 'historia').y} className="atlas-join" />)}
+        {!byLanes && (timeline?.story?.hasse || []).map(([a, b]) => {
+          if (!story[a] || !story[b]) return null
+          const from = lifted(a, story[a], 'historia')
+          const to = lifted(b, story[b], 'historia')
+          // out of the side that faces the other one, or top/bottom when they are stacked
+          const stacked = Math.abs(to.x - from.x) < 190
+          const s = stacked ? Math.sign(to.y - from.y) || 1 : Math.sign(to.x - from.x) || 1
+          return (
+            <line key={`${a}-${b}`} x1={from.x + (stacked ? 0 : s * 90)} y1={from.y + (stacked ? s * 24 : 0)} x2={to.x - (stacked ? 0 : s * 94)} y2={to.y - (stacked ? s * 28 : 0)} stroke="rgba(236,232,220,.6)" strokeWidth="1.4" markerEnd="url(#atlas-arrow-t)" />
+          )
+        })}
         {told.map((m, i) => {
           if (!lay.told[m.id]) return null
           const p = lifted(m.id, lay.told[m.id], 'relato')
@@ -456,16 +507,17 @@ export function DualTimeline({ timeline, names, origins = {}, onCreate, onMove, 
           <>
             {byPerson.rows.map((r) => (
               <g key={`row${r.id}`}>
-                <line x1="30" x2={W - 30} y1={r.y} y2={r.y} stroke="rgba(236,232,220,.12)" strokeDasharray="2 6" />
+                <line x1="30" x2={width - 30} y1={r.y} y2={r.y} stroke="rgba(236,232,220,.12)" strokeDasharray="2 6" />
                 <text x="14" y={r.y - 18} className="atlas-axis">{r.name.toUpperCase()}</text>
               </g>
             ))}
             {byPerson.nodes.map((n) => storyCart(n.id, n, `p${n.key}`))}
           </>
         ) : (
-          Object.entries(lay.story).map(([id, p]) => storyCart(id, p, `s${id}`))
+          Object.entries(story).map(([id, p]) => storyCart(id, p, `s${id}`))
         )}
       </svg>
+      </div>
       {pending && (
         <form className="atlas-inbox-row" style={{ marginTop: 12 }} onSubmit={(e) => {
           e.preventDefault()

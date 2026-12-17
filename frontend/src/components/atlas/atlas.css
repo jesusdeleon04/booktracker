@@ -411,3 +411,7 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-cluster-item { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }
 .atlas-cluster-term { touch-action: none; cursor: grab; border: 1px solid rgba(224, 178, 90, 0.6); border-radius: 999px; padding: 6px 14px; background: rgba(16, 13, 30, 0.9); color: #ece8dc; font-family: var(--font-hand); font-size: 18px; }
 .atlas-cluster-terms input { width: 110px; border-radius: 999px; padding: 6px 12px; border: 1px dashed var(--line); background: transparent; color: inherit; }
+
+.atlas-timeline-scroll { overflow-x: auto; max-width: 100%; }
+.atlas-new-event { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.atlas-new-event input { flex: 1 1 220px; max-width: 420px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--amber); background: rgba(16, 13, 30, 0.7); color: inherit; }

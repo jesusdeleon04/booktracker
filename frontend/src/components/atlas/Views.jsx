@@ -130,6 +130,8 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
       <section>
         {toggle}
         <DualTimeline timeline={data} names={names} origins={Object.fromEntries(entities.map((e) => [e.id, e.origin]))} onCreate={async (body) => { await atlasApi.createOrder(bookId, body); load() }}
+          storageKey={`atlas-timeline-${bookId}`}
+          onNew={async (name) => { await atlasApi.createEntity(bookId, { name, kind: 'hito' }); load(); onChanged?.() }}
           onOpen={(id) => byId[id] && onOpen?.(byId[id])}
           onMove={async (axis, id, to) => {
             try {
