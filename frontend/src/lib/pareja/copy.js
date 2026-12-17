@@ -1,11 +1,11 @@
 // Nuestro Libro: fixed interface labels. Short on purpose — every word of the book itself is written by the couple.
-// `photo`: the real object that opens each space (public/tertulia, 900×900). `plate`: its brass plate.
+// `object`: the thing cut out of its photograph (public/tertulia/objetos). `plate`: what its brass plate says.
 export const SPACES = [
-  { key: 'entrada', to: '', label: 'La Entrada', photo: '/tertulia/entrada.webp', plate: ['Entrada', 'La puerta de casa'] },
-  { key: 'libro', to: 'libro', label: 'Nuestro Libro', photo: '/tertulia/libro.webp', plate: ['Nuestro Libro', 'Lo que guardamos juntos'] },
-  { key: 'carta', to: 'carta', label: 'La Carta Abierta', photo: '/tertulia/carta.webp', plate: ['Carta', 'Lo que nos escribimos'] },
-  { key: 'laboratorio', to: 'laboratorio', label: 'El Laboratorio de Citas', photo: '/tertulia/citas.webp', plate: ['Citas', 'Lo que imaginamos juntos'] },
-  { key: 'archivo', to: 'archivo', label: 'El Archivo', photo: '/tertulia/archivo.webp', plate: ['Archivo', 'Lo que conservamos siempre'] },
+  { key: 'entrada', to: '', label: 'La Entrada', object: '/tertulia/objetos/entrada.webp', plate: 'ENTRADA' },
+  { key: 'libro', to: 'libro', label: 'Nuestro Libro', object: '/tertulia/objetos/libro.webp', plate: 'NUESTRO LIBRO' },
+  { key: 'carta', to: 'carta', label: 'La Carta Abierta', object: '/tertulia/objetos/carta.webp', plate: 'CARTAS' },
+  { key: 'laboratorio', to: 'laboratorio', label: 'El Laboratorio de Citas', object: '/tertulia/objetos/citas.webp', plate: 'LAB DE CITAS' },
+  { key: 'archivo', to: 'archivo', label: 'El Archivo', object: '/tertulia/objetos/archivo.webp', plate: 'ARCHIVO' },
 ]
 
 export const SHORT = { entrada: 'Entrada', libro: 'Libro', carta: 'Carta', laboratorio: 'Citas', archivo: 'Archivo' }
