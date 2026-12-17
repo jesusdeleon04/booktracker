@@ -4,6 +4,7 @@ import { useAtlasRevision } from '../../lib/atlas/revision'
 import { EntityList } from './Cards'
 import { Constellation, DualTimeline, ResonancePanel, Resonances, ResonanceFilters } from './Drawings'
 import TimelineEditor from './TimelineEditor'
+import CardMap from './CardMap'
 import { GroupSelect, inGroup } from './Analysis'
 import { useAtlasConfig } from './Editing'
 import { OriginTag, inLayer } from './Origin'
@@ -104,9 +105,14 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
       <section>
         {toggle}
         <InDrawer><GroupSelect cfg={cfg} value={group} onChange={setGroup} /></InDrawer>
-        <Constellation graph={group ? { ...data, nodes: (data.nodes || []).filter((n) => inGroup(cfg, group, n.id)), edges: (data.edges || []).filter((x) => inGroup(cfg, group, x.source) && inGroup(cfg, group, x.target)) } : data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
+        <CardMap bookId={bookId} all={entities} cards={entities.filter((e) => e.kind === 'personaje' && (!group || inGroup(cfg, group, e.id)))} kind="personaje"
+          label="Tablero de relaciones" lineWord="Nombre del vínculo" layer={layer} onOpen={onOpen} onChanged={load} />
+        <details className="atlas-more atlas-quiet">
+          <summary>Ver la constelación y sus medidas</summary>
+          <Constellation graph={group ? { ...data, nodes: (data.nodes || []).filter((n) => inGroup(cfg, group, n.id)), edges: (data.edges || []).filter((x) => inGroup(cfg, group, x.source) && inGroup(cfg, group, x.target)) } : data} layer={layer} bookId={bookId} cards={entities} onOpen={(n) => byId[n.id] && onOpen?.(byId[n.id])} loadQuotes={quotesOf}
           onCreate={async (body) => { await atlasApi.createRelation(bookId, body); load() }}
           onAct={async (rel, action) => { await atlasApi.act(bookId, 'relations', rel.id, action); load() }} />
+        </details>
       </section>
     )
   }
