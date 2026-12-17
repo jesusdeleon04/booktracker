@@ -206,5 +206,6 @@ def user_poets():
             continue
         card = S.person_card(user, author, profile)
         card["poemCount"] = count
+        card["followers"] = S.follower_count(author_id)
         cards.append(card)
     return ok(cards)

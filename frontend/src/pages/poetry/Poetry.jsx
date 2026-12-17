@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { ArrowRight, BookHeart, BookOpen, Dices, Feather, MoonStar, RefreshCw, Search, Sparkles } from 'lucide-react'
 import DiscoveryFeed from '../../components/poetry/DiscoveryFeed'
 import PoemsForYou from '../../components/poetry/PoemsForYou'
+import ReaderPoets from '../../components/social/ReaderPoets'
 import StringLights from '../../components/ui/StringLights'
 import { SectionHead, Spinner } from '../../components/ui/Bits'
 import { JurisdictionSelect, PoetCard, PoemText, Portrait, RightsBadge, Skeleton, SourceErrors, useJurisdiction } from '../../components/poetry/PoetryBits'
@@ -265,6 +266,8 @@ export default function Poetry() {
           )}
         </div>
       </div>
+
+      <ReaderPoets />
 
       <PoemsForYou />
 
