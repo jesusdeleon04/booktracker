@@ -8,6 +8,7 @@ import { OPEN_MESSAGES, classifyOpenError } from '../../lib/atlas/status'
 import Sky from '../../components/atlas/Sky'
 import Cover from '../../components/atlas/Cover'
 import { EntityCard, EntityList } from '../../components/atlas/Cards'
+import CardMap from '../../components/atlas/CardMap'
 import NewCard from '../../components/atlas/NewCard'
 import { FindingsTray, OrphansTray } from '../../components/atlas/Trays'
 import { LayerFilter, inLayer } from '../../components/atlas/Origin'
@@ -253,7 +254,18 @@ export default function Atlas() {
                   {shown.some((e) => e.origin === 'generated_unconfirmed') && (
                     <p className="atlas-hint">Cada propuesta dice por qué se hizo, con qué método y dónde aparece. Confírmala, cambia su tipo o descártala: lo descartado no vuelve.</p>
                   )}
-                  <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                  {cat?.key === "lugares" || cat?.key === "simbolos" ? (
+                    <>
+                      <CardMap key={cat.key} bookId={bookId} cards={shown} all={entities} kind={cat.kinds[0]} label={cat.key === "lugares" ? "Mapa de lugares" : "Tablero de símbolos"}
+                        lineWord={cat.key === "lugares" ? "Camino o relación" : "Qué los une"} onOpen={openCard} onChanged={load} />
+                      <details className="atlas-more atlas-quiet">
+                        <summary>Ver como tarjetas</summary>
+                        <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                      </details>
+                    </>
+                  ) : (
+                    <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                  )}
                 </div>
               </section>
             )}
