@@ -95,7 +95,7 @@ export default function Why({ bookId, cards = [], onOpen }) {
             atlasApi.whyLoop(bookId, loop, group).then(() => { setMsg(group ? `Marcado como bucle «${group}»: ya no es un aviso.` : 'Ya no es un bucle.'); setLoop([]) })
               .catch((e) => setMsg(e?.message || 'No se pudo.'))
           }}>
-            <label>Bucle a propósito <input name="grupo" maxLength={40} placeholder="nombre del bucle (vacío: quitar)" /></label>
+            <label>Bucle a propósito <input autoComplete="off" name="grupo" maxLength={40} placeholder="nombre del bucle (vacío: quitar)" /></label>
             <button type="submit" className="atlas-btn is-sm">Marcar los elegidos</button>
           </form>
         </>

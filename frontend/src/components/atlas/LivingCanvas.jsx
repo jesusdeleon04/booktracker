@@ -309,13 +309,13 @@ export default function LivingCanvas({ bookId, cards = [], layer = 'todo', onOpe
       <form className="atlas-new-event" aria-label="Nueva ficha en el lienzo" onSubmit={(e) => {
         e.preventDefault()
         const form = e.currentTarget
-        const n = form.elements.namedItem('name').value.trim()
+        const n = form.elements.namedItem('titulo').value.trim()
         const kind = form.elements.namedItem('kind').value
         if (!n) return
         form.reset()
         run(() => atlasApi.createEntity(bookId, { name: n, kind }), `«${n}» ya está en el lienzo.`)
       }}>
-        <input name="name" maxLength={200} placeholder="Nueva en el lienzo…" aria-label="Nombre para poner en el lienzo" />
+        <input autoComplete="off" name="titulo" maxLength={200} placeholder="Nueva en el lienzo…" aria-label="Nombre para poner en el lienzo" />
         <AtlasSelect name="kind" aria-label="Forma en el lienzo" defaultValue="personaje">
           {Object.keys(SHAPES).filter((k) => k !== 'sin_asignar').map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
         </AtlasSelect>
@@ -427,7 +427,7 @@ export default function LivingCanvas({ bookId, cards = [], layer = 'todo', onOpe
                 keepViews([...views.filter((v) => v.name !== label), { name: label, placed: all, hidden, offKinds, offOrigins, onlyGroup, view }])
                 setMsg(`Vista «${label}» guardada.`)
               }}>
-                <input type="text" name="view" maxLength={40} placeholder="Guardar esta vista como… (Intro)" aria-label="Guardar vista" />
+                <input autoComplete="off" type="text" name="view" maxLength={40} placeholder="Guardar esta vista como… (Intro)" aria-label="Guardar vista" />
               </form>
               <button type="button" onClick={exportAll}>Exportar respaldo</button>
               <label className="atlas-eyebrow">Recuperar disposición <input type="file" accept="application/json" onChange={(e) => e.target.files[0] && restore(e.target.files[0])} /></label>
@@ -497,7 +497,7 @@ export default function LivingCanvas({ bookId, cards = [], layer = 'todo', onOpe
               form.reset()
               saveGroups([...(cfg.groups || []), { label, type: 'fichas', members: [card.id] }], `Constelación «${label}» creada.`)
             }}>
-              <input name="group" maxLength={40} placeholder="Nueva constelación y pulsa Intro" aria-label="Nueva constelación" />
+              <input autoComplete="off" name="group" maxLength={40} placeholder="Nueva constelación y pulsa Intro" aria-label="Nueva constelación" />
             </form>
             {quotes.length > 0 && <span className="atlas-eyebrow">En tu texto</span>}
             {quotes.slice(0, 4).map((q, i) => (
@@ -539,7 +539,7 @@ export default function LivingCanvas({ bookId, cards = [], layer = 'todo', onOpe
                 await atlasApi.tagRelation(bookId, rel.id, type.key)
               }, `Ahora los une «${label}».`)
             }}>
-              <input name="invent" maxLength={40} placeholder="…o inventa el tuyo y pulsa Intro" aria-label="Inventar tipo de vínculo" />
+              <input autoComplete="off" name="invent" maxLength={40} placeholder="…o inventa el tuyo y pulsa Intro" aria-label="Inventar tipo de vínculo" />
             </form>
             <div className="row">
               <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.updateRelation(bookId, rel.id, { directed: !rel.directed }), 'Flecha cambiada.')}>{rel.directed ? 'Sin flecha' : 'Con flecha'}</button>

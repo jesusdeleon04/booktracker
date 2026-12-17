@@ -102,7 +102,7 @@ ${value}` : marked })
       {r.alias?.length > 0 && <div className={ui.sec}>Otros nombres detectados</div>}
       {(r.alias || []).map((a) => (
         <Unit key={a.form} ui={ui} initial={a.form}
-          editor={(v, set) => <input className={ui.field} value={v} maxLength={200} onChange={(ev) => set(ev.target.value)} aria-label="Editar el otro nombre" />}
+          editor={(v, set) => <input autoComplete="off" className={ui.field} value={v} maxLength={200} onChange={(ev) => set(ev.target.value)} aria-label="Editar el otro nombre" />}
           onAccept={async (form) => { await atlasApi.addAlias(bookId, entity.id, String(form).trim()); return `«${String(form).trim()}» añadido como otro nombre.` }}>
           <p><b>{a.form}</b></p>
           <Quote q={a.quote} chapter={a.chapter} ui={ui} />

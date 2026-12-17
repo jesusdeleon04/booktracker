@@ -22,7 +22,7 @@ function TypeFields({ types, current }) {
       <AtlasSelect name="key" aria-label="Vínculo" defaultValue={current}>
         {types.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
       </AtlasSelect>
-      <label>O invéntalo <input name="nuevo" maxLength={40} placeholder="ahijada de fuego, deuda jurada…" /></label>
+      <label>O invéntalo <input autoComplete="off" name="nuevo" maxLength={40} placeholder="ahijada de fuego, deuda jurada…" /></label>
       <label className="atlas-check"><input type="checkbox" name="sentido" /> el inventado va en un solo sentido</label>
     </>
   )
@@ -112,7 +112,7 @@ export default function KinMap({ bookId, tree, cards = [], types = [], selected,
         }}>
           <b>«{name(tie.a)}» {tie.label} «{name(tie.b)}»</b>
           <TypeFields types={types} current={tie.key || 'progenitor'} />
-          <label>Nota <input name="note" defaultValue={tie.note || ''} maxLength={200} /></label>
+          <label>Nota <input autoComplete="off" name="note" defaultValue={tie.note || ''} maxLength={200} /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
           <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.updateRelation(bookId, tie.id, { sourceId: tie.b, targetId: tie.a }), 'Sentido invertido.')}>Invertir</button>
           {tie.origin === 'generated_unconfirmed' && <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.act(bookId, 'relations', tie.id, 'accept'), 'Vínculo confirmado.')}>Confirmar</button>}

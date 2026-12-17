@@ -174,8 +174,8 @@ export function FamilyForm({ start, draft = null, cards, groups = [], onSave, on
           )}
         </div>
       )}
-      <label>Término canónico <input name="canonical" required maxLength={60} value={form.canonical} onChange={set('canonical')} placeholder="luto" /></label>
-      <label>Nombre de la familia <input name="label" maxLength={60} value={form.label} onChange={set('label')} placeholder="como el término canónico" /></label>
+      <label>Término canónico <input autoComplete="off" name="canonical" required maxLength={60} value={form.canonical} onChange={set('canonical')} placeholder="luto" /></label>
+      <label>Nombre de la familia <input autoComplete="off" name="label" maxLength={60} value={form.label} onChange={set('label')} placeholder="como el término canónico" /></label>
       <label>Variantes (formas afines)<textarea name="variants" rows={2} value={form.variants} onChange={set('variants')} placeholder="enlutada, enlutar" /></label>
       <label>Campo semántico<textarea name="field" rows={2} value={form.field} onChange={set('field')} placeholder="duelo, lágrimas, velorio" /></label>
       <label>No confundir con<textarea name="exclude" rows={1} value={form.exclude} onChange={set('exclude')} placeholder="puerto" /></label>
@@ -189,7 +189,7 @@ export function FamilyForm({ start, draft = null, cards, groups = [], onSave, on
         ))}
         {cards.length === 0 && <small>Aún no hay fichas.</small>}
       </fieldset>
-      <label>Nota <input name="note" maxLength={500} value={form.note} onChange={set('note')} placeholder="por qué, para ti" /></label>
+      <label>Nota <input autoComplete="off" name="note" maxLength={500} value={form.note} onChange={set('note')} placeholder="por qué, para ti" /></label>
       <button type="submit" className="atlas-btn is-primary is-sm">Guardar familia</button>
       <button type="button" className="atlas-btn is-sm" onClick={onCancel}>Cancelar</button>
     </form>

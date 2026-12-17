@@ -72,10 +72,10 @@ export default function CardMap({ bookId, cards = [], all = [], kind, label, lin
       <form className="atlas-tl-form" aria-label={`Añadir a ${label}`} onSubmit={(e) => {
         e.preventDefault()
         const form = e.currentTarget
-        const n = form.elements.namedItem('name').value.trim()
+        const n = form.elements.namedItem('titulo').value.trim()
         if (n) run(async () => { await atlasApi.createEntity(bookId, { name: n, kind }); form.reset() }, `«${n}» ya está en el tablero.`)
       }}>
-        <label>Nuevo en el tablero <input name="name" maxLength={200} /></label>
+        <label>Nuevo en el tablero <input autoComplete="off" name="titulo" maxLength={200} /></label>
         <button type="submit" className="atlas-btn is-sm">Poner</button>
       </form>
       {ids.length > 0 && (
@@ -101,7 +101,7 @@ export default function CardMap({ bookId, cards = [], all = [], kind, label, lin
           run(() => atlasApi.updateRelation(bookId, rel.id, { label: text }), 'Línea guardada: ahora es tuya.')
         }}>
           <b>«{name(rel.sourceId)}» y «{name(rel.targetId)}»</b>
-          <label>{lineWord} <input name="label" defaultValue={rel.label || ''} maxLength={200} /></label>
+          <label>{lineWord} <input autoComplete="off" name="label" defaultValue={rel.label || ''} maxLength={200} /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
           <AtlasSelect aria-label="Tipo de línea" value={rel.type} onChange={(e) => run(() => atlasApi.updateRelation(bookId, rel.id, { type: e.target.value }), 'Tipo cambiado.')}>
             {values('relation_type').map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}

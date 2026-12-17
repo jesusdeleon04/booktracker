@@ -91,7 +91,7 @@ export function RelationForm({ bookId, cards = [], cfg, source = null, onDone })
         <AtlasSelect name="sign" defaultValue="0"><option value="1">a favor (+)</option><option value="0">neutro</option><option value="-1">en contra (−)</option></AtlasSelect>
       </label>
       <label className="atlas-check"><input type="checkbox" name="directed" /> con dirección (origen → destino)</label>
-      <label>Nota <input name="label" maxLength={200} placeholder="opcional: porque…, desde…" /></label>
+      <label>Nota <input autoComplete="off" name="label" maxLength={200} placeholder="opcional: porque…, desde…" /></label>
       <button type="submit" className="atlas-btn is-primary is-sm">Crear relación</button>
       {err && <p className="atlas-hint" role="alert">{err}</p>}
     </form>
@@ -119,7 +119,7 @@ export function RelationRow({ bookId, r, cfg, from, to, onDone }) {
         <label>Tipo <AtlasSelect name="type" defaultValue={current}>{typeOptions(cfg).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</AtlasSelect></label>
         <label>Signo <AtlasSelect name="sign" defaultValue={String(r.sign)}><option value="1">+</option><option value="0">neutro</option><option value="-1">−</option></AtlasSelect></label>
         <label className="atlas-check"><input type="checkbox" name="directed" defaultChecked={r.directed} /> con dirección</label>
-        <label>Nota <input name="label" defaultValue={r.label || ''} maxLength={200} /></label>
+        <label>Nota <input autoComplete="off" name="label" defaultValue={r.label || ''} maxLength={200} /></label>
         <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
         <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(false)}>Cancelar</button>
       </form>

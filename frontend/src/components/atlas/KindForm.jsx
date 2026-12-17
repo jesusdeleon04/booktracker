@@ -36,7 +36,7 @@ export default function KindForm({ kind, values = {}, onChange, onCommit, cards 
     } else {
       control = (
         <label htmlFor={id}>{f.label}
-          <input id={id} className={cls} type={f.number ? 'number' : 'text'} step={f.number ? '0.1' : undefined} maxLength={300} value={val(f)} placeholder={f.hint}
+          <input autoComplete="off" id={id} className={cls} type={f.number ? 'number' : 'text'} step={f.number ? '0.1' : undefined} maxLength={300} value={val(f)} placeholder={f.hint}
             onChange={(e) => onChange?.(f.key, e.target.value)} onBlur={(e) => onCommit?.(f, e.target.value.trim())} />
         </label>
       )

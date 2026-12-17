@@ -74,7 +74,7 @@ function TypeList({ title, items, base, baseLabels, onSave, withDirection }) {
       {rows.length === 0 && <p className="atlas-hint">Aún no tienes tipos propios aquí.</p>}
       {rows.map((t, i) => (
         <div key={t.key || `n${i}`} className="atlas-tl-form">
-          <label>Nombre <input value={t.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del tipo ${i + 1}`} /></label>
+          <label>Nombre <input autoComplete="off" value={t.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del tipo ${i + 1}`} /></label>
           <label>Se apoya en
             <AtlasSelect value={t.base} onChange={(e) => set(i, { base: e.target.value })} aria-label={`Tipo base de ${t.label || 'el tipo nuevo'}`}>
               {base.map((b) => <option key={b} value={b}>{baseLabels[b] || b}</option>)}
@@ -139,7 +139,7 @@ function GroupsEditor({ bookId, cfg, onSaved }) {
           <fieldset key={g.key || `n${i}`} className="atlas-group-edit">
             <legend className="atlas-sr">Grupo {i + 1}</legend>
             <div className="atlas-tl-form">
-              <label>Nombre <input value={g.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del grupo ${i + 1}`} /></label>
+              <label>Nombre <input autoComplete="off" value={g.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} aria-label={`Nombre del grupo ${i + 1}`} /></label>
               <label>De
                 <AtlasSelect value={g.type} onChange={(e) => set(i, { type: e.target.value, members: [] })} aria-label={`Tipo del grupo ${i + 1}`}>
                   <option value="fichas">fichas</option><option value="escritos">escritos</option>

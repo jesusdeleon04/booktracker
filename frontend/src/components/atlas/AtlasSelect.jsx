@@ -167,7 +167,7 @@ export default function AtlasSelect({ children, className = '', footer = null, o
               <button type="button" className="atlas-pop-x" aria-label="Cerrar la lista" onClick={() => close()}>×</button>
             </div>
             {searchable && (
-              <input type="search" className="atlas-pop-search" value={query} placeholder="Buscar…" aria-label={`Buscar en ${label || 'la lista'}`}
+              <input autoComplete="off" type="search" className="atlas-pop-search" value={query} placeholder="Buscar…" aria-label={`Buscar en ${label || 'la lista'}`}
                 onChange={(e) => { setQuery(e.target.value); setActive(-1) }} />
             )}
             {groups.length > 1 && items.length > 8 && (

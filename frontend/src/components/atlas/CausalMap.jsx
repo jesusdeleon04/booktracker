@@ -94,7 +94,7 @@ export default function CausalMap({ bookId, cards = [], selected, onSelect, onOp
           run(() => atlasApi.updateRelation(bookId, rel.id, { label }), 'Nota guardada: ahora es tuya.')
         }}>
           <b>«{byId[rel.sourceId]?.name}» → «{byId[rel.targetId]?.name}»</b>
-          <label>Por qué <input name="label" defaultValue={rel.label || ''} maxLength={200} placeholder="tu nota" /></label>
+          <label>Por qué <input autoComplete="off" name="label" defaultValue={rel.label || ''} maxLength={200} placeholder="tu nota" /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
           <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.updateRelation(bookId, rel.id, { sourceId: rel.targetId, targetId: rel.sourceId }), 'Sentido invertido.')}>Invertir</button>
           {rel.origin === 'generated_unconfirmed' && <button type="button" className="atlas-btn is-sm" onClick={() => run(() => atlasApi.act(bookId, 'relations', rel.id, 'accept'), 'Causa confirmada.')}>Confirmar</button>}

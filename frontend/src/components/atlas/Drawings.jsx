@@ -315,12 +315,12 @@ function NewEvent({ onNew }) {
     <form className="atlas-new-event" aria-label="Nuevo acontecimiento" onSubmit={(e) => {
       e.preventDefault()
       const form = e.currentTarget
-      const name = form.elements.namedItem('name').value.trim()
+      const name = form.elements.namedItem('titulo').value.trim()
       if (!name) return
       form.reset()
       onNew(name)
     }}>
-      <input name="name" maxLength={200} placeholder="Lo que ocurre…" aria-label="Nuevo acontecimiento" />
+      <input autoComplete="off" name="titulo" maxLength={200} placeholder="Lo que ocurre…" aria-label="Nuevo acontecimiento" />
       <button type="submit" className="atlas-btn is-primary">+ Añadir acontecimiento</button>
     </form>
   )

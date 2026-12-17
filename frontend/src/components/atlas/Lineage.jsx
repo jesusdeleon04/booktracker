@@ -162,7 +162,7 @@ export default function Lineage({ bookId, cards = [], phone = false, onOpen }) {
           <CardSelect cards={cards} kinds={contextKinds('linaje')} name="a" label="Persona" defaultValue={people[0].id} />
           <AtlasSelect name="key" aria-label="Es…" defaultValue="progenitor">{kinTypes.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</AtlasSelect>
           <CardSelect cards={cards} kinds={contextKinds('linaje')} name="b" label="De quién" defaultValue={people[1].id} />
-          <label>Nota <input name="note" maxLength={200} placeholder="opcional" /></label>
+          <label>Nota <input autoComplete="off" name="note" maxLength={200} placeholder="opcional" /></label>
           <button type="submit" className="atlas-btn is-primary is-sm">Añadir parentesco</button>
         </form>
       )}

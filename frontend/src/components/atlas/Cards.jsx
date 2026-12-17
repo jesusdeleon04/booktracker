@@ -188,7 +188,7 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
             )}
           </div>
           <form onSubmit={async (ev) => { ev.preventDefault(); if (name.trim() && name.trim() !== e.name) done(await atlasApi.updateEntity(bookId, e.id, { name: name.trim() }), 'Nombre guardado: ahora es tuyo.') }}>
-            <input className="atlas-name atlas-name-edit" value={name} onChange={(ev) => setName(ev.target.value)} aria-label="Nombre de la ficha" maxLength={200}
+            <input autoComplete="off" className="atlas-name atlas-name-edit" value={name} onChange={(ev) => setName(ev.target.value)} aria-label="Nombre de la ficha" maxLength={200}
               onBlur={async () => name.trim() && name.trim() !== e.name && done(await atlasApi.updateEntity(bookId, e.id, { name: name.trim() }), 'Nombre guardado: ahora es tuyo.')} />
           </form>
           {e.origin === 'generated_unconfirmed' && (
@@ -222,7 +222,7 @@ export function EntityCard({ bookId, entity, names = {}, cards = [], onChanged, 
             </div>
           ))}
           <form className="atlas-inbox-row" style={{ marginTop: 8 }} onSubmit={addAlias}>
-            <input value={alias} onChange={(ev) => setAlias(ev.target.value)} placeholder="Otro nombre o apodo" aria-label="Añadir otro nombre" maxLength={200} />
+            <input autoComplete="off" value={alias} onChange={(ev) => setAlias(ev.target.value)} placeholder="Otro nombre o apodo" aria-label="Añadir otro nombre" maxLength={200} />
             <button type="submit" className="atlas-btn" disabled={!alias.trim()}>Añadir</button>
           </form>
           <div className="atlas-sec">Relaciones</div>

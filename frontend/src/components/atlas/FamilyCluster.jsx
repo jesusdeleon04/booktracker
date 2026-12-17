@@ -57,7 +57,7 @@ export default function FamilyCluster({ family, onChange }) {
               form.reset()
               onChange(moveTerm(family, term, null, ring))
             }}>
-              <input name="term" maxLength={60} placeholder="+ palabra" aria-label={`Palabra nueva en ${title.toLowerCase()} de ${family.label}`} />
+              <input autoComplete="off" name="term" maxLength={60} placeholder="+ palabra" aria-label={`Palabra nueva en ${title.toLowerCase()} de ${family.label}`} />
             </form>
           </div>
         </div>

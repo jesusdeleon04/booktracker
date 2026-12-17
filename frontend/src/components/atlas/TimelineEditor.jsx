@@ -95,10 +95,10 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                   else delete attrs.fecha
                   if (relato) attrs.relato = Number(relato)
                   else delete attrs.relato
-                  run(() => atlasApi.updateEntity(bookId, m.id, { name: field(f, 'name') || e.name, attrs }), 'Hito guardado: ahora es tuyo.')
+                  run(() => atlasApi.updateEntity(bookId, m.id, { name: field(f, 'titulo') || e.name, attrs }), 'Hito guardado: ahora es tuyo.')
                 }}>
-                  <label>Nombre <input name="name" defaultValue={e.name} maxLength={200} /></label>
-                  <label>Fecha <input name="fecha" defaultValue={e.attrs?.fecha || ''} placeholder="AAAA, AAAA-MM o AAAA-MM-DD" maxLength={10} /></label>
+                  <label>Nombre <input autoComplete="off" name="titulo" defaultValue={e.name} maxLength={200} /></label>
+                  <label>Fecha <input autoComplete="off" name="fecha" defaultValue={e.attrs?.fecha || ''} placeholder="AAAA, AAAA-MM o AAAA-MM-DD" maxLength={10} /></label>
                   <label>Posición en el relato <input name="relato" type="number" step="0.1" defaultValue={e.attrs?.relato ?? ''} placeholder="automática" /></label>
                   <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
                   <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(null)}>Cancelar</button>
@@ -138,15 +138,15 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       <form className="atlas-tl-form" aria-label="Nuevo hito" onSubmit={(ev) => {
         ev.preventDefault()
         const f = ev.currentTarget
-        const n = field(f, 'name')
+        const n = field(f, 'titulo')
         if (!n) return
         const fecha = field(f, 'fecha')
         atlasApi.createEntity(bookId, { name: n, kind: 'hito', attrs: fecha ? { fecha } : {} })
           .then((saved) => { setMsg(scanSummary(n, saved?.scan)); f.reset(); onChanged?.() })
           .catch((err) => setMsg(err?.message || 'No se pudo.'))
       }}>
-        <label>Nuevo hito <input name="name" placeholder="Lo que ocurre" maxLength={200} /></label>
-        <label>Fecha <input name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
+        <label>Nuevo hito <input autoComplete="off" name="titulo" placeholder="Lo que ocurre" maxLength={200} /></label>
+        <label>Fecha <input autoComplete="off" name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
         <button type="submit" className="atlas-btn is-sm">Añadir hito</button>
       </form>
 
@@ -272,7 +272,7 @@ export function OrderControl({ told, name, preset = null, editing = null, onPlac
         <>
           <label>Días, mínimo <input name="min" type="number" min="0" defaultValue={lo ?? ''} /></label>
           <label>máximo <input name="max" type="number" min="0" defaultValue={hi ?? ''} /></label>
-          <label>Ciclo <input name="ciclo" placeholder="opcional" maxLength={40} defaultValue={editing?.cycle_group || ''} /></label>
+          <label>Ciclo <input autoComplete="off" name="ciclo" placeholder="opcional" maxLength={40} defaultValue={editing?.cycle_group || ''} /></label>
         </>
       )}
       <button type="submit" className="atlas-btn is-primary is-sm">{editing ? 'Guardar orden' : where === 'relacion' ? 'Fijar orden' : 'Colocar'}</button>

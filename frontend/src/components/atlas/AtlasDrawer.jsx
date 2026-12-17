@@ -163,7 +163,7 @@ export default function AtlasDrawer({ bookId, writingId, onClose, onSelectRange,
                   atlasApi.entities(book).then((d) => setCards(d?.entities || [])).catch(() => {})
                 }} />
             )}
-            <input className="atlas-drawer-field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar una ficha…" aria-label="Buscar una ficha" />
+            <input autoComplete="off" className="atlas-drawer-field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar una ficha…" aria-label="Buscar una ficha" />
             <div className="atlas-drawer-cats" role="group" aria-label="Categoría">
               <button type="button" aria-pressed={!cat} onClick={() => setCat('')}>Todas</button>
               {CATEGORIES.filter((c) => c.kinds.length).map((c) => (
@@ -295,7 +295,7 @@ export function CodeStrip({ book, writingId, selection, code, onCode, cards = []
         <div className="atlas-code-form">
           {code !== 'cita' && (
             <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) create(code) }}>
-              <label>Nueva ficha <input className="atlas-drawer-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Nombre de la ficha nueva" /></label>
+              <label>Nueva ficha <input autoComplete="off" className="atlas-drawer-field" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} aria-label="Nombre de la ficha nueva" /></label>
               <KindForm kind={code} variant="drawer" values={extra} cards={cards} idPrefix="cs" onChange={(k, v) => setExtra((x) => ({ ...x, [k]: v }))} />
               <button type="submit" className="atlas-drawer-btn is-primary" disabled={busy || !name.trim()}>Crear y anclar</button>
               {code === 'simbolo' && (

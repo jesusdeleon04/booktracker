@@ -124,10 +124,10 @@ export function RuleForm({ rule, cards, onSave, onCancel }) {
           <CardSelect cards={cards} kinds={contextKinds('continuidad')} name="other" defaultValue={rule.other ?? cards[1]?.id} label="Otra ficha" />
         </span>
       )}
-      {kind === 'estado' && <label>Palabras <input name="words" defaultValue={(rule.words || []).join(', ')} placeholder="leer, leyó, leía" /></label>}
+      {kind === 'estado' && <label>Palabras <input autoComplete="off" name="words" defaultValue={(rule.words || []).join(', ')} placeholder="leer, leyó, leía" /></label>}
       <label>Desde el capítulo <input name="from" type="number" min="1" defaultValue={rule.from ?? ''} placeholder="el primero" /></label>
       <label>Hasta el capítulo <input name="to" type="number" min="1" defaultValue={rule.to ?? ''} placeholder="el último" /></label>
-      <label>Nota <input name="note" maxLength={500} defaultValue={rule.note || ''} placeholder="por qué, para ti" /></label>
+      <label>Nota <input autoComplete="off" name="note" maxLength={500} defaultValue={rule.note || ''} placeholder="por qué, para ti" /></label>
       <button type="submit" className="atlas-btn is-primary is-sm">Guardar regla</button>
       <button type="button" className="atlas-btn is-sm" onClick={onCancel}>Cancelar</button>
     </form>

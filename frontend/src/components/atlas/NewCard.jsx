@@ -43,7 +43,7 @@ export default function NewCard({ bookId, cards = [], kind: initial = 'personaje
         ))}
       </div>
       <label className="atlas-newcard-name">{kind === 'nota' ? 'Título de la nota' : 'Nombre'}
-        <input className={cls} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} aria-label="Nombre de la ficha nueva" autoFocus={!drawer} />
+        <input autoComplete="off" className={cls} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} aria-label="Nombre de la ficha nueva" autoFocus={!drawer} />
       </label>
       {hasFields && <KindForm kind={kind} values={values} cards={cards} variant={drawer ? 'drawer' : 'atlas'} idPrefix="nc" onChange={(k, v) => setValues((x) => ({ ...x, [k]: v }))} />}
       {!hasFields && kind === 'sin_asignar' && <p className="atlas-hint">Una ficha sin asignar solo lleva nombre: ya la clasificarás.</p>}
