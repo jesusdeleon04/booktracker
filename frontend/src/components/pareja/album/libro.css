@@ -98,3 +98,5 @@
   .eros-libro .album-spread:not(.is-single), .eros-libro .pareja-book:not(.is-single) { max-width: clamp(640px, (100dvh - 250px) * 1.5, 940px); }
   .eros-libro .album-spread.is-single, .eros-libro .pareja-book.is-single { grid-template-columns: minmax(0, clamp(340px, (100dvh - 250px) * 0.75, 470px)); }
 }
+.inline-line, .inline-area { color-scheme: light; }
+.inline-line::placeholder, .inline-area::placeholder { color: #6d5841; opacity: 1; }
