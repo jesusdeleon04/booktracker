@@ -8,6 +8,9 @@ function zoomBoard(box, factor, at) {
   const svg = box?.querySelector('svg')
   const before = svg?.getBoundingClientRect()
   if (!before?.width) return
+  // the frame keeps its size: only what is drawn inside it grows or shrinks
+  box.style.height ||= `${box.getBoundingClientRect().height}px`
+  svg.dataset.style ??= svg.style.cssText // to give it back as React drew it
   svg.dataset.base ||= before.width
   const base = Number(svg.dataset.base)
   const k = Math.min(3, Math.max(0.3, (before.width / base) * factor))
@@ -36,6 +39,16 @@ export default function Expandable({ label, children }) {
     }
     el.addEventListener('wheel', wheel, { passive: false })
     return () => el.removeEventListener('wheel', wheel)
+  }, [full])
+  // entering or leaving full view gives the frame a new size, so the drawing starts again at its own scale
+  useEffect(() => {
+    root.current.querySelectorAll(BOARDS).forEach((box) => {
+      box.style.height = ''
+      const svg = box.querySelector('svg')
+      if (!svg?.dataset.base) return
+      delete svg.dataset.base
+      svg.style.cssText = svg.dataset.style
+    })
   }, [full])
   useEffect(() => {
     if (!full) return undefined

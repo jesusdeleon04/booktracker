@@ -12,3 +12,6 @@
 .atlas-expand:has(.atlas-timeline-scroll, .atlas-causal-scroll) .atlas-expand-zoom { display: inline-flex; }
 .atlas-timeline-scroll { max-height: 80vh; overflow: auto; }
 .atlas-expand.is-full .atlas-timeline-scroll { max-height: calc(100vh - 190px); }
+/* the frame belongs to the box, not to the drawing, so zooming never moves it */
+.atlas-timeline-scroll { border: 1px solid var(--line); background: radial-gradient(circle at 50% 45%, rgba(70, 55, 130, 0.28), rgba(6, 6, 11, 0.15) 70%); }
+.atlas-timeline-scroll > svg.atlas-drawing { border: 0; background: none; }
