@@ -14,10 +14,10 @@ import { useStore } from '../../store/useStore'
 
 const FILTERS = ['all', 'photo', 'song', 'video', 'memory', 'quote', 'milestone']
 
-const CHEST = { src: '/eros/cofre.webp', width: 734, height: 500 }
-const SLOTS = [[6, 10, -2], [24, 9, 2], [42, 9, -1], [60, 8, 2], [8, 29, 2], [26, 28, -2], [44, 28, 1], [62, 27, -2]]
+const CHEST = { src: '/eros/archivo-escena.webp', width: 1261, height: 643 }
+const SLOTS = [[21.5, 33, -2], [32.5, 32.5, 2], [43.5, 32, -1], [54.5, 31.5, 2], [22, 45, 2], [33, 44.5, -2], [44, 44, 1], [55, 43.5, -2]]
 /** The compartments of the chest, as [left, top, width, height] in % of the picture: touching one keeps only that kind. */
-const HOLES = { photo: [7, 48, 25, 30], song: [29, 45, 18, 15], video: [33, 59, 21, 17], memory: [46, 41, 19, 15], quote: [55, 56, 21, 14], milestone: [63, 37, 23, 14] }
+const HOLES = { photo: [23, 59, 15, 24], song: [37, 57, 9.5, 12], video: [40, 70, 11.5, 10], memory: [47, 52, 11, 13], quote: [52, 64, 11, 10], milestone: [59, 51, 12, 13] }
 
 function Card({ obj, onOpen }) {
   const src = usePhoto(obj.photoUrl)

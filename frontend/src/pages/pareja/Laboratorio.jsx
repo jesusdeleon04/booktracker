@@ -11,8 +11,8 @@ import { useStore } from '../../store/useStore'
 import { usePareja } from '../../store/usePareja'
 
 const ORDER = ['idea', 'proposed', 'planned', 'done']
-const SLOTS = [[9, 16, -3], [29, 13, 2], [49, 17, -1], [70, 14, 3], [11, 55, 2], [31, 58, -2], [51, 54, 1], [71, 57, -3]]
-const TABLE = { src: '/eros/mesa-citas.webp', width: 1070, height: 376 }
+const SLOTS = [[22, 55, -3], [36.5, 53, 2], [51, 56, -1], [65.5, 54, 3], [23, 76, 2], [37.5, 78, -2], [52, 75, 1], [66.5, 77, -3]]
+const TABLE = { src: '/eros/citas-escena.webp', width: 1252, height: 644 }
 
 /** El Laboratorio de Citas: a board that starts empty. Ideas, proposals, dates to live, dates lived. */
 export default function Laboratorio({ data }) {
