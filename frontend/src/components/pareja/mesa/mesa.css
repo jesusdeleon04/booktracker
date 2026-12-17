@@ -154,3 +154,4 @@
 
 /* sin cursor los rótulos están siempre a la vista: los objetos quedan por encima del velo para que se lean */
 @media (hover: none), (max-width: 767px) { .thing, .thing[data-k='libro'], .thing[data-k='lampara'] { z-index: 7; } }
+@media (max-width: 767px) { .thing[data-k='libro'] { z-index: 8; } .thing[data-k='codigo'] { z-index: 7; } .thing[data-k='codigo'] { --y: 84%; } }
