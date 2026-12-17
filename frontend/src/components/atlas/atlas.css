@@ -391,8 +391,8 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-causal-scroll { overflow: auto; max-width: 100%; max-height: 70vh; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
 .atlas-causal-map { display: block; touch-action: none; }
 .atlas-causal-node { cursor: grab; }
-.atlas-causal-node rect { fill: rgba(16, 13, 30, 0.95); stroke: rgba(224, 178, 90, 0.75); }
-.atlas-causal-node.is-on rect { stroke: #ece8dc; stroke-width: 2.5; }
+.atlas-causal-node .shape { fill: rgba(16, 13, 30, 0.95); stroke: rgba(224, 178, 90, 0.75); }
+.atlas-causal-node.is-on .shape { stroke: #ece8dc; stroke-width: 2.5; }
 .atlas-causal-node text { fill: #ece8dc; font-family: var(--display); font-size: 14px; pointer-events: none; }
 .atlas-causal-dot { fill: #e0b25a; cursor: crosshair; }
 .atlas-causal-edge { cursor: pointer; }
@@ -415,3 +415,14 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-timeline-scroll { overflow-x: auto; max-width: 100%; }
 .atlas-new-event { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .atlas-new-event input { flex: 1 1 220px; max-width: 420px; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--amber); background: rgba(16, 13, 30, 0.7); color: inherit; }
+.atlas-map-names { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+.atlas-map-causa .atlas-causal-node .shape { fill: rgba(48, 30, 12, 0.96); stroke: #e0a04a; }
+.atlas-map-causa { background: repeating-linear-gradient(90deg, transparent 0 119px, rgba(224, 160, 74, 0.09) 119px 120px); }
+.atlas-map-linaje .atlas-causal-node .shape { fill: rgba(44, 20, 34, 0.96); stroke: #d99ab0; }
+.atlas-map-linaje { background: repeating-linear-gradient(180deg, transparent 0 109px, rgba(217, 154, 176, 0.1) 109px 110px); }
+.atlas-map-linaje .atlas-causal-edge .line { stroke: #d99ab0; stroke-width: 2.2; }
+.atlas-map-lugar .atlas-causal-node .shape { fill: rgba(14, 40, 38, 0.96); stroke: #6fb59a; }
+.atlas-map-lugar { background: radial-gradient(circle, rgba(111, 181, 154, 0.16) 1px, transparent 1.6px) 0 0 / 28px 28px; }
+.atlas-map-lugar .atlas-causal-edge .line { stroke: #9fd0bd; stroke-dasharray: 9 6; }
+.atlas-map-simbolo .atlas-causal-node .shape { fill: rgba(48, 16, 24, 0.96); stroke: #e08a7a; }
+.atlas-map-simbolo { background: repeating-radial-gradient(circle at 50% 50%, transparent 0 89px, rgba(224, 138, 122, 0.1) 89px 90px); }

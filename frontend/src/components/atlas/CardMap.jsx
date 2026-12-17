@@ -79,7 +79,7 @@ export default function CardMap({ bookId, cards = [], all = [], kind, label, lin
         <button type="submit" className="atlas-btn is-sm">Poner</button>
       </form>
       {ids.length > 0 && (
-        <LinkMap label={label} storageKey={`atlas-board-${kind}-${bookId}`} ids={ids} nameOf={name} auto={auto} linking={linking}
+        <LinkMap variant={kind} onOpen={(i) => onOpen?.(byId[i])} label={label} storageKey={`atlas-board-${kind}-${bookId}`} ids={ids} nameOf={name} auto={auto} linking={linking}
           edges={shownRels.map((r) => ({ id: r.id, a: r.sourceId, b: r.targetId, label: r.label, arrow: r.directed, pending: r.origin === 'generated_unconfirmed', title: `Línea: ${name(r.sourceId)} y ${name(r.targetId)}` }))}
           selected={sel} edge={edge} onEdge={setEdge} onSelect={(i) => { setEdge(null); setSel(sel === i ? null : i) }}
           onConnect={(a, b) => { setLinking(null); run(() => atlasApi.createRelation(bookId, { sourceId: a, targetId: b, type: 'coaparece' }), 'Unidos. Toca la línea para darle nombre.') }} />

@@ -5,3 +5,5 @@
 .atlas-frame > *:has(.atlas-expand.is-full) { z-index: 30; }
 .atlas-expand.is-full .atlas-living-svg { height: calc(100vh - 170px); min-height: 320px; }
 .atlas-expand.is-full .atlas-timeline-scroll > svg { min-height: calc(100vh - 220px); }
+.atlas-expand.is-full .atlas-causal-scroll { max-height: none; height: calc(100vh - 150px); }
+.atlas-expand.is-full .atlas-causal-map { min-width: 100%; }

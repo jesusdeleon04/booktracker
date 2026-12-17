@@ -76,7 +76,7 @@ export default function CausalMap({ bookId, cards = [], selected, onSelect, onOp
       <CardSelect cards={cards.filter((c) => !ids.includes(c.id))} kinds={contextKinds('porque')} value="" onChange={(v) => v && setAdded((a) => [...a, Number(v)])} label="Añadir al mapa" placeholder="añadir una ficha…" />
       {ids.length === 0 && <p className="atlas-empty">El mapa está en blanco: añade una ficha o un hito.</p>}
       {ids.length > 0 && (
-        <LinkMap label="Mapa de causas" storageKey={`atlas-map-${bookId}`} ids={ids} nameOf={(i) => byId[i].name} auto={auto} linking={linking}
+        <LinkMap variant="causa" onOpen={(i) => onOpen?.(byId[i])} label="Mapa de causas" storageKey={`atlas-map-${bookId}`} ids={ids} nameOf={(i) => byId[i].name} auto={auto} linking={linking}
           edges={rels.filter((r) => byId[r.sourceId] && byId[r.targetId]).map((r) => ({ id: r.id, a: r.sourceId, b: r.targetId, arrow: true, pending: r.origin === 'generated_unconfirmed', title: `Causa: ${byId[r.sourceId].name} lleva a ${byId[r.targetId].name}` }))}
           selected={sel} edge={edge} onEdge={setEdge} onConnect={connect} onSelect={(i) => { setEdge(null); onSelect?.(String(i)) }} />
       )}

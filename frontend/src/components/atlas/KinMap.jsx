@@ -74,7 +74,7 @@ export default function KinMap({ bookId, tree, cards = [], types = [], selected,
     <div className="atlas-causal">
       <p className="atlas-hint" style={{ marginTop: 0 }}>Arrastra desde el punto de una persona hasta otra para unirlas. Toca una línea para cambiar el vínculo.</p>
       {ids.length === 0 ? <p className="atlas-empty">El árbol está en blanco: crea personajes y aquí podrás unirlos.</p> : (
-        <LinkMap label="Árbol de parentescos" storageKey={`atlas-kin-${bookId}`} ids={ids} nameOf={name} auto={auto} dot="bottom" linking={linking}
+        <LinkMap variant="linaje" onOpen={(i) => onOpen?.(byId[i])} label="Árbol de parentescos" storageKey={`atlas-kin-${bookId}`} ids={ids} nameOf={name} auto={auto} dot="bottom" linking={linking}
           edges={ties.map((t) => ({ id: t.id, a: t.a, b: t.b, label: t.label, pending: t.origin === 'generated_unconfirmed', arrow: oneWay(t), title: `Vínculo: ${name(t.a)} ${t.label} ${name(t.b)}` }))}
           selected={sel} edge={edge} onEdge={(i) => { setPending(null); setEdge(i) }}
           onSelect={(i) => { setEdge(null); onSelect?.(i) }}
