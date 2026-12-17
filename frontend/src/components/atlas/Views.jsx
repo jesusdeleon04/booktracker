@@ -1,5 +1,5 @@
 import Expandable from './Expandable'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
 import { EntityList } from './Cards'
@@ -63,8 +63,11 @@ export default function Views({ vista, bookId, entities, layer = 'todo', onOpen,
     }
   }
   const quotesOf = useCallback((id) => atlasApi.quotes(bookId, id).then((d) => (d?.quotes || []).map((q) => q.quote)), [bookId])
+  const onScreen = useRef('')
   const load = useCallback(() => {
-    setData(null)
+    // only another view starts empty: a refresh after a change keeps the drawing, its zoom and its scroll in place
+    if (onScreen.current !== `${vista}:${bookId}`) setData(null)
+    onScreen.current = `${vista}:${bookId}`
     const req = vista === 'constelacion' ? atlasApi.graph(bookId) : vista === 'cronologia' ? atlasApi.timeline(bookId)
       : atlasApi.resonances(bookId, { color, kinds: kinds.join(','), origin: origin || undefined })
     req.then(setData).catch(() => setData({}))
