@@ -47,7 +47,7 @@ function Box({ data }) {
     l.authorName && `de ${l.authorName}`, l.sentAt && longDate(l.sentAt), l.subject,
   ].filter(Boolean).join(', ')
   return (
-    <div className="eros-carta">
+    <div className="eros-mueble">
       <header className="escritorio-cabecera">
         <div>
           <p className="pareja-kicker">{T.universe}</p>
@@ -188,7 +188,7 @@ function Composer({ data }) {
   if (!ready) return <div className="grid min-h-[50dvh] place-items-center"><Spinner /></div>
 
   return (
-    <div className="eros-carta pareja-wrap">
+    <div className="eros-mueble pareja-wrap">
       <div className="mx-auto max-w-3xl">
         <p className="pareja-kicker mb-3">Para {data.couple.partner.name}</p>
         <div className={`manuscript typewriter-sheet letter-${f.stationery} rounded-[4px] px-5 pt-8 pb-10 sm:px-12`}>

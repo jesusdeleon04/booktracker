@@ -1,30 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { BookPlus, Plus } from 'lucide-react'
 import { Dialog } from '../../components/ui/Dialog'
-import { Spinner } from '../../components/ui/Bits'
+import Mueble from '../../components/pareja/Mueble'
 import PegarDialog from '../../components/pareja/album/PegarDialog'
-import { A } from '../../lib/pareja/album'
+import { A, PLAN_STATUS } from '../../lib/pareja/album'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
-import { dayLabel, tilt } from '../../lib/pareja/kinds'
+import { dayLabel } from '../../lib/pareja/kinds'
 import { useStore } from '../../store/useStore'
 import { usePareja } from '../../store/usePareja'
 
-const COLS = ['idea', 'proposed', 'planned', 'done']
-
-function Ticket({ plan, onOpen }) {
-  return (
-    <button type="button" className="pareja-piece" style={{ '--tilt': `${tilt(plan.id, 2)}deg` }} onClick={() => onOpen(plan)}>
-      <span className="pin" aria-hidden="true" />
-      <div className={plan.status === 'done' ? 'piece-note' : 'piece-ticket'}>
-        <p className="pareja-title text-xl leading-tight">{plan.title}</p>
-        {plan.place && <p className="mt-1 text-sm opacity-80">{plan.place}</p>}
-        {plan.plannedFor && <p className="mt-2 font-mono text-[10px] opacity-70">{dayLabel(plan.plannedFor)}</p>}
-        <p className="mt-2 font-mono text-[10px] tracking-widest uppercase opacity-60">{plan.authorName}</p>
-      </div>
-    </button>
-  )
-}
+const ORDER = ['idea', 'proposed', 'planned', 'done']
+const SLOTS = [[9, 16, -3], [29, 13, 2], [49, 17, -1], [70, 14, 3], [11, 55, 2], [31, 58, -2], [51, 54, 1], [71, 57, -3]]
+const TABLE = { src: '/eros/mesa-citas.webp', width: 1070, height: 376 }
 
 /** El Laboratorio de Citas: a board that starts empty. Ideas, proposals, dates to live, dates lived. */
 export default function Laboratorio({ data }) {
@@ -62,24 +50,24 @@ export default function Laboratorio({ data }) {
     return []
   }
 
+  const ticket = (p) => (
+    <>
+      <button type="button" className={`ficha ${p.status === 'done' ? '' : 'es-boleto'}`} onClick={() => setOpen(p)}>
+        <b>{p.title}</b>
+        <small>{PLAN_STATUS[p.status]}{p.plannedFor ? ` · ${dayLabel(p.plannedFor)}` : ''}</small>
+        {p.place && <small>{p.place}</small>}
+      </button>
+      {writable && <button type="button" className="escritorio-pegar" aria-label={`${A.paste}: ${p.title}`} title={A.paste} onClick={() => setPaste({ refKind: 'plan', refId: p.id })}><BookPlus size={17} /></button>}
+    </>
+  )
+
   return (
-    <div className="pareja-wrap">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="pareja-title text-5xl md:text-6xl">{T.lab.title}</h1>
-        {writable && <button className="btn btn-primary" onClick={() => setForm({ title: '', place: '', plannedFor: '', note: '' })}><Plus size={15} /> {T.lab.add}</button>}
-      </header>
-      {plans === null && <div className="grid min-h-40 place-items-center"><Spinner /></div>}
-      {plans?.length === 0 && <p className="pareja-glass mt-8 p-8 text-center text-ink-2">{T.lab.empty}</p>}
-      {plans?.length > 0 && (
-        <div className="no-scrollbar mt-8 flex snap-x gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-4 md:overflow-visible">
-          {COLS.map((c) => (
-            <section key={c} className="w-[72vw] shrink-0 snap-start md:w-auto" aria-label={T.lab.cols[c]}>
-              <h2 className="pareja-kicker mb-4 border-b border-line pb-2">{T.lab.cols[c]}</h2>
-              <div className="grid gap-5">{plans.filter((p) => p.status === c).map((p) => <Ticket key={p.id} plan={p} onOpen={setOpen} />)}</div>
-            </section>
-          ))}
-        </div>
-      )}
+    <>
+      <Mueble
+        name="citas" title={T.lab.title} picture={TABLE} slots={SLOTS} empty={T.lab.empty} render={ticket}
+        items={plans && [...plans].sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status))}
+        action={writable && <button type="button" className="escritorio-placa escritorio-escribir" onClick={() => setForm({ title: '', place: '', plannedFor: '', note: '' })}><Plus size={15} /> {T.lab.add}</button>}
+      />
 
       <Dialog open={!!open} onClose={() => { setOpen(null); setMemory(null) }} title={open?.title}
         footer={open && (
@@ -115,6 +103,6 @@ export default function Laboratorio({ data }) {
           </div>
         )}
       </Dialog>
-    </div>
+    </>
   )
 }

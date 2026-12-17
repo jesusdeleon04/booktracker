@@ -121,7 +121,7 @@ export default function LeerCarta() {
   }
 
   return (
-    <div className="eros-carta pareja-wrap">
+    <div className="eros-mueble pareja-wrap">
       {state.status === 'loading' && <div className="grid min-h-[50dvh] place-items-center"><Spinner /></div>}
       {state.status === 'error' && (
         <div className="mx-auto max-w-md py-20 text-center">

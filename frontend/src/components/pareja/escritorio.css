@@ -1,8 +1,8 @@
 /* Eros · la correspondencia: el secreter en el prado y las cartas sobre él. */
-.pareja-root:has(.eros-carta) .pareja-sky img { filter: blur(2px) brightness(0.6) saturate(1.1); }
-.pareja-root:has(.eros-carta) .pareja-veil { opacity: 1; background: linear-gradient(rgba(40, 18, 8, 0.25), rgba(24, 12, 6, 0.5)); }
+.pareja-root:has(.eros-mueble) .pareja-sky img { filter: blur(2px) brightness(0.6) saturate(1.1); }
+.pareja-root:has(.eros-mueble) .pareja-veil { opacity: 1; background: linear-gradient(rgba(40, 18, 8, 0.25), rgba(24, 12, 6, 0.5)); }
 
-.eros-carta:not(.pareja-wrap) { display: flex; flex-direction: column; min-height: calc(100dvh - 24px); }
+.eros-mueble:not(.pareja-wrap) { display: flex; flex-direction: column; min-height: calc(100dvh - 24px); }
 .escritorio-cabecera { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 16px; padding: 18px clamp(14px, 5%, 64px) 0; }
 .escritorio-cabecera :is(.pareja-kicker, .pareja-title) { color: #fbefd8; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75); }
 .escritorio-cabecera h1 { font-size: clamp(2rem, 4.2vw, 3.4rem); }
@@ -29,15 +29,33 @@
 @keyframes eros-destello { 50% { filter: drop-shadow(0 0 14px rgba(255, 200, 110, 0.95)) brightness(1.12); } }
 .escritorio-fajos { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 8px 0; color: #fbefd8; font: 12px 'Courier Prime', ui-monospace, monospace; }
 
-.eros-carta.pareja-wrap :is(.pareja-kicker, .font-mono, .text-ink-2) { color: #fbefd8; }
-.eros-carta.pareja-wrap .pareja-glass :is(.pareja-kicker, .text-ink-3) { color: var(--text-3); }
-.eros-carta.pareja-wrap .btn:not(.btn-primary) { background: #f7ecd4; color: #2b1b0f; }
+.eros-mueble.pareja-wrap :is(.pareja-kicker, .font-mono, .text-ink-2) { color: #fbefd8; }
+.eros-mueble.pareja-wrap .pareja-glass :is(.pareja-kicker, .text-ink-3) { color: var(--text-3); }
+.eros-mueble.pareja-wrap .btn:not(.btn-primary) { background: #f7ecd4; color: #2b1b0f; }
 
 @media (max-width: 767px) {
-  .eros-carta:not(.pareja-wrap) { min-height: 0; }
+  .eros-mueble:not(.pareja-wrap) { min-height: 0; }
   .escritorio-cabecera { padding: 14px 12px 0; }
   .escritorio-marco { margin-top: 18px; scrollbar-width: thin; }
   .escritorio { width: 760px; margin: 0; }
   .escritorio-pegar { right: -8px; }
 }
 @media (prefers-reduced-motion: reduce) { .escritorio li { transition: none; } .sin-abrir .escritorio-sobre { animation: none; filter: drop-shadow(0 0 12px rgba(255, 200, 110, 0.9)); } }
+
+/* la mesa de citas y el baúl comparten la escena */
+.mueble-citas .escritorio { width: min(96%, 1180px, max(680px, (100dvh - 220px) * 2.85)); }
+.mueble-citas li { width: 17.5%; }
+.mueble-archivo .escritorio { width: min(94%, 1000px, max(640px, (100dvh - 220px) * 1.47)); }
+.mueble-archivo li { width: 15.5%; }
+.ficha { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 0.9cqw; text-align: left; border-radius: 2px; background: #f7ecd4; color: #2b1b0f; box-shadow: 0 8px 12px -4px rgba(10, 4, 0, 0.65); }
+.ficha.es-boleto { background: #efd9a6; border-inline: 3px dashed rgba(120, 70, 20, 0.5); }
+.ficha b { font: 600 max(12px, 1.6cqw)/1.15 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ficha small { font: max(10px, 1cqw) 'Courier Prime', ui-monospace, monospace; color: #6d553a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ficha img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.compartimento { position: absolute; z-index: 1; border-radius: 6px; transition: box-shadow 0.25s, background 0.25s; }
+.compartimento:hover, .compartimento:focus-visible, .compartimento[aria-pressed='true'] { background: rgba(255, 196, 110, 0.14); box-shadow: 0 0 0 2px rgba(255, 224, 160, 0.85), 0 0 22px 6px rgba(255, 176, 72, 0.6); }
+@media (max-width: 767px) {
+  .mueble-citas .escritorio, .mueble-archivo .escritorio { width: 760px; }
+}
+@media (prefers-reduced-motion: reduce) { .compartimento { transition: none; } }
+.mueble-citas .escritorio > img { filter: none; }
