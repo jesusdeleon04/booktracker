@@ -38,7 +38,7 @@ export function Wordmark({ className = '' }) {
         <path d="M6 7h10M6 11h7" stroke="var(--bg)" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
       <span className="font-display text-[1.35rem] leading-none tracking-tight">
-        Book<em className="display-wonk font-normal">tracker</em>
+        Lec<em className="display-wonk font-normal">tio</em>
       </span>
     </Link>
   )
