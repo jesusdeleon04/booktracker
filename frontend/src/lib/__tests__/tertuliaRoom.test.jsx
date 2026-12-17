@@ -59,7 +59,7 @@ describe('oficina de correos de la Tertulia', () => {
       Correspondencia: '/tertulia/correspondencia',
       'Escribir carta': '/tertulia/correspondencia?escribir=1',
       Obsequios: '/tertulia/obsequios',
-      'Nuestro Libro': '/tertulia/pareja',
+      Eros: '/tertulia/pareja',
       Amigos: '/tertulia/amigos',
       Lectores: '/lectores',
       Escritos: '/tertulia/escritos',

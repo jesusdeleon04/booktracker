@@ -33,7 +33,7 @@
 
 /* ── the scene ── */
 .pareja-sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #f3dcb8; }
-.pareja-sky img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 40% 42%; }
+.pareja-sky img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; }
 .pareja-veil { position: absolute; inset: 0; background: linear-gradient(rgba(248, 236, 213, 0.8), rgba(246, 232, 206, 0.86)); opacity: 0; transition: opacity 0.5s; }
 .pareja-sky.is-veiled .pareja-veil { opacity: 1; }
 .pareja-glowline { position: absolute; inset: 0; background: radial-gradient(ellipse at 18% 24%, rgba(255, 220, 140, 0.2), transparent 55%); }
@@ -65,7 +65,7 @@
 }
 .pareja-star { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 6px; color: var(--text-3); transition: color 0.25s; text-decoration: none; background: none; border: 0; }
 .pareja-star .glyph { display: grid; place-items: center; width: 54px; height: 48px; border-radius: 16px; transition: transform 0.3s, filter 0.3s; }
-.pareja-star .glyph img { display: block; width: 54px; height: 48px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(20, 8, 2, 0.6)); }
+.pareja-star .glyph img { display: block; width: 46px; height: 46px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 2px #b08b47, 0 4px 8px rgba(20, 8, 2, 0.5); }
 .pareja-star .name { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
 .pareja-star:hover { color: var(--text); }
 .pareja-star:hover .glyph, .pareja-star:focus-visible .glyph { transform: translateY(-3px) scale(1.08); filter: brightness(1.15) drop-shadow(0 0 8px rgba(245, 170, 60, 0.7)); }
@@ -85,10 +85,10 @@
 @media (min-width: 768px) { .pareja-dock { display: none; } }
 .pareja-dock .pareja-star { padding: 6px 2px 7px; min-height: 44px; }
 .pareja-dock .pareja-star .glyph { width: 46px; height: 40px; border-radius: 12px; }
-.pareja-dock .pareja-star .glyph img { width: 46px; height: 40px; }
+.pareja-dock .pareja-star .glyph img { width: 38px; height: 38px; }
 .pareja-dock .pareja-star .badge { right: calc(50% - 26px); top: 2px; }
 .pareja-dock .pareja-star-carta { transform: translateY(-12px); }
-.pareja-dock .pareja-star-carta .glyph, .pareja-dock .pareja-star-carta .glyph img { width: 60px; height: 52px; }
+.pareja-dock .pareja-star-carta .glyph, .pareja-dock .pareja-star-carta .glyph img { width: 52px; height: 52px; }
 .pareja-dock .pareja-star-carta .badge { right: calc(50% - 32px); }
 
 /* ── the clearing (La Entrada) ── */

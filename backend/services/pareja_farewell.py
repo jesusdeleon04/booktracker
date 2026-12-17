@@ -169,8 +169,8 @@ def build_zip(couple, me_id):
             out.append("</article>")
             return "".join(out)
 
-        parts = [f"<!doctype html><html lang='es'><meta charset='utf-8'><title>Nuestro Libro</title><style>{STYLE}</style><main>",
-                 f"<h1>Nuestro Libro</h1><p class='sub'>{escape(me_name)} y {escape(partner)}</p>"]
+        parts = [f"<!doctype html><html lang='es'><meta charset='utf-8'><title>Eros</title><style>{STYLE}</style><main>",
+                 f"<h1>Eros</h1><p class='sub'>{escape(me_name)} y {escape(partner)}</p>"]
         if couple.started_on:
             parts.append(f"<p class='sub'>{escape(couple.started_on)}</p>")
         loose = [e for e in entries if not e["chapterId"]]

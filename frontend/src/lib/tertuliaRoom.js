@@ -34,7 +34,7 @@ export const OFFICE_OBJECTS = [
     poly: [[472, 500], [585, 500], [600, 510], [835, 510], [835, 540], [585, 552], [472, 552]] },
   { id: 'parcels', label: 'Obsequios', hint: 'Detalles que das y recibes', to: '/tertulia/obsequios', group: 'mail',
     poly: [[0, 108], [415, 108], [415, 250], [320, 250], [320, 285], [168, 285], [168, 262], [0, 262]] },
-  { id: 'corner', label: 'Nuestro Libro', hint: 'El espacio de dos: su libro, cartas y archivo', to: '/tertulia/pareja', group: 'mail',
+  { id: 'corner', label: 'Eros', hint: 'El espacio de dos: su libro, cartas y archivo', to: '/tertulia/pareja', group: 'mail',
     poly: [[105, 315], [425, 315], [425, 520], [380, 555], [200, 590], [110, 585]] },
   { id: 'cabinet', label: 'Amigos', hint: 'Tus amigos y las solicitudes', to: '/tertulia/amigos', group: 'people',
     poly: [[0, 290], [105, 290], [105, 583], [320, 583], [320, 625], [0, 625]] },

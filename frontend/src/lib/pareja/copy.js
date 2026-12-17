@@ -1,25 +1,25 @@
 // Nuestro Libro: fixed interface labels. Short on purpose — every word of the book itself is written by the couple.
-// `object`: the thing cut out of its photograph (public/tertulia/objetos). `plate`: what its brass plate says.
+// `thumb`: the object of each space cut from the scene (public/eros), for the rail and the dock.
 export const SPACES = [
-  { key: 'entrada', to: '', label: 'La Entrada', object: '/tertulia/objetos/entrada.webp', plate: 'ENTRADA' },
-  { key: 'libro', to: 'libro', label: 'Nuestro Libro', object: '/tertulia/objetos/libro.webp', plate: 'NUESTRO LIBRO' },
-  { key: 'carta', to: 'carta', label: 'La Carta Abierta', object: '/tertulia/objetos/carta.webp', plate: 'CARTAS' },
-  { key: 'laboratorio', to: 'laboratorio', label: 'El Laboratorio de Citas', object: '/tertulia/objetos/citas.webp', plate: 'LAB DE CITAS' },
-  { key: 'archivo', to: 'archivo', label: 'El Archivo', object: '/tertulia/objetos/archivo.webp', plate: 'ARCHIVO' },
+  { key: 'entrada', to: '', label: 'La Entrada', thumb: '/eros/entrada.webp' },
+  { key: 'libro', to: 'libro', label: 'Nuestro Libro', thumb: '/eros/libro.webp' },
+  { key: 'carta', to: 'carta', label: 'La Carta Abierta', thumb: '/eros/carta.webp' },
+  { key: 'laboratorio', to: 'laboratorio', label: 'El Laboratorio de Citas', thumb: '/eros/laboratorio.webp' },
+  { key: 'archivo', to: 'archivo', label: 'El Archivo', thumb: '/eros/archivo.webp' },
 ]
 
 export const SHORT = { entrada: 'Entrada', libro: 'Libro', carta: 'Carta', laboratorio: 'Citas', archivo: 'Archivo' }
 
 export const T = {
-  universe: 'Nuestro Libro',
+  universe: 'Eros',
   back: 'Tertulia',
   loading: 'Abriendo el cielo…',
-  none: { kicker: 'Un universo para dos', title: 'Nuestro Libro', pick: 'Invita a una persona de tu Tertulia', empty: 'Aún no tienes amigos aceptados a quienes invitar.', invite: 'Invitar' },
+  none: { kicker: 'Un universo para dos', title: 'Eros', pick: 'Invita a una persona de tu Tertulia', empty: 'Aún no tienes amigos aceptados a quienes invitar.', invite: 'Invitar' },
   ask: { action: 'Pedir ser pareja', to: 'Para', write: 'Escribe tú lo que quieras decirle (opcional)', send: 'Enviar', back: 'Volver', open: 'Romper el sello', yes: 'Sí', notNow: 'Ahora no', from: 'De' },
   out: { kicker: 'Invitación enviada', wait: 'Esperando a', cancel: 'Retirar la invitación' },
   inn: { kicker: 'Te han invitado', accept: 'Entrar al universo', decline: 'Ahora no' },
-  closed: { badge: 'Libro cerrado', again: 'Empezar otro universo', close: 'Cerrar el libro', confirm: 'Cerrar Nuestro Libro', confirmMsg: 'El libro seguirá ahí, solo para leerlo, para los dos. Cada quien podrá retirar lo que escribió.', keep: 'Seguir escribiendo', back: 'Volver al libro' },
-  farewell: { title: 'Fue bonito mientras duró', lead: 'Lo que escribisteis es de quien lo escribió. Llévate tu copia: las cartas, las fotos y las piezas, en un solo archivo.', download: 'Descargar mi copia', preparing: 'Preparando…', downloaded: 'Tu copia está descargada.', erase: 'Ya la tengo: borrar de la web', eraseTitle: 'Borrar Nuestro Libro de la web', eraseMsg: 'Se borrará del todo: cartas, fotos y piezas, para las dos personas. No se puede deshacer. Asegúrate de haber guardado tu copia.', eraseYes: 'Borrar', waiting: 'Ya confirmaste. Se borrará cuando la otra persona confirme', or: 'o el', read: 'Leer el libro una última vez', deleteOn: 'Se borra solo el', theyDone: 'La otra persona ya confirmó.', again: 'Empezar otro universo' },
+  closed: { badge: 'Libro cerrado', again: 'Empezar otro universo', close: 'Cerrar el libro', confirm: 'Cerrar Eros', confirmMsg: 'El libro seguirá ahí, solo para leerlo, para los dos. Cada quien podrá retirar lo que escribió.', keep: 'Seguir escribiendo', back: 'Volver al libro' },
+  farewell: { title: 'Fue bonito mientras duró', lead: 'Lo que escribisteis es de quien lo escribió. Llévate tu copia: las cartas, las fotos y las piezas, en un solo archivo.', download: 'Descargar mi copia', preparing: 'Preparando…', downloaded: 'Tu copia está descargada.', erase: 'Ya la tengo: borrar de la web', eraseTitle: 'Borrar Eros de la web', eraseMsg: 'Se borrará del todo: cartas, fotos y piezas, para las dos personas. No se puede deshacer. Asegúrate de haber guardado tu copia.', eraseYes: 'Borrar', waiting: 'Ya confirmaste. Se borrará cuando la otra persona confirme', or: 'o el', read: 'Leer el libro una última vez', deleteOn: 'Se borra solo el', theyDone: 'La otra persona ya confirmó.', again: 'Empezar otro universo' },
   entrada: { care: 'Cuidar el libro', last: 'La última carta', unread: 'sin abrir', drafts: 'borradores', pieces: 'piezas', letters: 'cartas', plans: 'citas por vivir', since: 'Desde', setDate: 'Fecha vuestra', save: 'Guardar' },
   carta: { new: 'Escribir una carta', received: 'Recibidas', sent: 'Enviadas', drafts: 'Borradores', all: 'Todas', empty: 'Aquí aparecerán vuestras cartas.', subject: 'Asunto', dedication: 'Dedicatoria', body: 'Escribe aquí', paper: 'Papel', seal: 'Sello', save: 'Guardar borrador', send: 'Enviar', saved: 'Guardado', sending: 'Enviando…', discard: 'Tirar borrador', open: 'Romper el sello', hide: 'Quitar de mi vista', withdraw: 'Retirar mi carta', chapter: 'Capítulo', noChapter: 'Sin capítulo' },
   libro: { cover: 'Nuestro Libro', open: 'Abrir', prev: 'Página anterior', next: 'Página siguiente', empty: 'El libro empieza en blanco. Cada carta enviada y cada pieza que guardéis será una página.', addPiece: 'Añadir una pieza', newChapter: 'Nuevo capítulo', chapterName: 'Nombre del capítulo', create: 'Crear', page: 'Página', of: 'de' },

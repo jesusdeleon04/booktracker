@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import Mesa from '../../components/pareja/mesa/Mesa'
+import Escena from '../../components/pareja/eros/Escena'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
@@ -7,7 +7,7 @@ import { dayLabel } from '../../lib/pareja/kinds'
 import { usePareja } from '../../store/usePareja'
 import { useStore } from '../../store/useStore'
 
-/** La Entrada es la Mesa. La fecha y cerrar el libro viven en un gesto aparte, discreto. */
+/** La Entrada es la escena. La fecha y cerrar el libro viven en un gesto aparte, discreto. */
 export default function Entrada({ data, onAgain }) {
   const { couple, status } = data
   const toast = useStore((s) => s.toast)
@@ -25,22 +25,21 @@ export default function Entrada({ data, onAgain }) {
     }
   }
 
-  // la puerta de la mesa y el botón discreto abren lo mismo
   const entrance = () => (closed ? onAgain() : setCare(true))
 
   return (
     <>
-      <Mesa
+      <Escena
         lead={closed ? T.closed.badge : T.universe}
         title={couple.partner.name}
         note={couple.startedOn ? `${T.entrada.since} ${dayLabel(couple.startedOn)}` : null}
         summary={data.summary}
-        onEntrance={entrance}
+        writable={!closed && !data.locked}
       >
         <button type="button" className="btn btn-sm mesa-keep" onClick={entrance}>
           {closed ? T.closed.again : T.entrada.care}
         </button>
-      </Mesa>
+      </Escena>
       <Dialog open={care} onClose={() => setCare(false)} title={T.entrada.care} width="max-w-sm">
         <div className="grid gap-5">
           <div className="flex flex-wrap items-end gap-2">

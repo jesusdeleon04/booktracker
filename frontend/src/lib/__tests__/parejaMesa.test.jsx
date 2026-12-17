@@ -3,42 +3,39 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { existsSync } from 'node:fs'
-import Mesa from '../../components/pareja/mesa/Mesa'
-import { SPACES } from '../pareja/copy'
+import Escena from '../../components/pareja/eros/Escena'
+import { SCENE, SPOTS } from '../../components/pareja/eros/spots'
+import { SPACES, T } from '../pareja/copy'
 
-// jsdom no pinta lienzos ni conoce las preferencias de movimiento
-HTMLCanvasElement.prototype.getContext = () => null
 afterEach(cleanup)
 
-const table = (summary, props) => render(<MemoryRouter><Mesa title="Bea" summary={summary} {...props} /></MemoryRouter>)
+const scene = (props) => render(<MemoryRouter><Escena title="Bea" {...props} /></MemoryRouter>)
 
-describe('La mesa de Nuestro Libro', () => {
-  it('cada objeto es un enlace real a su espacio, con nombre accesible', () => {
-    table()
-    const links = screen.getAllByRole('link')
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['', '/libro', '/carta', '/laboratorio', '/archivo'].map((p) => `/tertulia/pareja${p}`))
-    expect(links.map((a) => a.getAttribute('aria-label'))).toEqual(SPACES.map((s) => s.label))
+describe('La escena de Eros', () => {
+  it('cada objeto es un enlace o un botón real hacia su espacio', () => {
+    scene()
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/libro', '/carta', '/laboratorio', '/archivo', '/carta/nueva'].map((p) => `/tertulia/pareja${p}`))
+    const lamp = screen.getByRole('button', { name: /linterna/ })
+    fireEvent.click(lamp)
+    expect(lamp.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('cada objeto recortado existe y reserva su sitio antes de cargar', () => {
-    table()
-    for (const img of document.querySelectorAll('img')) {
-      expect(existsSync(`${process.cwd()}/public${img.getAttribute('src')}`)).toBe(true)
-      expect(Number(img.getAttribute('width'))).toBeGreaterThan(0)
-      expect(Number(img.getAttribute('height'))).toBeGreaterThan(0)
+  it('con el libro cerrado la pluma no escribe', () => {
+    scene({ writable: false })
+    expect(screen.queryByRole('link', { name: /pluma/ })).toBeNull()
+  })
+
+  it('la foto y las miniaturas existen, y las zonas caen dentro de la foto', () => {
+    for (const src of [SCENE.src, ...SPACES.map((s) => s.thumb)]) expect(existsSync(`${process.cwd()}/public${src}`)).toBe(true)
+    for (const [x, y] of SPOTS.flatMap((s) => s.poly)) {
+      expect(x >= 0 && x <= SCENE.w && y >= 0 && y <= SCENE.h).toBe(true)
     }
   })
 
-  it('avisa de las novedades solo donde las hay', () => {
-    table({ unreadLetters: 2, proposals: 0 })
-    expect(screen.getByRole('link', { name: 'La Carta Abierta, hay novedades' })).toBeTruthy()
-    expect(document.querySelectorAll('.thing .news')).toHaveLength(1)
-  })
-
-  it('la puerta abre la entrada sin salir de la mesa', () => {
-    let opened = 0
-    table(undefined, { onEntrance: () => { opened += 1 } })
-    fireEvent.click(screen.getByRole('link', { name: 'La Entrada' }))
-    expect(opened).toBe(1)
+  it('avisa de las novedades solo donde las hay, y la sección se llama Eros', () => {
+    scene({ summary: { unreadLetters: 2, proposals: 0 } })
+    expect(screen.getByRole('link', { name: /correspondencia, hay novedades/ })).toBeTruthy()
+    expect(document.querySelectorAll('.spot-news')).toHaveLength(1)
+    expect(T.universe).toBe('Eros')
   })
 })

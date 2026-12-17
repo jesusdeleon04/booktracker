@@ -2,7 +2,7 @@ import { useLocation } from 'react-router'
 import './pareja.css'
 import Meadow from './Meadow'
 import Nav, { TopBar } from './Nav'
-import './mesa/mesa.css'
+import './eros/escena.css'
 
 /** The universe's frame: the meadow behind (veiled inside the spaces), the five objects beside (or below), the space in the middle. */
 export function ParejaFrame({ children, veiled = false }) {

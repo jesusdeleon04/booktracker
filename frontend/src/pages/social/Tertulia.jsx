@@ -10,7 +10,7 @@ const TABS = [
   { to: '/tertulia/obsequios', label: 'Obsequios', icon: Gift },
   { to: '/tertulia/escritos', label: 'Escritos', icon: Feather },
   { to: '/tertulia/libros', label: 'Libros', icon: BookOpen },
-  { to: '/tertulia/pareja', label: 'Nuestro Libro', icon: BookHeart },
+  { to: '/tertulia/pareja', label: 'Eros', icon: BookHeart },
   { to: '/tertulia/amigos', label: 'Amigos', icon: Users, badge: 'requests' },
   { to: '/lectores', label: 'Lectores', icon: Users },
   { to: '/tertulia/avisos', label: 'Avisos', icon: Bell, badge: 'notifications' },

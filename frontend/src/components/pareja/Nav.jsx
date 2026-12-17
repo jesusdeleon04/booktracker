@@ -22,14 +22,14 @@ function Link({ space, badge }) {
       aria-label={space.label}
       title={space.label}
     >
-      <span className="glyph"><img src={space.object} alt="" /></span>
+      <span className="glyph"><img src={space.thumb} alt="" /></span>
       <span className="name">{SHORT[space.key]}</span>
       {badge > 0 && <span className="badge">{badge}</span>}
     </NavLink>
   )
 }
 
-/** The five objects in miniature: a rail of 88 px on the desktop, a five-point dock with the Carta in the middle on the phone. */
+/** The five objects of the scene in miniature: a rail of 88 px on the desktop, a five-point dock with the Carta in the middle on the phone. */
 export default function Nav({ summary }) {
   const badges = { carta: summary?.unreadLetters || 0, laboratorio: summary?.proposals || 0 }
   return (

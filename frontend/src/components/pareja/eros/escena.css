@@ -1,0 +1,70 @@
+/* La Entrada de Eros: la escena del roble a pantalla completa y sus objetos vivos. */
+.pareja-main:has(> .eros) { padding-top: 0; padding-bottom: calc(var(--dock) + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .pareja-main:has(> .eros) { padding-bottom: 0; } }
+
+.eros { position: relative; height: calc(100dvh - 52px - var(--dock) - env(safe-area-inset-bottom)); min-height: 420px; overflow: hidden; background: #171008; color: #2b1b0f; isolation: isolate; }
+@media (min-width: 768px) { .eros { height: 100dvh; } }
+.eros-view { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.eros-frame {
+  --mx: 50%; --my: 70%; --tx: 0; --ty: 0;
+  position: absolute; width: max(100cqw, 100cqh * 1344 / 756); aspect-ratio: 1344 / 756;
+  left: calc((100cqw - max(100cqw, 100cqh * 1344 / 756)) * 0.25); top: calc((100cqh - max(100cqw, 100cqh * 1344 / 756) * 756 / 1344) * 0.7);
+  transform-origin: var(--ox, 50%) var(--oy, 60%); transition: transform 0.6s cubic-bezier(0.55, 0, 0.3, 1), filter 0.6s;
+}
+/* móvil: la escena es un panorama que se recorre con el dedo */
+@media (max-width: 767px) {
+  .eros-view { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .eros-frame { position: relative; left: 0; top: 0; width: 188cqw; margin-top: calc((100cqh - 188cqw * 756 / 1344) * 0.6); }
+  .eros::before { content: ''; position: absolute; inset: -30px; z-index: -1; background: url('/eros/escena.webp') 52% 50% / cover; filter: blur(9px) brightness(0.8) saturate(1.1); }
+  .eros-photo, .spot-cut img { -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent); }
+}
+.eros-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; }
+.eros.is-leaving .eros-frame { transform: scale(1.35); filter: brightness(1.18) sepia(0.2); }
+
+/* luces */
+.eros-light { position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(closest-side, rgba(255, 188, 92, 0.6), rgba(255, 140, 50, 0.18) 55%, transparent); animation: eros-flicker 3.1s ease-in-out infinite; }
+@keyframes eros-flicker { 0%, 100% { opacity: 0.55; scale: 1; } 35% { opacity: 0.35; scale: 0.92; } 62% { opacity: 0.7; scale: 1.08; } }
+.eros-hand { position: absolute; left: var(--mx); top: var(--my); width: 34%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; mix-blend-mode: soft-light; background: radial-gradient(closest-side, rgba(255, 196, 110, 0.75), transparent); }
+.eros.is-dim .eros-photo, .eros.is-dim .spot-cut img { filter: brightness(0.5) saturate(0.85); }
+.eros.is-dim .eros-light { scale: 1.5; }
+.eros-photo, .spot-cut img { transition: filter 0.5s; }
+
+/* los objetos: un recorte de la propia foto que se levanta */
+.spot { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: none; color: inherit; text-decoration: none; pointer-events: none; outline: none; -webkit-tap-highlight-color: transparent; }
+.spot-body { position: absolute; inset: 0; display: block; pointer-events: none; transition: transform 0.3s cubic-bezier(0.2, 0.75, 0.2, 1), filter 0.3s; }
+.spot-cut { position: absolute; inset: 0; display: block; pointer-events: auto; cursor: pointer; }
+.spot-cut img { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-user-drag: none; }
+.spot:hover .spot-body, .spot:focus-visible .spot-body {
+  transform: perspective(900px) translateY(-0.7%) rotateX(calc(var(--ty) * -5deg)) rotateY(calc(var(--tx) * 6deg)) scale(1.025);
+  filter: brightness(1.16) drop-shadow(0 12px 10px rgba(20, 8, 0, 0.65)) drop-shadow(0 0 16px rgba(255, 180, 72, 0.75));
+}
+.spot:active .spot-body, .spot.is-pressed .spot-body { transform: translateY(0.3%) scale(0.975); filter: brightness(1.22) drop-shadow(0 3px 4px rgba(20, 8, 0, 0.8)) drop-shadow(0 0 10px rgba(255, 180, 72, 0.6)); transition-duration: 0.1s; }
+
+/* placas de latón */
+.spot-plate {
+  position: absolute; translate: -50% -50%; pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 62px; padding: 2px 11px 3px; border-radius: 3px; white-space: nowrap;
+  font: 700 12px/1.3 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: #33200a; text-shadow: 0 1px 0 rgba(255, 238, 190, 0.7);
+  background: linear-gradient(105deg, #a07c34, #e8cd8a 30%, #b89146 52%, #f1dca0 72%, #93712f); box-shadow: inset 0 0 0 1px rgba(70, 45, 10, 0.6), 0 3px 8px rgba(0, 0, 0, 0.6); transition: filter 0.3s, box-shadow 0.3s;
+}
+.spot-plate::after { content: ''; position: absolute; left: -6px; right: -6px; top: -13px; bottom: -13px; } /* dedo: al menos 44 px */
+.spot:hover .spot-plate, .spot:focus-visible .spot-plate { filter: brightness(1.15); box-shadow: inset 0 0 0 1px rgba(70, 45, 10, 0.6), 0 0 16px rgba(255, 190, 80, 0.8); }
+.pareja-root .spot:focus-visible { outline: none; }
+.spot:focus-visible .spot-plate { outline: 3px solid #fff1c4; outline-offset: 3px; }
+.spot-news { width: 9px; height: 9px; border-radius: 50%; background: #b3341f; box-shadow: 0 0 0 1.5px #fff1c4; }
+
+/* rótulo y gesto discreto */
+.eros-title { position: absolute; z-index: 3; left: 50%; top: 10px; translate: -50% 0; text-align: center; white-space: nowrap; pointer-events: none; padding: 5px 24px 7px; border-radius: 12px; background: rgba(252, 244, 227, 0.93); border: 1px solid rgba(92, 58, 24, 0.35); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.8); }
+.eros-title h1 { font: 500 clamp(1.6rem, 3vw, 2.3rem)/1.05 var(--font-display); }
+.eros-title p { font: 600 12px/1.4 var(--font-sans); color: #55402b; }
+.eros-title .hand { font: 500 1.1rem/1.2 var(--font-hand); color: #6d3b12; }
+.mesa-keep { position: absolute; z-index: 3; right: 12px; bottom: 12px; min-height: 44px; background: rgba(252, 244, 227, 0.94); color: #2b1b0f; border: 1px solid rgba(92, 58, 24, 0.45); }
+
+.mesa-arrival { position: fixed; inset: 0; z-index: 80; pointer-events: none; background: radial-gradient(circle at 50% 52%, #fff2cc, #e8c56a 30%, #3a2a3c 75%); animation: mesa-arrive 0.7s ease-out forwards; }
+@keyframes mesa-arrive { to { opacity: 0; visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .eros-frame, .spot-body, .spot-plate, .eros-photo, .spot-cut img { transition: none; }
+  .eros-light { animation: none; }
+  .eros-hand, .mesa-arrival { display: none; }
+  .spot:hover .spot-body, .spot:focus-visible .spot-body { transform: none; }
+}
