@@ -177,7 +177,9 @@ export const usePoetry = create((set, get) => ({
     set((s) => ({ auth: { ...s.auth, recovery: false } }))
   },
   async signOut() {
-    await supabase.auth.signOut()
+    // Only this device: the account stays signed in everywhere else.
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (error) throw new Error(authMessage(error))
   },
 }))
 

@@ -11,6 +11,7 @@ import NotificationBell from '../social/NotificationBell'
 import { brand } from '../../lib/copy'
 import ShareBookHost from '../social/ShareBookHost'
 import InstallShortcut from './InstallShortcut'
+import { AvatarMenu } from '../auth/AccountMenu'
 
 const NAV = [
   { to: '/', label: 'Inicio', icon: House, end: true },
@@ -41,23 +42,6 @@ export function Wordmark({ className = '' }) {
         Lec<em className="display-wonk font-normal">tio</em>
       </span>
     </Link>
-  )
-}
-
-function Avatar() {
-  const profile = useStore((s) => s.profile)
-  const initial = (profile?.displayName || 'L').trim()[0]?.toUpperCase()
-  return (
-    <NavLink
-      to="/perfil"
-      className={({ isActive }) =>
-        `grid h-10 w-10 place-items-center rounded-full border font-display text-lg transition ${isActive ? 'border-accent bg-accent text-accent-ink' : 'border-line-strong bg-surface hover:border-ink-3'}`
-      }
-      aria-label="Tu perfil lector"
-      title="Tu perfil lector"
-    >
-      {initial}
-    </NavLink>
   )
 }
 
@@ -118,7 +102,7 @@ function TopBar() {
             <Plus size={16} /> <span className="md:hidden xl:inline">Añadir libro</span>
           </button>
           {social && <NotificationBell />}
-          <Avatar />
+          <AvatarMenu />
         </div>
       </div>
     </header>

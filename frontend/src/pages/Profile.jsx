@@ -7,6 +7,7 @@ import { api } from '../lib/api'
 import { studioMedia as mediaCopy } from '../lib/copy'
 import { PageTitle, Spinner } from '../components/ui/Bits'
 import BookPage from '../components/ui/BookPage'
+import { AccountPanel } from '../components/auth/AccountMenu'
 import { ConfirmDialog } from '../components/ui/Dialog'
 import { books as copy } from '../lib/copy'
 
@@ -178,10 +179,12 @@ export default function Profile() {
         {copy.profile.title[0]} <em className="display-wonk">{copy.profile.title[1]}</em>
       </PageTitle>
 
+      <AccountPanel className="mb-3" />
+
       {social && (
         <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[22px] border border-line bg-surface/60 px-5 py-4">
           <Mail size={17} className="text-accent" />
-          <p className="min-w-0 flex-1 text-sm text-ink-2">
+          <p className="min-w-0 flex-[1_1_16rem] text-sm text-ink-2">
             Tu nombre, tu foto y lo que enseñas a tus amigos se editan en tu ficha de la Tertulia.
           </p>
           <Link to="/tertulia/ficha" className="btn btn-sm">
