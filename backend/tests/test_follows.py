@@ -129,7 +129,7 @@ def test_a_public_poem_makes_the_reader_a_poet_visible_to_strangers(c):
     pub = poem(c, BEA)
     assert pub["kind"] == "poema" and pub["public"] is True
     poets = data(c.get(ANA, "/api/social/poets"))
-    assert [(p["kind"], p["name"], p["poemCount"]) for p in poets] == [("user", "Bea Poeta", 1)]
+    assert [(p["kind"], p["name"], p["poemCount"], p["followers"]) for p in poets] == [("user", "Bea Poeta", 1, 0)]
     # Ana is not Bea's friend, yet she can read the poem and sees it on Bea's card.
     assert data(c.get(ANA, f"/api/publications/{pub['id']}"))["content"].startswith("Sal en la boca")
     person = data(c.get(ANA, f"/api/social/people/{me(c, BEA)['username']}"))
