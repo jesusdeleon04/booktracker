@@ -1,7 +1,7 @@
 // Eros · the album's fixed labels and options. Every other word on a sheet is written by the two.
 export const PAPERS = [['kraft', 'Kraft'], ['marfil', 'Marfil'], ['cuaderno', 'Cuaderno'], ['cartulina', 'Cartulina negra'], ['pergamino', 'Pergamino'], ['algodon', 'Algodón']]
 export const PAPER = 'algodon'
-export const FIXES = [['washi', 'Washi'], ['esquineras', 'Esquineras'], ['clip', 'Clip'], ['alfiler', 'Alfiler'], ['boleto', 'Boleto'], ['marco', 'Marco'], ['marcapaginas', 'Marcapáginas']]
+export const FIXES = [['washi', 'Washi'], ['esquineras', 'Esquineras'], ['clip', 'Clip'], ['alfiler', 'Alfiler'], ['boleto', 'Boleto'], ['marco', 'Marco'], ['marcapaginas', 'Marcapáginas'], ['sobre', 'Sobre plegado']]
 export const PLAN_STATUS = { idea: 'Idea', proposed: 'Propuesta', planned: 'Por vivir', done: 'Vivida' }
 export const A = {
   paste: 'Pegar al libro', pasted: 'Pegado al libro', see: 'Ver la hoja', sheet: 'Hoja', newSheet: 'Hoja nueva', paper: 'Papel', chapter: 'Capítulo',

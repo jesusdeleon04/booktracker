@@ -11,6 +11,7 @@ import { T } from '../../lib/pareja/copy'
 import { STATIONERY, initials, longDate } from '../../lib/social'
 import { useStore } from '../../store/useStore'
 import { usePareja } from '../../store/usePareja'
+import '../../components/pareja/escritorio.css'
 
 const BASE = '/tertulia/pareja/carta'
 const EASE = [0.2, 0.75, 0.2, 1]
@@ -120,7 +121,7 @@ export default function LeerCarta() {
   }
 
   return (
-    <div className="pareja-wrap">
+    <div className="eros-carta pareja-wrap">
       {state.status === 'loading' && <div className="grid min-h-[50dvh] place-items-center"><Spinner /></div>}
       {state.status === 'error' && (
         <div className="mx-auto max-w-md py-20 text-center">

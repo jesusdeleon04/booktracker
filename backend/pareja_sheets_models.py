@@ -10,7 +10,7 @@ from models import JSONText, db
 from pareja_models import _now
 
 PAPERS = ("kraft", "marfil", "cuaderno", "cartulina", "pergamino", "algodon")
-FIX_STYLES = ("washi", "esquineras", "clip", "alfiler", "boleto", "marco", "marcapaginas")
+FIX_STYLES = ("washi", "esquineras", "clip", "alfiler", "boleto", "marco", "marcapaginas", "sobre")
 REF_KINDS = ("plan", "letter", "object", "keepsake", "note")  # `note`: a loose paper written straight onto the sheet
 ORIGINS = ("author", "synced")
 SYNC_STATES = ("clean", "dirty", "conflict")

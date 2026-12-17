@@ -2626,7 +2626,7 @@
      "couple_pages.ix_couple_pages_couple_id": "CREATE INDEX ix_couple_pages_couple_id ON couple_pages USING btree (couple_id)"
     },
     "constraint": {
-     "couple_page_items.ck_couple_item_fix": "c CHECK (((fix_style)::text = ANY ((ARRAY['washi'::character varying, 'esquineras'::character varying, 'clip'::character varying, 'alfiler'::character varying, 'boleto'::character varying, 'marco'::character varying])::text[])))",
+     "couple_page_items.ck_couple_item_fix": "c CHECK (((fix_style)::text = ANY ((ARRAY['washi'::character varying, 'esquineras'::character varying, 'clip'::character varying, 'alfiler'::character varying, 'boleto'::character varying, 'marco'::character varying, 'marcapaginas'::character varying, 'sobre'::character varying])::text[])))",
      "couple_page_items.ck_couple_item_origin": "c CHECK (((origin)::text = ANY ((ARRAY['author'::character varying, 'synced'::character varying])::text[])))",
      "couple_page_items.ck_couple_item_ref": "c CHECK (((ref_kind)::text = ANY ((ARRAY['plan'::character varying, 'letter'::character varying, 'object'::character varying, 'keepsake'::character varying, 'note'::character varying])::text[])))",
      "couple_page_items.ck_couple_item_sync": "c CHECK (((sync_state)::text = ANY ((ARRAY['clean'::character varying, 'dirty'::character varying, 'conflict'::character varying])::text[])))",
@@ -4045,7 +4045,7 @@
    "couple_objects.couple_objects_couple_id_fkey": "f FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE",
    "couple_objects.couple_objects_media_id_fkey": "f FOREIGN KEY (media_id) REFERENCES couple_media(id) ON DELETE SET NULL",
    "couple_objects.couple_objects_pkey": "p PRIMARY KEY (id)",
-   "couple_page_items.ck_couple_item_fix": "c CHECK (((fix_style)::text = ANY ((ARRAY['washi'::character varying, 'esquineras'::character varying, 'clip'::character varying, 'alfiler'::character varying, 'boleto'::character varying, 'marco'::character varying])::text[])))",
+   "couple_page_items.ck_couple_item_fix": "c CHECK (((fix_style)::text = ANY ((ARRAY['washi'::character varying, 'esquineras'::character varying, 'clip'::character varying, 'alfiler'::character varying, 'boleto'::character varying, 'marco'::character varying, 'marcapaginas'::character varying, 'sobre'::character varying])::text[])))",
    "couple_page_items.ck_couple_item_origin": "c CHECK (((origin)::text = ANY ((ARRAY['author'::character varying, 'synced'::character varying])::text[])))",
    "couple_page_items.ck_couple_item_ref": "c CHECK (((ref_kind)::text = ANY ((ARRAY['plan'::character varying, 'letter'::character varying, 'object'::character varying, 'keepsake'::character varying, 'note'::character varying])::text[])))",
    "couple_page_items.ck_couple_item_sync": "c CHECK (((sync_state)::text = ANY ((ARRAY['clean'::character varying, 'dirty'::character varying, 'conflict'::character varying])::text[])))",

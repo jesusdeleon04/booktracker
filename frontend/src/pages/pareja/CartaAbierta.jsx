@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Feather, Send } from 'lucide-react'
+import { BookPlus, ChevronLeft, ChevronRight, Feather, Send } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { Sealed } from '../../components/pareja/Pieces'
+import PegarDialog from '../../components/pareja/album/PegarDialog'
+import '../../components/pareja/escritorio.css'
 import { parejaApi } from '../../lib/pareja/api'
 import { T } from '../../lib/pareja/copy'
-import { SEALS, STATIONERY, newKey } from '../../lib/social'
+import { SEALS, STATIONERY, longDate, newKey } from '../../lib/social'
+import { A } from '../../lib/pareja/album'
 import { useStore } from '../../store/useStore'
 import { usePareja } from '../../store/usePareja'
 
 const BASE = '/tertulia/pareja/carta'
 const BOXES = [['all', 'all'], ['received', 'received'], ['sent', 'sent'], ['drafts', 'drafts']]
+/** Where the envelopes lie on the desk (% of the picture): the pigeon holes first, then the writing surface. */
+const SLOTS = [[14, 45, -3], [32, 49, 2], [50, 46, -1], [68, 50, 3], [15, 9, 2], [33, 10, -2], [51, 9, 1], [68, 10, -3]]
 
 /** La Carta Abierta: the letters between the two, and the page to write the next one. */
 export default function CartaAbierta({ data, composing }) {
@@ -21,49 +26,76 @@ export default function CartaAbierta({ data, composing }) {
 function Box({ data }) {
   const [box, setBox] = useState('all')
   const [letters, setLetters] = useState(null)
+  const [paste, setPaste] = useState(null)
   const closed = data.status === 'closed' || data.locked
   useEffect(() => {
     setLetters(null)
     parejaApi.letters(box).then(setLetters).catch(() => setLetters([]))
   }, [box])
+  const [at, setAt] = useState(0)
+  const desk = useRef(null)
+  useEffect(() => setAt(0), [box])
+  // on a narrow screen the desk is wider than the window: start at its middle
+  useEffect(() => {
+    const el = desk.current
+    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+  }, [])
+  const pages = Math.max(1, Math.ceil((letters?.length || 0) / SLOTS.length))
+  const view = (letters || []).slice(at * SLOTS.length, (at + 1) * SLOTS.length)
+  const label = (l) => [
+    l.status === 'draft' ? 'Borrador' : l.mine ? 'Carta enviada' : l.read ? 'Carta recibida' : 'Carta sin abrir',
+    l.authorName && `de ${l.authorName}`, l.sentAt && longDate(l.sentAt), l.subject,
+  ].filter(Boolean).join(', ')
   return (
-    <div className="pareja-wrap">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <div className="eros-carta">
+      <header className="escritorio-cabecera">
         <div>
           <p className="pareja-kicker">{T.universe}</p>
-          <h1 className="pareja-title text-5xl md:text-6xl">La Carta Abierta</h1>
+          <h1 className="pareja-title">La Carta Abierta</h1>
         </div>
-        {!closed && <Link to={`${BASE}/nueva`} className="btn btn-primary"><Feather size={15} /> {T.carta.new}</Link>}
+        {!closed && <Link to={`${BASE}/nueva`} className="escritorio-placa escritorio-escribir"><Feather size={15} /> {T.carta.new}</Link>}
+        <div className="escritorio-cajones" role="group">
+          {BOXES.map(([key]) => (
+            <button key={key} type="button" className="escritorio-placa" aria-pressed={box === key} onClick={() => setBox(key)}>{T.carta[key]}</button>
+          ))}
+        </div>
       </header>
-      <div className="mt-8 flex flex-wrap gap-2" role="group">
-        {BOXES.map(([key]) => (
-          <button key={key} type="button" className="pareja-chip" aria-pressed={box === key} onClick={() => setBox(key)}>{T.carta[key]}</button>
-        ))}
+      {letters?.length === 0 && <p className="escritorio-nota">{T.carta.empty}</p>}
+      <div className="escritorio-marco" ref={desk}>
+        <div className="escritorio">
+          <img src="/eros/escritorio.webp" alt="" width="1086" height="476" draggable="false" />
+          {letters === null && <div className="absolute inset-0 grid place-items-center"><Spinner /></div>}
+          <ul aria-label={T.carta.all}>
+            {view.map((l, i) => (
+              <li key={l.id} style={{ left: `${SLOTS[i][0]}%`, top: `${SLOTS[i][1]}%`, '--giro': `${SLOTS[i][2]}deg` }} className={!l.mine && !l.read && l.status !== 'draft' ? 'sin-abrir' : ''}>
+                <Link to={l.status === 'draft' ? `${BASE}/borrador/${l.id}` : `${BASE}/${l.id}`} className="escritorio-sobre" aria-label={label(l)}>
+                  {l.status === 'draft' ? <Draft letter={l} /> : <Sealed letter={l} />}
+                </Link>
+                {l.status === 'sent' && data.status === 'active' && !data.locked && (
+                  <button type="button" className="escritorio-pegar" aria-label={A.paste} title={A.paste} onClick={() => setPaste({ refKind: 'letter', refId: l.id })}><BookPlus size={17} /></button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-      {letters === null && <div className="grid min-h-40 place-items-center"><Spinner /></div>}
-      {letters?.length === 0 && <p className="pareja-glass mt-8 p-8 text-center text-ink-2">{T.carta.empty}</p>}
-      <ul className="mt-8 grid gap-x-6 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">
-        {letters?.map((l) => (
-          <li key={l.id}>
-            <Link to={l.status === 'draft' ? `${BASE}/borrador/${l.id}` : `${BASE}/${l.id}`} className="pareja-piece" style={{ '--tilt': '0deg' }}>
-              {l.status === 'draft' ? <Draft letter={l} /> : <Sealed letter={{ ...l, sentAt: l.sentAt }} />}
-              <p className="mt-2 flex items-center justify-between gap-2 px-1 text-sm text-ink-2">
-                <span className="truncate">{l.subject || l.excerpt || '—'}</span>
-                {!l.mine && !l.read && <span className="rounded-full bg-accent px-1.5 font-mono text-[10px] leading-4 text-accent-ink">nueva</span>}
-              </p>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {pages > 1 && (
+        <nav className="escritorio-fajos" aria-label={T.carta.all}>
+          <button type="button" className="escritorio-placa" disabled={at === 0} onClick={() => setAt(at - 1)} aria-label={T.libro.prev}><ChevronLeft size={16} /></button>
+          <span>{at + 1} {T.libro.of} {pages}</span>
+          <button type="button" className="escritorio-placa" disabled={at >= pages - 1} onClick={() => setAt(at + 1)} aria-label={T.libro.next}><ChevronRight size={16} /></button>
+        </nav>
+      )}
+      <PegarDialog target={paste} onClose={() => setPaste(null)} />
     </div>
   )
 }
 
 function Draft({ letter }) {
   return (
-    <div className={`manuscript letter-${letter.stationery} rounded-[3px] p-5 shadow-lg`} style={{ minHeight: 150 }}>
-      <p className="typed text-[11px] tracking-widest uppercase opacity-60">{T.carta.drafts}</p>
-      <p className="typed mt-2 line-clamp-4 text-sm">{letter.excerpt || letter.subject}</p>
+    <div className={`manuscript letter-${letter.stationery} escritorio-borrador`}>
+      <p className="typed text-[10px] tracking-widest uppercase opacity-60">Borrador</p>
+      <p className="typed mt-1 line-clamp-3 text-xs">{letter.subject || letter.excerpt}</p>
     </div>
   )
 }
@@ -156,7 +188,7 @@ function Composer({ data }) {
   if (!ready) return <div className="grid min-h-[50dvh] place-items-center"><Spinner /></div>
 
   return (
-    <div className="pareja-wrap">
+    <div className="eros-carta pareja-wrap">
       <div className="mx-auto max-w-3xl">
         <p className="pareja-kicker mb-3">Para {data.couple.partner.name}</p>
         <div className={`manuscript typewriter-sheet letter-${f.stationery} rounded-[4px] px-5 pt-8 pb-10 sm:px-12`}>
