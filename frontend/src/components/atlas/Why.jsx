@@ -1,3 +1,4 @@
+import Expandable from './Expandable'
 import { useEffect, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
@@ -51,7 +52,7 @@ export default function Why({ bookId, cards = [], onOpen }) {
   }
   return (
     <section aria-label="¿Por qué?">
-      <CausalMap bookId={bookId} cards={cards} selected={id} onSelect={setId} onOpen={onOpen} />
+      <Expandable label="Mapa de causas"><CausalMap bookId={bookId} cards={cards} selected={id} onSelect={setId} onOpen={onOpen} /></Expandable>
       <details className="atlas-more atlas-quiet">
         <summary>Cómo leer este mapa</summary>
         <p className="atlas-lead">Hacia atrás, las causas; hacia delante, las consecuencias. Cada paso dice si viene de un conector del texto, de tu decisión o de una cadena calculada.</p>

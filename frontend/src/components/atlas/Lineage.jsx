@@ -1,3 +1,4 @@
+import Expandable from './Expandable'
 import { useEffect, useMemo, useState } from 'react'
 import { atlasApi } from '../../lib/atlas/api'
 import { useAtlasRevision } from '../../lib/atlas/revision'
@@ -67,7 +68,7 @@ export default function Lineage({ bookId, cards = [], phone = false, onOpen }) {
       <GroupSelect cfg={cfg} value={group} onChange={setGroup} label="Familia o grupo" />
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
       {tree && (
-        <KinMap bookId={bookId} tree={tree} cards={cards} types={kinTypes} selected={open} onSelect={(i) => setOpen(open === i ? null : i)} onOpen={onOpen} onDone={setMsg} />
+        <Expandable label="Linaje"><KinMap bookId={bookId} tree={tree} cards={cards} types={kinTypes} selected={open} onSelect={(i) => setOpen(open === i ? null : i)} onOpen={onOpen} onDone={setMsg} /></Expandable>
       )}
       <details className="atlas-more atlas-quiet">
       <summary>Ver como lista</summary>

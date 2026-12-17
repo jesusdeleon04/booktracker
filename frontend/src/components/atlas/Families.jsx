@@ -1,3 +1,4 @@
+import Expandable from './Expandable'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { atlasApi } from '../../lib/atlas/api'
@@ -78,7 +79,7 @@ export default function Families({ bookId, cards = [] }) {
               <button type="button" className="atlas-btn is-sm"
                 onClick={() => save(saved.filter((_x, k) => k !== i).map(keep), 'Familia borrada: lo que proponía se retiró. Puedes deshacerlo en Historial.')}>Borrar</button>
             </div>
-            <FamilyCluster family={f} onChange={(next) => save(saved.map((x, k) => (k === i ? keep(next) : keep(x))), 'Familia guardada.')} />
+            <Expandable label="Familia semántica"><FamilyCluster family={f} onChange={(next) => save(saved.map((x, k) => (k === i ? keep(next) : keep(x))), 'Familia guardada.')} /></Expandable>
             {f.note && <p className="atlas-hint">Tu nota: {f.note}</p>}
             {res && <FamilyResult res={res} bookId={bookId} cards={cards} />}
           </article>
