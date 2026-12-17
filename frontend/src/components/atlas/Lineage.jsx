@@ -9,6 +9,7 @@ import CardSelect from './CardSelect'
 import { contextKinds } from '../../lib/atlas/kinds'
 import AtlasSelect from './AtlasSelect'
 import Board from './Board'
+import KinMap from './KinMap'
 
 /**
  * Bloque C1 · Linaje: the family tree by generations (longest path progenitor → child; partners and siblings on the same
@@ -16,7 +17,7 @@ import Board from './Board'
  * decision), its inverse read from the other side, and forms to add, retype, accept, dismiss or delete. Kinship derived
  * from the graph (grandparents, uncles, cousins, in-laws) is computed when a person is opened, with its chain: never stored.
  */
-export default function Lineage({ bookId, cards = [], phone = false }) {
+export default function Lineage({ bookId, cards = [], phone = false, onOpen }) {
   const corpus = useCorpus()
   const cfg = useAtlasConfig(bookId)
   const rev = useAtlasRevision(bookId)
@@ -57,12 +58,19 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
 
   return (
     <section aria-label="Linaje">
-      <p className="atlas-lead">El árbol sale de tus parentescos y de los que el texto dice («hija de», «la hermana de», «viuda de»). Lo que propone el Atlas lleva su frase y espera tu decisión.</p>
-      <BasisLegend />
-      <CorpusScore corpus={corpus} method="parentesco" />
+      <details className="atlas-more atlas-quiet">
+        <summary>Cómo leer el árbol</summary>
+        <p className="atlas-lead">El árbol sale de tus parentescos y de los que el texto dice («hija de», «la hermana de», «viuda de»). Lo que propone el Atlas lleva su frase y espera tu decisión.</p>
+        <BasisLegend />
+        <CorpusScore corpus={corpus} method="parentesco" />
+      </details>
       <GroupSelect cfg={cfg} value={group} onChange={setGroup} label="Familia o grupo" />
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
-      {tree && tree.people.length === 0 && <p className="atlas-empty">Aún no hay parentescos. Añade uno abajo o pulsa «Leer libro».</p>}
+      {tree && (
+        <KinMap bookId={bookId} tree={tree} cards={cards} types={kinTypes} selected={open} onSelect={(i) => setOpen(open === i ? null : i)} onOpen={onOpen} onDone={setMsg} />
+      )}
+      <details className="atlas-more atlas-quiet">
+      <summary>Ver como lista</summary>
       {tree && tree.people.length > 0 && !phone && (
         <div className="atlas-tree" role="list" aria-label="Árbol por generaciones">
           {tree.generations.map((row, g) => (
@@ -158,6 +166,7 @@ export default function Lineage({ bookId, cards = [], phone = false }) {
         </form>
       )}
       {tree?.note && <p className="atlas-hint">{tree.note}</p>}
+      </details>
     </section>
   )
 }

@@ -401,3 +401,4 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-causal-edge.is-pending .line { stroke: #9b8cf0; stroke-dasharray: 4 4; }
 .atlas-causal-edge.is-on .line { stroke: #e0b25a; stroke-width: 3; }
 .atlas-causal-drawing { stroke: #e0b25a; stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
+.atlas-causal-edge text { fill: #e0b25a; font-family: var(--font-hand); font-size: 15px; paint-order: stroke; stroke: #0c0a18; stroke-width: 4px; }

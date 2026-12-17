@@ -8,7 +8,7 @@ import { CrossTable, History, Settings } from './Manage'
 /** Bloque A · the Atlas views for managing the book's data: the cross table, the history and the book's own menus. */
 export default function ManageViews({ vista, bookId, names, onOpen, cards = [] }) {
   const phone = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches
-  if (vista === 'linaje') return <Lineage bookId={bookId} cards={cards} phone={phone} />
+  if (vista === 'linaje') return <Lineage bookId={bookId} cards={cards} phone={phone} onOpen={onOpen} />
   if (vista === 'porque') return <Why bookId={bookId} cards={cards} onOpen={onOpen} />
   if (vista === 'continuidad') return <Continuity bookId={bookId} cards={cards} />
   if (vista === 'familias') return <Families bookId={bookId} cards={cards} />
