@@ -1,0 +1,46 @@
+.atlas-canvas-stage { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 40%, rgba(70, 55, 130, 0.25), rgba(6, 6, 11, 0.35) 75%); }
+.atlas-canvas-svg { display: block; width: 100%; height: max(560px, 76vh); touch-action: none; cursor: grab; }
+.atlas-canvas-svg text { user-select: none; }
+.atlas-piece { cursor: pointer; transition: opacity 0.15s; }
+.atlas-piece.is-dim, .atlas-tie.is-dim { opacity: 0.16; }
+.atlas-piece .shape { fill: rgba(18, 14, 34, 0.96); stroke: #e0b25a; stroke-width: 2; }
+.atlas-piece.is-lugar .shape { fill: rgba(16, 38, 38, 0.96); }
+.atlas-piece.is-hito .shape { fill: rgba(44, 28, 14, 0.96); }
+.atlas-piece.is-tema .shape { fill: rgba(32, 24, 62, 0.96); }
+.atlas-piece.is-simbolo .shape { fill: rgba(50, 20, 24, 0.96); }
+.atlas-piece.is-idea .shape, .atlas-piece.is-concepto .shape { fill: rgba(30, 26, 52, 0.96); }
+.atlas-piece.is-nota .shape { fill: rgba(52, 44, 28, 0.96); }
+.atlas-piece.from-generated_confirmed .shape { stroke: #6fb59a; }
+.atlas-piece.from-generated_unconfirmed .shape { stroke: #9b8cf0; stroke-dasharray: 5 4; }
+.atlas-piece.is-on .shape { stroke-width: 4; filter: drop-shadow(0 0 8px rgba(224, 178, 90, 0.8)); }
+.atlas-piece .initial { font-family: var(--display); font-size: 20px; fill: #ece8dc; }
+.atlas-piece .title { font-family: var(--display); font-size: 15px; fill: #ece8dc; paint-order: stroke; stroke: #0c0a18; stroke-width: 4px; }
+.atlas-piece .mark { font-size: 12px; fill: #e0b25a; }
+.atlas-piece .anchor { fill: #e0b25a; cursor: crosshair; }
+.atlas-tie { cursor: pointer; }
+.atlas-tie .hit { stroke: transparent; stroke-width: 18; }
+.atlas-tie .line { stroke: rgba(236, 232, 220, 0.55); stroke-width: 1.4; }
+.atlas-tie .head { fill: #ece8dc; }
+.atlas-tie.is-lit .line { stroke: #e0b25a; stroke-width: 3; }
+.atlas-tie.is-pending .line { stroke: #9b8cf0; stroke-dasharray: 4 4; }
+.atlas-tie text { fill: #e0b25a; font-family: var(--font-hand); font-size: 16px; paint-order: stroke; stroke: #0c0a18; stroke-width: 4px; }
+.atlas-region ellipse { fill: rgba(155, 140, 240, 0.07); stroke: rgba(155, 140, 240, 0.45); stroke-dasharray: 3 7; }
+.atlas-region text { fill: #b9aef5; font-family: var(--display); font-size: 20px; cursor: move; }
+.atlas-canvas-tools { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.atlas-canvas-tools button, .atlas-canvas-filters > summary { border: 1px solid var(--line); background: rgba(12, 10, 24, 0.85); color: inherit; border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; list-style: none; }
+.atlas-canvas-filters > div { position: absolute; z-index: 2; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; width: min(340px, 80vw); padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(12, 10, 24, 0.97); }
+.atlas-canvas-filters > div .atlas-eyebrow { width: 100%; }
+.atlas-canvas-filters button[aria-pressed='false'] { opacity: 0.45; }
+.atlas-canvas-panel { position: absolute; top: 10px; right: 10px; bottom: 10px; width: min(300px, calc(100% - 20px)); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(12, 10, 24, 0.96); }
+.atlas-canvas-panel > b { font-family: var(--display); font-size: 20px; padding-right: 24px; }
+.atlas-canvas-panel .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.atlas-canvas-panel .close { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: inherit; font-size: 22px; cursor: pointer; }
+.atlas-canvas-panel input { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px dashed var(--line); background: transparent; color: inherit; }
+.atlas-canvas-panel blockquote { margin: 0; font-family: var(--display); border-left: 2px solid var(--amber); padding-left: 10px; }
+.atlas-canvas-panel blockquote a { display: block; font-size: 12px; color: var(--amber); }
+@media (max-width: 640px) { .atlas-canvas-panel { top: auto; left: 10px; width: auto; max-height: 55%; } }
+.atlas-tie text { pointer-events: none; }
+.atlas-canvas-filters input[type='color'] { width: 34px; height: 26px; padding: 0; border: 0; background: none; }
+.atlas-canvas-filters .kind-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.atlas-canvas-filters .kind-row > span { flex: 1; font-size: 12px; }
+.atlas-canvas-panel textarea, .atlas-canvas-filters > div input[type='text'] { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px dashed var(--line); background: transparent; color: inherit; }

@@ -1,3 +1,4 @@
+import Expandable from '../../components/atlas/Expandable'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { atlasApi } from '../../lib/atlas/api'
@@ -9,6 +10,7 @@ import Sky from '../../components/atlas/Sky'
 import Cover from '../../components/atlas/Cover'
 import { EntityCard, EntityList } from '../../components/atlas/Cards'
 import CardMap from '../../components/atlas/CardMap'
+import LivingCanvas from '../../components/atlas/LivingCanvas'
 import NewCard from '../../components/atlas/NewCard'
 import { FindingsTray, OrphansTray } from '../../components/atlas/Trays'
 import { LayerFilter, inLayer } from '../../components/atlas/Origin'
@@ -254,10 +256,18 @@ export default function Atlas() {
                   {shown.some((e) => e.origin === 'generated_unconfirmed') && (
                     <p className="atlas-hint">Cada propuesta dice por qué se hizo, con qué método y dónde aparece. Confírmala, cambia su tipo o descártala: lo descartado no vuelve.</p>
                   )}
-                  {cat?.key === "lugares" || cat?.key === "simbolos" ? (
+                  {!cat ? (
                     <>
-                      <CardMap key={cat.key} bookId={bookId} cards={shown} all={entities} kind={cat.kinds[0]} label={cat.key === "lugares" ? "Mapa de lugares" : "Tablero de símbolos"}
-                        lineWord={cat.key === "lugares" ? "Camino o relación" : "Qué los une"} onOpen={openCard} onChanged={load} />
+                      <Expandable label="Lienzo de la obra"><LivingCanvas bookId={bookId} cards={entities} layer={layer} onOpen={openCard} onChanged={load} /></Expandable>
+                      <details className="atlas-more atlas-quiet">
+                        <summary>Ver como tarjetas</summary>
+                        <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
+                      </details>
+                    </>
+                  ) : cat.key === "lugares" || cat.key === "simbolos" ? (
+                    <>
+                      <Expandable label="Tablero"><CardMap key={cat.key} bookId={bookId} cards={shown} all={entities} kind={cat.kinds[0]} label={cat.key === "lugares" ? "Mapa de lugares" : "Tablero de símbolos"}
+                        lineWord={cat.key === "lugares" ? "Camino o relación" : "Qué los une"} onOpen={openCard} onChanged={load} /></Expandable>
                       <details className="atlas-more atlas-quiet">
                         <summary>Ver como tarjetas</summary>
                         <EntityList entities={shown} title={cat?.title || 'Todas las fichas'} threads={links.filter(([a, b]) => shown.some((e) => e.id === a) && shown.some((e) => e.id === b))} onOpen={openCard} onAct={actOn} empty={summary?.analyzed ? 'Todavía no hay fichas aquí.' : 'Aún sin fichas: analiza el libro o añade una en el buzón de la portada.'} />
