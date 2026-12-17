@@ -29,7 +29,7 @@ def poly_mask(points, size=(900, 900)):
 
 def cut(im, points, band=7, refine=True, extra=()):
     """RGBA of `im` inside the outline; `extra` are thin parts (cords, wire) added as drawn."""
-    base = poly_mask(points)
+    base = poly_mask(points, im.size)
     alpha = base
     if refine:
         k = np.ones((band * 2 + 1,) * 2, np.uint8)
@@ -42,7 +42,7 @@ def cut(im, points, band=7, refine=True, extra=()):
         alpha = np.where((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
         alpha = cv2.morphologyEx(alpha, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     for e in extra:
-        alpha = np.maximum(alpha, poly_mask(e))
+        alpha = np.maximum(alpha, poly_mask(e, im.size))
     # un píxel hacia dentro y borde suave: sin halo del fondo
     alpha = cv2.erode(alpha, np.ones((3, 3), np.uint8))
     out = im.convert("RGBA")
@@ -148,12 +148,13 @@ def carta():
 
 def citas():
     im = photo("citas")
-    olive = [(38, 292), (50, 262), (80, 236), (110, 214), (170, 206), (230, 208), (292, 240), (330, 254), (372, 290), (384, 320),
-             (372, 350), (330, 368), (300, 380), (262, 362), (224, 376), (205, 398), (184, 398), (172, 372), (130, 366), (100, 350), (62, 330)]
-    tree = cut(im, olive, band=9)
+    # el olivo entero (copa y tronco) del paisaje de fondo: más nítido que los de la foto del picnic
+    olive = [(200, 690), (225, 628), (300, 585), (350, 545), (420, 565), (455, 600), (500, 540), (545, 535), (580, 590), (640, 640),
+             (655, 690), (625, 735), (640, 775), (570, 800), (505, 790), (480, 800), (455, 830), (445, 885), (462, 910), (400, 910),
+             (432, 880), (425, 825), (395, 790), (340, 820), (265, 815), (215, 770), (190, 725)]
+    tree = cut(photo("olivar"), olive, band=10)
     tree = tree.crop(tree.getbbox())
-    tree = ImageEnhance.Contrast(tree).enhance(1.45)
-    tree = ImageEnhance.Brightness(tree).enhance(0.78)
+    tree = ImageEnhance.Contrast(tree).enhance(1.12)
     # el suelo del diorama: un disco de hierba con la manta, y su corte de tierra
     W, H = 900, 760
     top = Image.new("L", (900, 900), 0)
@@ -173,19 +174,18 @@ def citas():
         x, y = 450 + 404 * math.cos(a), y0 + 225 + 225 * math.sin(a) + rnd.uniform(5, 50)
         r, tone = rnd.uniform(2, 6), rnd.randint(50, 130)
         d.ellipse((x - r, y - r * 0.7, x + r, y + r * 0.7), fill=(tone, int(tone * 0.75), int(tone * 0.5), 255))
-    trees = []
-    for scale, flip, x in ((1.05, False, 96), (0.9, True, 500)):
-        t = tree.resize((int(tree.width * scale), int(tree.height * scale)), Image.LANCZOS)
-        trees.append((t.transpose(Image.FLIP_LEFT_RIGHT) if flip else t, x))
     out.alpha_composite(disc, (45, y0))
     d = ImageDraw.Draw(out)
-    for t, x in trees:  # troncos plantados en la hierba, y encima las copas
-        cx, foot = x + t.width // 2, y0 + 78
-        d.ellipse((cx - 46, foot - 10, cx + 52, foot + 16), fill=(24, 30, 10, 255))
-        d.polygon([(cx - 8, y0 - 70), (cx + 9, y0 - 70), (cx + 12, foot - 12), (cx + 27, foot + 6), (cx + 4, foot), (cx - 6, foot + 8), (cx - 12, foot - 2), (cx - 28, foot + 5), (cx - 13, foot - 14)], fill=(58, 40, 25, 255))
-        d.line([(cx - 2, y0 - 34), (cx - 34, y0 - 74)], fill=(58, 40, 25, 255), width=7)
-        d.line([(cx + 3, y0 - 44), (cx + 36, y0 - 80)], fill=(58, 40, 25, 255), width=6)
-        out.alpha_composite(t, (x, y0 - 40 - t.height))
+    for scale, flip, x, foot in ((0.8, False, 40, y0 + 112), (0.66, True, 565, y0 + 80)):
+        t = tree.resize((int(tree.width * scale), int(tree.height * scale)), Image.LANCZOS)
+        trunk = 0.54
+        if flip:
+            t, trunk = t.transpose(Image.FLIP_LEFT_RIGHT), 1 - trunk
+        cx = x + int(t.width * trunk)
+        shadow = Image.new("RGBA", out.size, (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).ellipse((cx - 30, foot - 14, cx + 110, foot + 14), fill=(18, 22, 6, 190))
+        out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(7)))
+        out.alpha_composite(t, (x, foot - t.height + 4))
     d = ImageDraw.Draw(out)
     for _ in range(900):  # hierba que sobresale del borde
         a = rnd.uniform(0, math.tau)
