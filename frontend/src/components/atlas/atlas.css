@@ -402,3 +402,12 @@ g:hover > .atlas-arc { opacity: 1; stroke-width: 2.2; }
 .atlas-causal-edge.is-on .line { stroke: #e0b25a; stroke-width: 3; }
 .atlas-causal-drawing { stroke: #e0b25a; stroke-width: 2; stroke-dasharray: 5 4; pointer-events: none; }
 .atlas-causal-edge text { fill: #e0b25a; font-family: var(--font-hand); font-size: 15px; paint-order: stroke; stroke: #0c0a18; stroke-width: 4px; }
+
+.atlas-cluster { display: grid; justify-items: center; gap: 10px; margin: 8px 0; }
+.atlas-cluster-core { border-radius: 999px; padding: 18px 30px; border: 2px solid #e0b25a; font-family: var(--display); font-size: 24px; background: radial-gradient(circle, rgba(224, 178, 90, 0.25), transparent 75%); }
+.atlas-cluster-zone { width: 100%; border: 1px dashed var(--line); border-radius: 40px; padding: 10px 18px; text-align: center; }
+.atlas-cluster-zone.is-exclude { opacity: 0.7; }
+.atlas-cluster-terms { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-top: 6px; }
+.atlas-cluster-item { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }
+.atlas-cluster-term { touch-action: none; cursor: grab; border: 1px solid rgba(224, 178, 90, 0.6); border-radius: 999px; padding: 6px 14px; background: rgba(16, 13, 30, 0.9); color: #ece8dc; font-family: var(--font-hand); font-size: 18px; }
+.atlas-cluster-terms input { width: 110px; border-radius: 999px; padding: 6px 12px; border: 1px dashed var(--line); background: transparent; color: inherit; }

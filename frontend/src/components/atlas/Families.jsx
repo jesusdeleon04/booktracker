@@ -8,6 +8,7 @@ import { Method } from './Origin'
 import CardSelect from './CardSelect'
 import { useAtlasCapabilities } from '../../lib/atlas/capabilities'
 import Board from './Board'
+import FamilyCluster from './FamilyCluster'
 
 /**
  * Familias semánticas · the author's families (canonical term, variants, semantic field), crossed with the text by the local
@@ -57,7 +58,10 @@ export default function Families({ bookId, cards = [] }) {
   const th = data?.thresholds
   return (
     <section aria-label="Familias semánticas">
-      <p className="atlas-lead">Reúne las palabras de una misma idea: el término canónico, sus variantes y los términos de su campo. El Atlas las busca en tu texto en tu equipo, sin servicios externos, y te enseña qué palabra apareció, de qué tipo y en qué cita. Tú decides qué hacer con lo que encuentra.</p>
+      <details className="atlas-more atlas-quiet">
+        <summary>Cómo funcionan las familias</summary>
+        <p className="atlas-lead">Reúne las palabras de una misma idea: el término canónico, sus variantes y los términos de su campo. El Atlas las busca en tu texto en tu equipo, sin servicios externos, y te enseña qué palabra apareció, de qué tipo y en qué cita. Tú decides qué hacer con lo que encuentra.</p>
+      </details>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
       {saved.length === 0 && editing == null && <p className="atlas-empty">Aún no tienes familias. Crea una, o elige una ficha y deja que el Atlas te prepare un borrador con las palabras de tu propio libro.</p>}
       {saved.map((f, i) => {
@@ -74,6 +78,7 @@ export default function Families({ bookId, cards = [] }) {
               <button type="button" className="atlas-btn is-sm"
                 onClick={() => save(saved.filter((_x, k) => k !== i).map(keep), 'Familia borrada: lo que proponía se retiró. Puedes deshacerlo en Historial.')}>Borrar</button>
             </div>
+            <FamilyCluster family={f} onChange={(next) => save(saved.map((x, k) => (k === i ? keep(next) : keep(x))), 'Familia guardada.')} />
             {f.note && <p className="atlas-hint">Tu nota: {f.note}</p>}
             {res && <FamilyResult res={res} bookId={bookId} cards={cards} />}
           </article>
