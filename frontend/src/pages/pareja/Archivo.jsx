@@ -18,7 +18,7 @@ import { useStore } from '../../store/useStore'
 const FILTERS = ['all', 'photo', 'song', 'video', 'memory', 'quote', 'milestone']
 
 const CHEST = { src: '/eros/archivo-escena.webp', width: 1261, height: 643 }
-const SLOTS = [[21.5, 33, -2], [32.5, 32.5, 2], [43.5, 32, -1], [54.5, 31.5, 2], [22, 45, 2], [33, 44.5, -2], [44, 44, 1], [55, 43.5, -2]]
+const SLOTS = [[21.5, 36, -2], [32.8, 35.5, 2], [44.1, 35, -1], [55.4, 34.5, 2]]
 /** The compartments of the chest, as [left, top, width, height] in % of the picture: touching one keeps only that kind. */
 const HOLES = { photo: [23, 59, 15, 24], song: [37, 57, 9.5, 12], video: [40, 70, 11.5, 10], memory: [47, 52, 11, 13], quote: [52, 64, 11, 10], milestone: [59, 51, 12, 13] }
 
