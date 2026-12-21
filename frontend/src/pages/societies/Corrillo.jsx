@@ -37,8 +37,8 @@ function Note({ m, byId, canModerate, onSeal, onReply, onDelete, onPin }) {
 }
 
 /** Composer shared by the chat and by «Escribir algo nuevo». */
-export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, onCancelReply, fixedKind }) {
-  const [kind, setKind] = useState(fixedKind || 'text')
+export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, onCancelReply, fixedKind, initialKind }) {
+  const [kind, setKind] = useState(fixedKind || initialKind || 'text')
   const [body, setBody] = useState('')
   const [meta, setMeta] = useState({ title: '', author: '', page: '' })
   const [busy, setBusy] = useState(false)
@@ -92,7 +92,7 @@ export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, o
   )
 }
 
-/** Pantalla 4 · El corrillo: un cuaderno compartido sobre la mesa. Temas como marcapáginas, sellos en vez de «me gusta». */
+/** El corrillo: un cuaderno compartido sobre la mesa. Temas como marcapáginas, sellos en vez de «me gusta». */
 export default function Corrillo() {
   const { society, reload } = useSociety()
   const [params, setParams] = useSearchParams()

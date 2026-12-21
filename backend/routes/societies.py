@@ -5,15 +5,18 @@ By invitation only. Roles: Capitán, Guardianes, Miembros. Inside: a chat by top
 (el corrillo), shared readings, votes for the anthem and the emblem, and the
 cuaderno de actas. Everything is private to the members.
 """
+import hashlib
 from datetime import timedelta
 
 from flask import Blueprint, Response, abort, request
 from models import User, db
 from services import pareja_music as M
 from services import social as S
+from services import anthem_sources as A
 from services import societies as X
 from societies_models import (Society, SocietyBallot, SocietyEvent, SocietyInvite, SocietyMember, SocietyMessage,
-                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote, SocietyDayVerse, SocietyTopicProposal)
+                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote, SocietyDayVerse, SocietyTopicProposal,
+                             SocietyAnthemAudio, SocietyMemberVerse)
 
 from .common import fail, ok
 from .social import _int, _payload, people
@@ -35,7 +38,9 @@ def _roster(society_id, viewer):
     rows = SocietyMember.query.filter_by(society_id=society_id).order_by(SocietyMember.joined_at, SocietyMember.id).all()
     cards = people([m.user_id for m in rows])
     order = {"captain": 0, "guardian": 1, "member": 2}
-    return [X.member_dict(m, cards, viewer) for m in sorted(rows, key=lambda m: (order[m.role], m.joined_at or X.now()))]
+    verses = {v.member_id: v.body for v in SocietyMemberVerse.query.filter(SocietyMemberVerse.member_id.in_([m.id for m in rows])).all()}
+    return [{**X.member_dict(m, cards, viewer), "verse": verses.get(m.id, ""), "mine": m.id == viewer.id}
+            for m in sorted(rows, key=lambda m: (order[m.role], m.joined_at or X.now()))]
 
 
 def _full(society, member, user):
@@ -554,16 +559,9 @@ def propose(sid, kind):
         return fail(f"Ya hay {X.MAX_PROPOSALS} propuestas.", 409)
     S.rate_limit(SocietyProposal.query.filter_by(proposer_id=user.id), SocietyProposal.created_at, "society_proposal")
     if kind == "anthem":
-        data = _payload()
-        try:
-            card = M.provider.lookup(data.get("trackId"))
-        except M.MusicUnavailable:
-            return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
-        if not card:
-            return fail("No encontré esa canción.", 404)
-        if any((p.song or {}).get("id") == card["id"] for p in SocietyProposal.query.filter_by(ballot_id=ballot.id, removed_at=None)):
-            return fail("Esa canción ya está propuesta.", 409)
-        prop = SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, song=card)
+        prop, audio, problem = _anthem_proposal(ballot, user)
+        if problem:
+            return problem
     else:
         from .studio import _sniff
 
@@ -579,8 +577,83 @@ def propose(sid, kind):
         prop = SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, image_data=blob, image_mime=mime,
                                caption=X.short(request.form.get("caption"), 120) or None)
     db.session.add(prop)
+    if kind == "anthem" and audio:
+        db.session.flush()
+        db.session.add(SocietyAnthemAudio(proposal_id=prop.id, data=audio, size=len(audio)))
+        # reassigned, not mutated: the JSON column only notices a new object
+        prop.song = {**prop.song, "audioUrl": f"/api/sociedades/{sid}/proposals/{prop.id}/audio", "sync_state": "ok"}
     db.session.commit()
     return ok(X.ballot_dict(ballot, user.id, sid), 201)
+
+
+def _anthem_proposal(ballot, user):
+    """(proposal, mp3 bytes or None, error response or None) from any of the four sources."""
+    data = request.form if request.files else _payload()
+    source = data.get("source") or ("mp3" if request.files else "itunes")
+    title, artist = X.short(data.get("title"), 200), X.short(data.get("artist"), 200)
+    audio = None
+    try:
+        if source == "itunes":
+            found = M.provider.lookup(data.get("trackId"))
+            if not found:
+                return None, None, fail("No encontré esa canción.", 404)
+            song = A.from_catalog(found)
+        elif source == "spotify":
+            tid = A.spotify_id(data.get("url"))
+            if not tid:
+                return None, None, fail("Pega el enlace o la URI de una canción de Spotify.")
+            info = A.spotify_oembed(tid)
+            title = title or info.get("title", "")
+            if not title:
+                return None, None, fail("No pude leer el título: escríbelo.")
+            song = A.card("spotify", tid, title, artist, info.get("cover"), storeUrl=f"https://open.spotify.com/track/{tid}",
+                          embedUrl=f"https://open.spotify.com/embed/track/{tid}")
+        elif source == "apple":
+            ids = A.apple_ids(data.get("url"))
+            if not ids:
+                return None, None, fail("Pega el enlace de una canción de Apple Music.")
+            country, album, track = ids
+            try:
+                found = M.provider.lookup(track) or {}
+            except M.MusicUnavailable:
+                found = {}
+            title, artist = title or found.get("title", ""), artist or found.get("artist", "")
+            if not title:
+                return None, None, fail("No pude leer el título: escríbelo.")
+            tail = f"album/{album}?i={track}" if album else f"song/{track}"
+            song = A.card("apple", track, title, artist, found.get("artworkUrl"), previewUrl=found.get("previewUrl"),
+                          storeUrl=f"https://music.apple.com/{country}/{tail}", embedUrl=f"https://embed.music.apple.com/{country}/{tail}")
+        elif source == "mp3":
+            file = request.files.get("file")
+            if not file:
+                return None, None, fail("Elige el archivo MP3.")
+            audio = file.read(A.MAX_AUDIO_BYTES + 1)
+            if len(audio) > A.MAX_AUDIO_BYTES:
+                return None, None, fail(f"El MP3 pesa más de {A.MAX_AUDIO_BYTES // (1024 * 1024)} MB.", 413)
+            if not A.is_mp3(audio[:4]):
+                return None, None, fail("Ese archivo no es un MP3.", 415)
+            if not title:
+                return None, None, fail("Escribe el título.")
+            song = A.card("mp3", hashlib.sha256(audio).hexdigest()[:32], title, artist)
+        else:
+            return None, None, fail("Fuente no reconocida.")
+    except M.MusicUnavailable:
+        return None, None, fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
+    if any((p.song or {}).get("id") == song["id"] for p in SocietyProposal.query.filter_by(ballot_id=ballot.id, removed_at=None)):
+        return None, None, fail("Esa canción ya está propuesta.", 409)
+    return SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, song=song), audio, None
+
+
+@bp.get("/<int:sid>/proposals/<int:pid>/audio")
+def proposal_audio(sid, pid):
+    user = _me()
+    X.my_society(user, sid)
+    prop = db.session.get(SocietyProposal, pid)
+    ballot = db.session.get(SocietyBallot, prop.ballot_id) if prop else None
+    row = db.session.get(SocietyAnthemAudio, pid) if ballot and ballot.society_id == sid else None
+    if not row:
+        abort(404, description="Audio no encontrado.")
+    return _image(row.data, "audio/mpeg")
 
 
 @bp.get("/<int:sid>/proposals/<int:pid>/image")
@@ -605,6 +678,7 @@ def remove_proposal(sid, kind, pid):
     if prop.proposer_id != user.id and me.role not in ("captain", "guardian"):
         return fail("Solo quien la propuso o un Guardián puede retirarla.", 403)
     prop.removed_at = X.now()
+    SocietyAnthemAudio.query.filter_by(proposal_id=pid).delete()
     SocietyVote.query.filter_by(ballot_id=ballot.id, proposal_id=pid).delete()
     db.session.commit()
     return ok(X.ballot_dict(ballot, user.id, sid))
@@ -744,3 +818,6 @@ def set_day_verse(sid):
         db.session.add(verse)
     db.session.commit()
     return ok({"saved": bool(body)})
+
+
+from routes import societies_rooms  # noqa: E402,F401  letters, challenges, library, anthology (same blueprint)

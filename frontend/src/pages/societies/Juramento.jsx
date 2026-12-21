@@ -4,7 +4,7 @@ import { useSociety } from './shared'
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long' })
 
-/** Pantalla 9 · Juramento e invitaciones: el pergamino y las cartas lacradas. */
+/** Juramento e invitaciones: el pergamino y las cartas lacradas. */
 export default function Juramento() {
   const { society, reload } = useSociety()
   const guardian = society.role !== 'member'
@@ -26,7 +26,6 @@ export default function Juramento() {
   const saveOath = async () => { try { await societiesApi.edit(society.id, { oath }); await reload(); setEditing(false) } catch (e) { setError(e.message) } }
   return (
     <main className="soc-wrap is-narrow">
-      <p className="soc-kicker">Pantalla 9</p>
       <h1 className="soc-title" style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>Juramento e invitaciones</h1>
       {!editing ? <div className="soc-oath">{society.oath}</div> : (
         <div style={{ margin: '18px 0' }}>

@@ -4,24 +4,22 @@
  * las tarjetas (móvil) y las pruebas.
  *
  * polys: contornos del objeto en coordenadas de la imagen. Los objetos que se solapan van después en la lista:
- * el último gana el clic. screen: ruta dentro de la sociedad (vacía = el corrillo). soon: aún sin construir.
+ * el último gana el clic. screen: ruta dentro de la sociedad (vacía = el corrillo).
  */
 export const CAVE_IMG = { src: '/sociedades/cueva.jpg', w: 1344, h: 756 }
 
 export const CAVE_OBJECTS = [
-  { id: 'shelf-right', label: 'Antología', hint: 'El libro colectivo de la sociedad', screen: 'antologia', soon: true, group: 'write',
+  { id: 'shelf-right', label: 'Antología', hint: 'El libro colectivo de la sociedad', screen: 'antologia', group: 'write',
     polys: [[[1100, 135], [1344, 135], [1344, 490], [1100, 490]]] },
-  { id: 'shelf-center', label: 'Biblioteca compartida', hint: 'Los libros que la sociedad lee', screen: 'biblioteca', soon: true, group: 'read',
+  { id: 'shelf-center', label: 'Biblioteca compartida', hint: 'Los libros que la sociedad lee', screen: 'biblioteca', group: 'read',
     polys: [[[585, 185], [745, 185], [745, 455], [585, 455]]] },
   { id: 'chalkboard', label: 'Temas y debates', hint: 'Las mesas de discusión de la casa', screen: 'temas', group: 'talk',
     polys: [[[800, 185], [1040, 185], [1036, 382], [802, 382]]] },
-  { id: 'lantern', label: 'Sesiones nocturnas', hint: 'Citas para leer en voz alta', screen: 'sesiones', soon: true, group: 'talk',
-    polys: [[[640, 40], [702, 40], [708, 182], [642, 182]]] },
   { id: 'rack', label: 'Ajustes', hint: 'Tu seudónimo, tu cargo y la salida', screen: 'ajustes', group: 'house',
     polys: [[[372, 228], [510, 228], [505, 400], [378, 400]]] },
   { id: 'backpack', label: 'Ajustes', hint: 'Tu seudónimo, tu cargo y la salida', screen: 'ajustes', group: 'house', hidden: true,
     polys: [[[1200, 540], [1295, 540], [1295, 650], [1200, 650]]] },
-  { id: 'bench', label: 'Desafíos', hint: 'Retos que la sociedad cumple junta', screen: 'desafios', soon: true, group: 'read',
+  { id: 'bench', label: 'Desafíos', hint: 'Retos que la sociedad cumple junta', screen: 'desafios', group: 'read',
     polys: [[[22, 480], [200, 480], [200, 670], [22, 670]]] },
   { id: 'trunk', label: 'Cuaderno de actas', hint: 'La memoria de la sociedad', screen: 'actas', group: 'house',
     polys: [[[318, 428], [440, 428], [440, 492], [318, 492]]] },
@@ -36,7 +34,7 @@ export const CAVE_OBJECTS = [
     polys: [[[392, 520], [514, 508], [520, 536], [432, 562], [392, 556]]] },
   { id: 'shield', label: 'Escudo', hint: 'Elegir el escudo o la bandera', screen: 'escudo', group: 'vote',
     polys: [[[712, 454], [782, 456], [782, 512], [748, 528], [716, 508]]] },
-  { id: 'typewriter', label: 'Cartas entre miembros', hint: 'Escribirle a alguien de la sociedad', screen: 'cartas', soon: true, group: 'write',
+  { id: 'typewriter', label: 'Cartas entre miembros', hint: 'Escribirle a alguien de la sociedad', screen: 'cartas', group: 'write',
     polys: [[[826, 445], [922, 445], [1006, 520], [1006, 556], [830, 548]]] },
   { id: 'book', label: 'Mesa de lecturas', hint: 'Poemas, citas y libros compartidos', screen: 'lecturas', group: 'read',
     polys: [[[432, 578], [482, 534], [560, 532], [670, 553], [642, 606], [490, 606]]] },

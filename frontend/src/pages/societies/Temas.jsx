@@ -4,7 +4,7 @@ import { HOUSE_TOPICS_FALLBACK } from '../../lib/societies/cave'
 import { societiesApi } from '../../lib/societies/api'
 import { useSociety } from './shared'
 
-/** Pantalla 6 · Temas y debates: la pizarra con los temas de la casa. (Los debates formales con bandos llegan después.) */
+/** Temas y debates: la pizarra con los temas de la casa. (Los debates formales con bandos llegan después.) */
 export default function Temas() {
   const { society, reload, base } = useSociety()
   const guardian = society.role !== 'member'
@@ -28,7 +28,6 @@ export default function Temas() {
   }
   return (
     <main className="soc-wrap is-narrow">
-      <p className="soc-kicker">Pantalla 6</p>
       <h1 className="soc-title" style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>Temas y debates</h1>
       <p className="soc-muted">Cada tema es una mesa del corrillo. Toca uno para conversar.</p>
       <ul className="soc-list">

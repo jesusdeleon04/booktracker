@@ -60,3 +60,15 @@ export function DayVerse({ verse }) {
     </blockquote>
   )
 }
+
+/** The heading of a room of the cave: its name and one line, no numbering. */
+export function Head({ title, children }) {
+  return (
+    <header className="soc-head">
+      <h1 className="soc-title">{title}</h1>
+      {children && <p>{children}</p>}
+    </header>
+  )
+}
+
+export const shortDate = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })

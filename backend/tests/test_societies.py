@@ -332,3 +332,117 @@ def test_the_day_verse_is_pinned_by_a_guardian_exactly_as_typed(c):
     assert data(c.get(BEA, f"/api/sociedades/{sid}"))["dayVerse"] == {"body": typed, "author": "Lorca"}
     data(c.put(ANA, url, json={"body": ""}))
     assert data(c.get(BEA, f"/api/sociedades/{sid}"))["dayVerse"] is None
+
+
+# ── the other rooms ───────────────────────────────────────────────────────
+
+SPOTIFY = "4uLU6hMCjMI75M1A2tKUQC"
+MP3 = b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\x00" * 200
+
+
+def test_letters_are_sealed_and_private_to_their_two_people(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/letters"
+    bea = next(m["userId"] for m in data(c.get(ANA, f"/api/sociedades/{sid}"))["roster"] if m["name"].startswith("Bea"))
+    text = "Querida Bea:\n\n   el viernes en la cueva."
+    letter = data(c.post(ANA, url, json={"to": bea, "body": text}), 201)
+    assert "body" not in data(c.get(BEA, url))[0] and data(c.get(CARO, url)) == []
+    assert c.post(CARO, f"{url}/{letter['id']}/open").status_code == 404
+    assert data(c.get(ANA, url))[0]["openedAt"] is None
+    opened = data(c.post(BEA, f"{url}/{letter['id']}/open"))
+    assert opened["body"] == text and opened["openedAt"]
+
+
+def test_outsiders_find_no_room_at_all(c):
+    sid = found(c)["id"]
+    for path in ("letters", "challenges", "library", "anthology", "proposals/1/audio"):
+        assert c.get(CARO, f"/api/sociedades/{sid}/{path}").status_code == 404, path
+    assert c.put(CARO, f"/api/sociedades/{sid}/me/verse", json={"body": "x"}).status_code == 404
+    assert c.post(CARO, f"/api/sociedades/{sid}/challenges", json={"title": "Uno", "goal": 1}).status_code == 404
+
+
+def test_challenges_are_cooperative_and_close_when_reached(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/challenges"
+    assert c.post(BEA, url, json={"title": "Doce poemas", "goal": 2}).status_code == 403
+    ch = data(c.post(ANA, url, json={"title": "Doce poemas", "goal": 2, "unit": "poemas"}), 201)
+    assert data(c.post(BEA, f"{url}/{ch['id']}/marks", json={}), 201)["done"] == 1
+    assert data(c.delete(BEA, f"{url}/{ch['id']}/marks"))["done"] == 0
+    c.post(BEA, f"{url}/{ch['id']}/marks", json={})
+    done = data(c.post(CARO, f"{url}/{ch['id']}/marks", json={"note": "Uno de Sor Juana"}), 201)
+    assert done["completed"] and done["done"] == 2 and len(done["hands"]) == 2
+    assert c.post(ANA, f"{url}/{ch['id']}/marks", json={}).status_code == 409
+    assert any(e["kind"] == "challenge" for e in data(c.get(ANA, f"/api/sociedades/{sid}/events")))
+
+
+def test_the_shelf_and_the_anthology_keep_the_words_as_written(c):
+    sid = with_members(c)
+    topic = general(c, sid)
+    url = f"/api/sociedades/{sid}/messages"
+    poem = "Primer verso\n     segundo, con sangría"
+    first = data(c.post(ANA, url, json={"topicId": topic, "kind": "poem", "body": poem}), 201)
+    for who in (ANA, BEA):
+        c.post(who, url, json={"topicId": topic, "kind": "book", "body": "Me gustó", "meta": {"title": "Rayuela", "author": "Cortázar"}})
+    books = data(c.get(CARO, f"/api/sociedades/{sid}/library"))
+    assert len(books) == 1 and books[0]["entries"] == 2 and len(books[0]["by"]) == 2
+    assert data(c.get(CARO, f"/api/sociedades/{sid}/anthology")) == []
+    c.post(BEA, f"{url}/{first['id']}/seals", json={"seal": "candle"})
+    assert [m["body"] for m in data(c.get(CARO, f"/api/sociedades/{sid}/anthology"))] == [poem]
+
+
+def test_each_member_writes_their_own_initiation_verse(c):
+    sid = with_members(c)
+    data(c.put(BEA, f"/api/sociedades/{sid}/me/verse", json={"body": "Caminante, no hay camino"}))
+    roster = data(c.get(ANA, f"/api/sociedades/{sid}"))["roster"]
+    assert {m["name"]: m["verse"] for m in roster}["Bea Poeta"] == "Caminante, no hay camino"
+
+
+def open_anthem(c, sid):
+    data(c.post(ANA, f"/api/sociedades/{sid}/ballots/anthem", json={"days": 1}), 201)
+    return f"/api/sociedades/{sid}/ballots/anthem/proposals"
+
+
+def test_spotify_and_apple_links_are_parsed_and_rebuilt(c, monkeypatch):
+    from services import anthem_sources as A
+
+    monkeypatch.setattr(A, "spotify_oembed", lambda tid: {"title": "Canción", "cover": None})
+    monkeypatch.setattr(M.provider, "lookup", lambda tid: {"id": tid, "title": "Otra", "artist": "Alguien", "artworkUrl": None, "previewUrl": None})
+    sid = with_members(c)
+    url = open_anthem(c, sid)
+    for bad in ({"source": "spotify", "url": f"https://evil.example/track/{SPOTIFY}"}, {"source": "spotify", "url": "javascript:alert(1)"},
+                {"source": "apple", "url": "https://music.apple.com.evil.example/es/song/x/12"}, {"source": "apple", "url": "http://music.apple.com/es/song/x/12"},
+                {"source": "otro", "url": "x"}):
+        assert c.post(ANA, url, json=bad).status_code == 400, bad
+    out = data(c.post(ANA, url, json={"source": "spotify", "url": f"https://open.spotify.com/intl-es/track/{SPOTIFY}?si=abc", "artist": "Quien"}), 201)
+    song = out["proposals"][0]["song"]
+    assert (song["source_type"], song["source_ref"], song["title"], song["artist"]) == ("spotify", SPOTIFY, "Canción", "Quien")
+    assert song["embedUrl"] == f"https://open.spotify.com/embed/track/{SPOTIFY}"
+    assert c.post(BEA, url, json={"source": "spotify", "url": f"spotify:track:{SPOTIFY}"}).status_code == 409
+    out = data(c.post(BEA, url, json={"source": "apple", "url": "https://music.apple.com/co/album/disco/111?i=222&x=<b>"}), 201)
+    song = out["proposals"][1]["song"]
+    assert song["embedUrl"] == "https://embed.music.apple.com/co/album/111?i=222" and song["title"] == "Otra"
+
+
+def test_mp3_anthems_are_checked_by_content_and_size_and_stay_private(c, monkeypatch):
+    from services import anthem_sources as A
+
+    sid = with_members(c)
+    url = open_anthem(c, sid)
+
+    def send(who, blob, title="Nuestra"):
+        return c.post(who, url, data={"title": title, "artist": "Casa", "file": (io.BytesIO(blob), "himno.mp3")})
+
+    assert send(ANA, b"<html>no soy audio</html>").status_code == 415
+    assert send(ANA, MP3, title="").status_code == 400
+    monkeypatch.setattr(A, "MAX_AUDIO_BYTES", 100)
+    assert send(ANA, MP3).status_code == 413
+    monkeypatch.setattr(A, "MAX_AUDIO_BYTES", 8 * 1024 * 1024)
+    out = data(send(ANA, MP3), 201)
+    prop = out["proposals"][0]
+    assert prop["song"]["source_type"] == "mp3" and prop["song"]["sync_state"] == "ok"
+    got = c.get(BEA, prop["song"]["audioUrl"])
+    assert got.status_code == 200 and got.data == MP3 and got.mimetype == "audio/mpeg"
+    assert c.get("tok-nadie", prop["song"]["audioUrl"]).status_code in (401, 403, 404)
+    data(c.post(BEA, f"/api/sociedades/{sid}/ballots/anthem/vote", json={"proposalId": prop["id"]}))
+    data(c.post(ANA, f"/api/sociedades/{sid}/ballots/anthem/close"))
+    assert data(c.get(BEA, f"/api/sociedades/{sid}"))["anthem"]["audioUrl"] == prop["song"]["audioUrl"]
