@@ -164,3 +164,26 @@ class SocietyEvent(db.Model):
     kind = db.Column(db.String(16), nullable=False)  # founded | joined | left | anthem | emblem | oath | role
     text = db.Column(db.String(300), nullable=False)
     created_at = db.Column(db.DateTime, default=_now, index=True)
+
+
+class SocietyTopicProposal(db.Model):
+    """A topic a member wishes for; a Guardian approves it (it becomes a SocietyTopic) or discards it."""
+
+    __tablename__ = "society_topic_proposals"
+    id = db.Column(db.Integer, primary_key=True)
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(40), nullable=False)
+    proposer_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    proposer_name = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
+class SocietyDayVerse(db.Model):
+    """The verso del día: typed by a Guardian, kept exactly as written. Nothing generates or rewrites it."""
+
+    __tablename__ = "society_day_verses"
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), primary_key=True)
+    body = db.Column(db.Text, nullable=False)
+    author = db.Column(db.String(120))
+    set_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at = db.Column(db.DateTime, default=_now)

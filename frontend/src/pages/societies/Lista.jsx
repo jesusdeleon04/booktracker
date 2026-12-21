@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import { Spinner } from '../../components/ui/Bits'
 import { societiesApi } from '../../lib/societies/api'
+import { inviteCode } from '../../lib/societies/cave'
 import { Crest, TopBar } from './shared'
 
 /** Pantalla 1 · Mis sociedades: un sello de cera por cada una. */
@@ -14,7 +15,6 @@ export default function Lista() {
   useEffect(() => {
     societiesApi.mine().then(setData).catch((e) => setError(e.message))
   }, [])
-  const cleanCode = (v) => v.trim().replace(/^.*\/invitacion\//, '').replace(/[?#].*$/, '')
   return (
     <>
       <TopBar to="/tertulia" label="Tertulia" />
@@ -25,9 +25,9 @@ export default function Lista() {
         <div className="soc-row" style={{ marginTop: 16 }}>
           <Link to="fundar" className="soc-btn"><Plus size={16} /> Fundar una sociedad</Link>
         </div>
-        <form className="soc-row" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (cleanCode(code)) navigate(`invitacion/${encodeURIComponent(cleanCode(code))}`) }}>
+        <form className="soc-row" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (inviteCode(code)) navigate(`invitacion/${encodeURIComponent(inviteCode(code))}`) }}>
           <input className="soc-input" style={{ maxWidth: 320 }} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Tengo una invitación: pega el código o el enlace" aria-label="Código de invitación" />
-          <button className="soc-btn is-ghost" type="submit" disabled={!cleanCode(code)}>Abrir invitación</button>
+          <button className="soc-btn is-ghost" type="submit" disabled={!inviteCode(code)}>Abrir invitación</button>
         </form>
         {error && <p className="soc-error">{error}</p>}
         {!data && !error && <div style={{ marginTop: 32 }}><Spinner /></div>}

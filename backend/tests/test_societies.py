@@ -46,7 +46,7 @@ def data(res, status=200):
 
 
 def found(c, tok=ANA, **kw):
-    return data(c.post(tok, "/api/sociedades", json={"name": "Los Poetas Vivos", "motto": "Carpe diem", "topics": ["Muerte", "Amor"], **kw}), 201)
+    return data(c.post(tok, "/api/sociedades", json={"name": "Los Poetas Vivos", "motto": "Carpe diem", "topics": ["Muerte", "Amor", "Tiempo"], **kw}), 201)
 
 
 def invite(c, sid, tok=ANA, **kw):
@@ -72,7 +72,7 @@ def general(c, sid, tok=ANA):
 def test_needs_accounts_and_founding(c):
     s = found(c)
     assert s["role"] == "captain" and s["name"] == "Los Poetas Vivos"
-    assert [t["name"] for t in s["topics"]] == ["General", "Muerte", "Amor"]
+    assert [t["name"] for t in s["topics"]] == ["General", "Muerte", "Amor", "Tiempo"]
     assert [m["role"] for m in s["roster"]] == ["captain"]
     assert c.post(ANA, "/api/sociedades", json={"name": "x"}).status_code == 400
     assert data(c.get(ANA, "/api/sociedades"))["societies"][0]["name"] == "Los Poetas Vivos"
@@ -191,7 +191,7 @@ def test_chat_messages_replies_seals_pins_and_deletion(c):
 
 
 def test_a_message_cannot_go_to_another_societys_topic(c):
-    one, two = found(c)["id"], data(c.post(BEA, "/api/sociedades", json={"name": "Otra sociedad"}), 201)["id"]
+    one, two = found(c)["id"], data(c.post(BEA, "/api/sociedades", json={"name": "Otra sociedad", "topics": ["Muerte", "Amor", "Tiempo"]}), 201)["id"]
     foreign = general(c, two, BEA)
     assert c.post(ANA, f"/api/sociedades/{one}/messages", json={"topicId": foreign, "body": "hola"}).status_code == 400
     assert c.post(ANA, f"/api/sociedades/{two}/messages", json={"topicId": foreign, "body": "hola"}).status_code == 404
@@ -302,3 +302,33 @@ def test_aliases_hide_names_from_members_but_not_from_the_captain(c):
     seen_by_ana = [m for m in data(c.get(ANA, f"/api/sociedades/{sid}"))["roster"] if m["alias"]]
     assert seen_by_ana[0]["realName"] == "Bea Poeta"
     assert all(m["realName"] is None for m in seen_by_bea)
+
+
+def test_founding_asks_for_three_to_six_topics(c):
+    for topics in ([], ["Muerte", "Amor"], ["Muerte", "muerte", "Amor"], list("abcdefg")):
+        assert c.post(ANA, "/api/sociedades", json={"name": "Otra", "topics": topics}).status_code == 400
+
+
+def test_members_propose_topics_and_guardians_decide(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/topic-proposals"
+    wish = data(c.post(BEA, url, json={"name": "Exilio"}), 201)
+    assert c.post(CARO, url, json={"name": "exilio"}).status_code == 409
+    assert c.post(BEA, f"{url}/{wish['id']}/approve").status_code == 403
+    assert c.delete(CARO, f"{url}/{wish['id']}").status_code == 403
+    assert data(c.get(CARO, f"/api/sociedades/{sid}"))["topicProposals"] == []
+    assert data(c.get(ANA, f"/api/sociedades/{sid}"))["topicProposals"][0]["name"] == "Exilio"
+    data(c.post(ANA, f"{url}/{wish['id']}/approve"))
+    s = data(c.get(BEA, f"/api/sociedades/{sid}"))
+    assert "Exilio" in [t["name"] for t in s["topics"]] and s["topicProposals"] == []
+
+
+def test_the_day_verse_is_pinned_by_a_guardian_exactly_as_typed(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/verse"
+    typed = "Verde que te quiero verde.\n    Verde viento."
+    assert c.put(BEA, url, json={"body": typed}).status_code == 403
+    data(c.put(ANA, url, json={"body": typed, "author": "Lorca"}))
+    assert data(c.get(BEA, f"/api/sociedades/{sid}"))["dayVerse"] == {"body": typed, "author": "Lorca"}
+    data(c.put(ANA, url, json={"body": ""}))
+    assert data(c.get(BEA, f"/api/sociedades/{sid}"))["dayVerse"] is None

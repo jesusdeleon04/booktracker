@@ -11,6 +11,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// the hidden entrance is not one of the labelled doors
+const DOORS = OFFICE_OBJECTS.filter((o) => !o.secret).length
+
 const mount = (objects) =>
   render(
     <MemoryRouter>
@@ -43,7 +46,7 @@ describe('la foto del usuario en la oficina', () => {
 describe('oficina de correos de la Tertulia', () => {
   it('cada objeto tiene nombre, pista, ruta real y un polígono dentro de la imagen', () => {
     for (const o of OFFICE_OBJECTS) {
-      expect(o.label && o.hint && o.to.startsWith('/tertulia') || o.to === '/lectores').toBeTruthy()
+      expect(o.label && o.hint && (o.secret || o.to.startsWith('/tertulia') || o.to === '/lectores')).toBeTruthy()
       const b = polyBox(o.poly)
       expect(b.x).toBeGreaterThanOrEqual(0)
       expect(b.y).toBeGreaterThanOrEqual(0)
@@ -68,7 +71,7 @@ describe('oficina de correos de la Tertulia', () => {
       Avisos: '/tertulia/avisos',
       'Editar perfil': '/tertulia/ficha',
     })
-    expect(OFFICE_OBJECTS).toHaveLength(12)
+    expect(DOORS).toBe(12)
   })
 
   it('«Mi perfil» abre la página del lector cuando se conoce su usuario', () => {
@@ -77,16 +80,30 @@ describe('oficina de correos de la Tertulia', () => {
   })
 
   it('agrupa cada objeto una vez y las miniaturas quedan dentro de la imagen', () => {
-    expect(roomGroups(OFFICE_OBJECTS, OFFICE_SCENE.copy.groups).flatMap((g) => g.items)).toHaveLength(OFFICE_OBJECTS.length)
+    expect(roomGroups(OFFICE_OBJECTS, OFFICE_SCENE.copy.groups).flatMap((g) => g.items)).toHaveLength(DOORS)
     for (const o of OFFICE_OBJECTS) {
       const [px, py] = thumbStyle(o.poly, OFFICE_IMG).backgroundPosition.split(' ').map(parseFloat)
       expect(px >= 0 && px <= 100 && py >= 0 && py <= 100).toBe(true)
     }
   })
 
+  it('la entrada oculta: dos botones sin cartel que abren lo mismo, también en móvil', () => {
+    for (const wide of [true, false]) {
+      vi.stubGlobal('matchMedia', (q) => ({ matches: wide, media: q, addEventListener() {}, removeEventListener() {} }))
+      const open = vi.fn()
+      const { container } = mount(officeObjects({ onSecret: open }))
+      const doors = screen.getAllByRole('button', { name: 'Secret Societies: Tengo una invitación' })
+      expect(doors).toHaveLength(2)
+      expect(container.textContent).not.toContain('Secret Societies')
+      doors.forEach((d) => fireEvent.keyDown(d, { key: 'Enter' }))
+      expect(open).toHaveBeenCalledTimes(2)
+      cleanup()
+    }
+  })
+
   it('escritorio: cada objeto es un enlace; apuntar muestra su placa', () => {
     const { container } = mount(officeObjects({}))
-    expect(screen.getAllByRole('link')).toHaveLength(OFFICE_OBJECTS.length)
+    expect(screen.getAllByRole('link')).toHaveLength(DOORS)
     const link = screen.getByRole('link', { name: /^Obsequios:/ })
     expect(link.getAttribute('href')).toBe('/tertulia/obsequios')
     fireEvent.pointerEnter(link)
@@ -98,7 +115,7 @@ describe('oficina de correos de la Tertulia', () => {
   it('móvil: tarjetas con etiqueta visible, una por objeto', () => {
     vi.stubGlobal('matchMedia', (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }))
     mount(officeObjects({}))
-    expect(screen.getAllByRole('link')).toHaveLength(OFFICE_OBJECTS.length)
+    expect(screen.getAllByRole('link')).toHaveLength(DOORS)
     expect(screen.getByText('Correo')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Escribir carta/ }).getAttribute('href')).toBe('/tertulia/correspondencia?escribir=1')
   })

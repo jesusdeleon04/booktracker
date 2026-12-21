@@ -68,7 +68,7 @@ export default function Fundar() {
             </div>
             <div className="soc-row">
               <button className="soc-btn is-quiet" onClick={() => setStep(0)}>Atrás</button>
-              <button className="soc-btn" onClick={() => setStep(2)}>Continuar ({topics.length} elegidos)</button>
+              <button className="soc-btn" disabled={topics.length < 3} onClick={() => setStep(2)}>Continuar ({topics.length} elegidos)</button>
             </div>
           </div>
         )}

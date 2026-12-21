@@ -81,9 +81,12 @@ export const KINDS = [
   { id: 'verse', label: 'Verso' },
   { id: 'poem', label: 'Poema' },
   { id: 'quote', label: 'Cita' },
-  { id: 'book', label: 'Libro' },
+  { id: 'book', label: 'Libro o reseña' },
 ]
 
 export const HOUSE_TOPICS_FALLBACK = ['Muerte', 'Amor', 'Moral', 'Pecado', 'Libertad', 'Soledad', 'Tiempo', 'Dios', 'Locura', 'Belleza', 'Guerra', 'Exilio', 'Memoria', 'Poder', 'Naturaleza', 'Rebeldía']
 
 export const ROLE_LABEL = { captain: 'Capitán', guardian: 'Guardián', member: 'Miembro' }
+
+/** What somebody pastes as an invitation: the code itself, or the whole link it came in. */
+export const inviteCode = (value) => value.trim().replace(/^.*\/invitacion\//, '').replace(/[?#].*$/, '')

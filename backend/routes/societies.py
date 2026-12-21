@@ -13,7 +13,7 @@ from services import pareja_music as M
 from services import social as S
 from services import societies as X
 from societies_models import (Society, SocietyBallot, SocietyEvent, SocietyInvite, SocietyMember, SocietyMessage,
-                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote)
+                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote, SocietyDayVerse, SocietyTopicProposal)
 
 from .common import fail, ok
 from .social import _int, _payload, people
@@ -49,6 +49,12 @@ def _full(society, member, user):
     out = X.society_dict(society, member, SocietyMember.query.filter_by(society_id=society.id).count(), sum(unread.values()))
     out["topics"] = [{"id": t.id, "name": t.name, "general": t.is_general, "unread": unread[t.id]} for t in topics]
     out["roster"] = _roster(society.id, member)
+    wishes = SocietyTopicProposal.query.filter_by(society_id=society.id).order_by(SocietyTopicProposal.id)
+    if member.role == "member":
+        wishes = wishes.filter_by(proposer_id=user.id)
+    out["topicProposals"] = [{"id": p.id, "name": p.name, "by": p.proposer_name, "mine": p.proposer_id == user.id} for p in wishes.all()]
+    verse = db.session.get(SocietyDayVerse, society.id)
+    out["dayVerse"] = {"body": verse.body, "author": verse.author or ""} if verse else None
     ballots = {}
     for kind in X.BALLOT_KINDS:
         b = SocietyBallot.query.filter_by(society_id=society.id, kind=kind).order_by(SocietyBallot.id.desc()).first()
@@ -88,10 +94,16 @@ def found():
     member = SocietyMember(society_id=society.id, user_id=user.id, role="captain", name=_name(user))
     db.session.add(member)
     X.add_topic(society.id, X.GENERAL, general=True)
-    topics = [t for t in (data.get("topics") or []) if isinstance(t, str)][:6]
+    topics, seen = [], {X.GENERAL.lower()}
+    for t in (data.get("topics") or []):
+        clean = X.short(t, 40) if isinstance(t, str) else ""
+        if clean and clean.lower() not in seen:
+            seen.add(clean.lower())
+            topics.append(clean)
+    if not 3 <= len(topics) <= 6:
+        return fail("Elige de 3 a 6 temas de la casa.")
     for t in topics:
-        if X.short(t, 40).lower() != X.GENERAL.lower():
-            X.add_topic(society.id, t)
+        X.add_topic(society.id, t)
     X.log(society.id, "founded", f"{_name(user)} fundó la sociedad.")
     db.session.add(SocietyEvent(society_id=society.id, kind="founded", text=f"user:{user.id}"))  # rate-limit marker, hidden from the actas
     db.session.commit()
@@ -657,3 +669,78 @@ def events(sid):
     X.my_society(user, sid)
     rows = SocietyEvent.query.filter(SocietyEvent.society_id == sid, ~SocietyEvent.text.like("user:%")).order_by(SocietyEvent.id.desc()).limit(200).all()
     return ok([{"id": e.id, "kind": e.kind, "text": e.text, "at": X.iso(e.created_at)} for e in rows])
+
+
+# ── topics the members wish for, and the verso del día ────────────────────
+
+
+@bp.post("/<int:sid>/topic-proposals")
+def propose_topic(sid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    name = X.short(_payload().get("name"), 40)
+    if not name:
+        return fail("Escribe el nombre del tema.")
+    if SocietyTopic.query.filter(SocietyTopic.society_id == sid, db.func.lower(SocietyTopic.name) == name.lower()).first():
+        return fail("Ese tema ya está en la casa.", 409)
+    pending = SocietyTopicProposal.query.filter_by(society_id=sid).all()
+    if any(p.name.lower() == name.lower() for p in pending):
+        return fail("Ese tema ya está propuesto.", 409)
+    if sum(1 for p in pending if p.proposer_id == user.id) >= 3:
+        return fail("Ya tienes 3 temas esperando respuesta.", 409)
+    row = SocietyTopicProposal(society_id=sid, name=name, proposer_id=user.id, proposer_name=me.alias or me.name)
+    db.session.add(row)
+    db.session.commit()
+    return ok({"id": row.id, "name": row.name}, 201)
+
+
+def _wish(sid, pid):
+    row = db.session.get(SocietyTopicProposal, pid)
+    if not row or row.society_id != sid:
+        abort(404, description="Propuesta no encontrada.")
+    return row
+
+
+@bp.post("/<int:sid>/topic-proposals/<int:pid>/approve")
+def approve_topic(sid, pid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    X.need_guardian(me)
+    row = _wish(sid, pid)
+    if SocietyTopic.query.filter_by(society_id=sid).count() >= X.MAX_TOPICS:
+        return fail(f"Ya hay {X.MAX_TOPICS} temas.", 409)
+    topic = X.add_topic(sid, row.name)
+    db.session.delete(row)
+    db.session.commit()
+    return ok({"id": topic.id, "name": topic.name})
+
+
+@bp.delete("/<int:sid>/topic-proposals/<int:pid>")
+def drop_topic_proposal(sid, pid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    row = _wish(sid, pid)
+    if row.proposer_id != user.id:
+        X.need_guardian(me)
+    db.session.delete(row)
+    db.session.commit()
+    return ok({"deleted": True})
+
+
+@bp.put("/<int:sid>/verse")
+def set_day_verse(sid):
+    """A Guardian pins a verse by hand; an empty one takes it down."""
+    user = _me()
+    _, me = X.my_society(user, sid)
+    X.need_guardian(me)
+    body = X.long_text(_payload().get("body"), 600)
+    verse = db.session.get(SocietyDayVerse, sid)
+    if not body:
+        if verse:
+            db.session.delete(verse)
+    else:
+        verse = verse or SocietyDayVerse(society_id=sid)
+        verse.body, verse.author, verse.set_by, verse.updated_at = body, X.short(_payload().get("author"), 120) or None, user.id, X.now()
+        db.session.add(verse)
+    db.session.commit()
+    return ok({"saved": bool(body)})

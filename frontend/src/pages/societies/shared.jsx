@@ -49,3 +49,14 @@ export function TopBar({ to, label, children }) {
   )
 }
 
+
+/** The verse a Guardian pinned by hand, exactly as they typed it. */
+export function DayVerse({ verse }) {
+  if (!verse) return null
+  return (
+    <blockquote className="soc-verse soc-verse-pin" aria-label="Verso del día">
+      {verse.body}
+      {verse.author && <small>{verse.author}</small>}
+    </blockquote>
+  )
+}

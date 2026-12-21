@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
 
-function useEscape(open, onClose) {
+export function useEscape(open, onClose) {
   useEffect(() => {
     if (!open) return
     const onKey = (e) => e.key === 'Escape' && onClose?.()
@@ -20,7 +20,7 @@ function useEscape(open, onClose) {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /** Keep Tab inside the dialog, put focus in it when it opens and give it back when it closes. */
-function useFocusTrap(ref, open) {
+export function useFocusTrap(ref, open) {
   useEffect(() => {
     if (!open) return undefined
     const before = document.activeElement

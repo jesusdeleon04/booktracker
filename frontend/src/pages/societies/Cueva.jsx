@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { CAVE_IMG, CAVE_OBJECTS, caveCards, cavePath, polyBox } from '../../lib/societies/cave'
-import { useSociety } from './shared'
+import { DayVerse, useSociety } from './shared'
 
 const WIDE = '(min-width: 760px)'
 
@@ -57,6 +57,7 @@ export default function Cueva() {
   const unread = society.unread || 0
   const cardUnread = (o) => (o.id === 'table' ? unread : 0)
   return wide ? (
+    <>
     <div className="soc-cave-frame" role="group" aria-label={`La cueva de ${society.name}: cada objeto abre una pantalla`}>
       <img className="soc-cave-img" src={CAVE_IMG.src} alt="" width={CAVE_IMG.w} height={CAVE_IMG.h} draggable="false" />
       {society.motto && <p className="soc-motto">{society.motto}</p>}
@@ -73,11 +74,14 @@ export default function Cueva() {
       )}
       {!hot && <p className="soc-cave-note">Toca un objeto de la cueva{unread ? ` · ${unread} mensajes sin leer en el corrillo` : ''}</p>}
     </div>
+    <DayVerse verse={society.dayVerse} />
+    </>
   ) : (
     <>
       <img className="soc-cave-mobile-img" src={CAVE_IMG.src} alt={`La cueva de ${society.name}`} />
       {society.motto && <p className="soc-muted" style={{ textAlign: 'center', fontStyle: 'italic', margin: '10px 16px 0' }}>{society.motto}</p>}
       <div className="soc-wrap" style={{ paddingTop: 8 }}>
+        <DayVerse verse={society.dayVerse} />
         <div className="soc-cards">
           {caveCards().map((o) => (
             <Link key={o.id} to={to(o)} className={`soc-door${o.soon ? ' is-soon' : ''}${o.primary ? ' is-primary' : ''}`}>
