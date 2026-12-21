@@ -72,7 +72,7 @@ function Spot({ obj, hot, down, onHot, onDown }) {
   const off = () => onHot((cur) => (cur === obj.id ? null : cur))
   const common = {
     className: `room-spot${hot ? ' is-hot' : ''}`,
-    'aria-label': `${obj.label}: ${obj.hint}`,
+    'aria-label': obj.hint ? `${obj.label}: ${obj.hint}` : obj.label,
     onPointerEnter: on,
     onPointerLeave: () => {
       off()
@@ -150,7 +150,7 @@ function Scene({ objects, scene, photo, layer }) {
   }
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
-  const sparks = useMemo(() => (hot ? sparkPoints(hot.poly) : []), [hot])
+  const sparks = useMemo(() => (hot && !hot.secret ? sparkPoints(hot.poly) : []), [hot])
   const cx = box ? box.x + box.w / 2 : 0
   const cy = box ? box.y + box.h / 2 : 0
   const below = box && box.y / ROOM_IMG.h < 0.3 // objects near the ceiling show the plaque underneath
@@ -210,7 +210,7 @@ function Scene({ objects, scene, photo, layer }) {
             <Spot key={o.id} obj={o} hot={o.id === hotId} down={down} onHot={setHot} onDown={setDown} />
           ))}
         </svg>
-        {hot && (
+        {hot && !hot.secret && (
           <p
             className={`room-pop${below ? ' is-below' : ''}`}
             style={{ left: `${(cx / ROOM_IMG.w) * 100}%`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
@@ -243,6 +243,19 @@ function Cards({ objects, scene, photo }) {
           <Photos scene={scene} photo={photo} hotId={null} objects={objects} />
         </svg>
         <div className="room-light" />
+        {/* the secret objects have no card: on a phone they are just a touch on the small picture (no label, no hint) */}
+        {objects.filter((o) => o.secret).map((o) => {
+          const b = polyBox(o.poly)
+          return (
+            <Link
+              key={o.id}
+              to={o.to}
+              tabIndex={-1}
+              aria-label={o.label}
+              style={{ position: 'absolute', zIndex: 2, left: `${(b.x / ROOM_IMG.w) * 100}%`, top: `${(b.y / ROOM_IMG.h) * 100}%`, width: `${(b.w / ROOM_IMG.w) * 100}%`, height: `${(b.h / ROOM_IMG.h) * 100}%`, minWidth: 28, minHeight: 28 }}
+            />
+          )
+        })}
       </div>
       <nav className="room-list" aria-label={roomCopy.sceneLabel}>
         {roomGroups(objects, roomCopy.groups).map((g) => (

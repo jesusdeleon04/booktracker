@@ -50,8 +50,12 @@ export const OFFICE_OBJECTS = [
     poly: [[1145, 520], [1275, 505], [1275, 578], [1344, 578], [1344, 625], [1235, 625], [1235, 640], [1145, 640]] },
   { id: 'certificate', label: 'Mi perfil', hint: 'Tu perfil: publicaciones y números', to: '/tertulia/ficha', group: 'me',
     poly: [[900, 207], [1022, 207], [1022, 325], [1000, 325], [1000, 355], [922, 355], [922, 325], [900, 325]] },
+  // Secreto: un libro de la estantería, sin cartel ni pista. Abre las Secret Societies. Va al final para ganar el clic sobre «Libros».
   { id: 'keys', label: 'Editar perfil', hint: 'Tu ficha, privacidad y visibilidad', to: '/tertulia/ficha', group: 'me',
     poly: [[975, 380], [1052, 380], [1052, 500], [880, 500], [880, 400], [975, 400]] },
+  // Secreto: un libro de la estantería, sin cartel ni pista. Abre las Secret Societies. Va al final para ganar el clic sobre «Libros».
+  { id: 'secret-book', label: 'Libro', hint: '', to: '/tertulia/sociedades', group: 'secret', secret: true,
+    poly: [[1216, 507], [1272, 507], [1272, 553], [1246, 561], [1232, 604], [1216, 604]] },
 ]
 
 /** Objects for this session. «Mi perfil» opens the reader's page once the username is known; until then, the card editor. */
