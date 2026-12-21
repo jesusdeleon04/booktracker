@@ -206,6 +206,8 @@ def library(sid):
         book["entries"] += 1
         book["quotes"] += m["kind"] == "quote"
         book["topicId"] = m["topicId"]
+        if meta.get("coverUrl"):
+            book["coverUrl"] = meta["coverUrl"]
         if m["author"] not in book["by"]:
             book["by"].append(m["author"])
     return ok(sorted(shelf.values(), key=lambda b: -b["entries"]))

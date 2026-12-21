@@ -162,3 +162,19 @@
   .soc-book { position: absolute; left: 0; top: 0; width: 100%; border: 0; box-shadow: none; background: #fff; columns: 1; }
   .soc-root::before, .soc-root::after, .soc-noprint { display: none !important; }
 }
+
+/* el buscador de libros y las portadas */
+.soc-picker { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.soc-results { max-height: 320px; overflow-y: auto; border-radius: 6px; padding: 6px; margin: 0; list-style: none; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-results > li[role='presentation'] { padding: 8px 8px 4px; font: 12px 'Courier Prime', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-ink-2); }
+.soc-result { display: flex; gap: 10px; align-items: center; min-height: 64px; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.soc-result.is-active, .soc-result:hover { background: rgba(141, 36, 16, 0.14); }
+.soc-result > span { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-result small { color: var(--paper-ink-2); }
+.soc-thumb { flex: none; display: block; width: 38px; height: 56px; object-fit: cover; border-radius: 2px; background: linear-gradient(135deg, #7a3b22, #48200f); box-shadow: 0 4px 8px -4px #000; }
+.soc-picked { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px; border-radius: 6px; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-picked > span { display: grid; flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-picked .soc-btn { color: #5b3a12; border-color: #8a6a2f; }
+.soc-bookline { display: flex; gap: 10px; align-items: center; margin: 6px 0; font: 13px/1.35 'Courier Prime', ui-monospace, monospace; }
+.soc-bookline > span { min-width: 0; overflow-wrap: anywhere; }
+img.soc-tome { display: block; padding: 0; width: 130px; height: 190px; object-fit: cover; border-left: 0; }

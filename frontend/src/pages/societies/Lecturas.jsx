@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { societiesApi } from '../../lib/societies/api'
 import { SEALS } from '../../lib/societies/cave'
+import { BookLine } from './BookPicker'
 import { Head, useSociety } from './shared'
 
 const LABEL = { poem: 'Poema', quote: 'Cita', book: 'Libro o reseña', verse: 'Verso' }
@@ -34,7 +35,7 @@ export default function Lecturas() {
           <article key={m.id} className={`soc-note soc-reading is-${m.kind}`}>
             <div className="soc-note-head"><b>{LABEL[m.kind]}</b><span>{m.author} · {topicName(m.topicId)}</span></div>
             <p className="soc-note-body">{m.body}</p>
-            {m.meta && <p className="soc-note-meta">{[m.meta.title, m.meta.author, m.meta.page && `p. ${m.meta.page}`].filter(Boolean).join(' · ')}</p>}
+            <BookLine meta={m.meta} />
             <div className="soc-note-foot">
               {SEALS.filter((s) => m.seals[s.id]).map((s) => <span key={s.id} className="soc-sealbtn" title={s.hint}>{s.glyph} {m.seals[s.id]}</span>)}
               <Link to={`${base}/corrillo?tema=${m.topicId}`} className="soc-sealbtn is-tool">Comentar en el corrillo</Link>

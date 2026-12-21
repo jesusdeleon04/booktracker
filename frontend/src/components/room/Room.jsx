@@ -82,6 +82,8 @@ function Spot({ obj, hot, down, onHot, onDown }) {
   const common = {
     className: `room-spot${hot ? ' is-hot' : ''}`,
     'aria-label': `${obj.label}: ${obj.hint}`,
+    // the extra pieces of an object (one more chair, the other candlestick) are pointed at, not tabbed to
+    ...(obj.extra ? { tabIndex: -1, 'aria-hidden': true } : null),
     onPointerEnter: on,
     onPointerLeave: () => {
       off()
@@ -162,7 +164,7 @@ function Scene({ objects, scene, photo, layer }) {
   const sparks = useMemo(() => (hot ? sparkPoints(hot.poly) : []), [hot])
   const cx = box ? box.x + box.w / 2 : 0
   const cy = box ? box.y + box.h / 2 : 0
-  const below = box && box.y / ROOM_IMG.h < 0.3 // objects near the ceiling show the plaque underneath
+  const below = box && box.y / ROOM_IMG.h < 0.18 // objects near the ceiling show the plaque underneath
 
   return (
     <nav ref={ref} className="room-scene" aria-label={roomCopy.sceneLabel} onPointerMove={onMove} onPointerLeave={onLeave}>
@@ -223,7 +225,7 @@ function Scene({ objects, scene, photo, layer }) {
         {hot && (
           <p
             className={`room-pop${below ? ' is-below' : ''}${hot.secret ? ' is-secret' : ''}`}
-            style={{ left: `${(cx / ROOM_IMG.w) * 100}%`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
+            style={{ left: `clamp(124px, ${(cx / ROOM_IMG.w) * 100}%, calc(100% - 124px))`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
             aria-hidden="true"
           >
             <strong>{hot.label}</strong>

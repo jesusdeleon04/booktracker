@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Plus } from 'lucide-react'
 import { societiesApi } from '../../lib/societies/api'
+import { BookCover } from './BookPicker'
 import { Head, useSociety } from './shared'
 
 /** Biblioteca compartida: un libro de pie por cada título que alguien trajo a la sociedad. */
@@ -24,8 +25,9 @@ export default function Biblioteca() {
           <ul className="soc-shelf">
             {books.map((b) => (
               <li key={`${b.title}|${b.author}`}>
-                <div className="soc-tome"><strong>{b.title}</strong>{b.author && <span>{b.author}</span>}</div>
+                <BookCover url={b.coverUrl} className="soc-tome"><strong>{b.title}</strong>{b.author && <span>{b.author}</span>}</BookCover>
                 <div className="soc-parch soc-tag">
+                  {b.coverUrl && <strong>{b.title}</strong>}
                   <span className="soc-label">{b.entries} {b.entries === 1 ? 'anotación' : 'anotaciones'} · {b.by.join(', ')}</span>
                   <Link to={`${base}/corrillo?tema=${b.topicId}`} className="soc-link">Abrir discusión</Link>
                 </div>

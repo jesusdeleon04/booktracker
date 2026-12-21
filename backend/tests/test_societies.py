@@ -446,3 +446,20 @@ def test_mp3_anthems_are_checked_by_content_and_size_and_stay_private(c, monkeyp
     data(c.post(BEA, f"/api/sociedades/{sid}/ballots/anthem/vote", json={"proposalId": prop["id"]}))
     data(c.post(ANA, f"/api/sociedades/{sid}/ballots/anthem/close"))
     assert data(c.get(BEA, f"/api/sociedades/{sid}"))["anthem"]["audioUrl"] == prop["song"]["audioUrl"]
+
+
+def test_a_library_book_is_copied_from_the_senders_own_shelf_only(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/messages"
+    mine = data(c.post(ANA, "/api/books", json={"notes": "secreto", "book": {"title": "Cien años de soledad", "authors": ["Gabriel García Márquez"], "year": 1967,
+                                                  "coverUrl": "https://covers.openlibrary.org/b/id/1-L.jpg"}}), 201)
+    body = {"topicId": general(c, sid), "kind": "book", "body": "Léanlo"}
+    assert c.post(BEA, url, json={**body, "meta": {"bookId": mine["id"]}}).status_code == 404
+    assert c.post(CARO, url, json={**body, "meta": {"bookId": mine["id"]}}).status_code == 404
+    sent = data(c.post(ANA, url, json={**body, "meta": {"bookId": mine["id"], "title": "Otro", "coverUrl": "https://evil.example/x.png"}}), 201)
+    assert sent["meta"] == {"title": "Cien años de soledad", "author": "Gabriel García Márquez", "year": "1967",
+                            "coverUrl": "https://covers.openlibrary.org/b/id/1-L.jpg"}
+    assert data(c.get(BEA, f"/api/sociedades/{sid}/library"))[0]["coverUrl"] == sent["meta"]["coverUrl"]
+    for bad in ("https://evil.example/x.png", "javascript:alert(1)", "data:image/png;base64,AA"):
+        got = data(c.post(BEA, url, json={**body, "meta": {"title": "A mano", "coverUrl": bad}}), 201)
+        assert "coverUrl" not in got["meta"], bad

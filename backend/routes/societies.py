@@ -6,10 +6,11 @@ By invitation only. Roles: Capitán, Guardianes, Miembros. Inside: a chat by top
 cuaderno de actas. Everything is private to the members.
 """
 import hashlib
+from urllib.parse import urlparse
 from datetime import timedelta
 
 from flask import Blueprint, Response, abort, request
-from models import User, db
+from models import Book, User, db
 from services import pareja_music as M
 from services import social as S
 from services import anthem_sources as A
@@ -401,7 +402,9 @@ def post_message(sid):
     meta = None
     raw = data.get("meta")
     if isinstance(raw, dict) and kind in ("poem", "quote", "book"):
-        meta = {k: X.short(raw.get(k), 200) for k in ("title", "author", "page") if raw.get(k)} or None
+        meta, problem = _message_meta(user, kind, raw)
+        if problem:
+            return problem
     reply = db.session.get(SocietyMessage, _int(data.get("replyTo"), 0))
     msg = SocietyMessage(society_id=sid, topic_id=topic.id, author_id=user.id, author_name=_name(user), kind=kind, body=body, meta=meta,
                          reply_to_id=reply.id if reply and reply.society_id == sid else None, client_key=key)
@@ -410,6 +413,45 @@ def post_message(sid):
     me.last_read_id = max(me.last_read_id, msg.id)
     db.session.commit()
     return ok(X.messages_dicts([msg], user.id, sid)[0], 201)
+
+
+# hosts of the catalog's covers (services/sources.py)
+CATALOG_COVERS = ("covers.openlibrary.org", "books.google.com", "books.googleusercontent.com")
+
+
+def _message_meta(user, kind, raw):
+    """(meta, error). A book taken from the library is copied from the sender's own row: title, author, cover and
+    year, nothing else of it (no notes, rating or status) and not its id."""
+    meta = {k: X.short(raw.get(k), 200) for k in ("title", "author", "page") if raw.get(k)}
+    if kind == "poem":
+        return meta or None, None
+    if raw.get("bookId") is not None:
+        book = db.session.get(Book, _int(raw.get("bookId"), 0))
+        if not book or book.user_id != user.id:
+            return None, fail("Ese libro no está en tu biblioteca.", 404)
+        meta["title"] = X.short(book.title, 200)
+        meta.pop("author", None)
+        if book.authors:
+            meta["author"] = X.short(", ".join(book.authors[:3]), 200)
+        if book.year:
+            meta["year"] = str(book.year)
+        cover = _cover(book.cover_url) or _cover(book.cover_alt_url)
+    else:
+        cover = _cover(raw.get("coverUrl"), CATALOG_COVERS)
+    if cover and meta.get("title"):
+        meta["coverUrl"] = cover
+    return meta or None, None
+
+
+def _cover(url, hosts=None):
+    """An https image address other members can load, or None (private uploads and odd schemes stay out)."""
+    if not isinstance(url, str) or len(url) > 1000:
+        return None
+    url = url.replace("http://books.google.com/", "https://books.google.com/", 1)
+    u = urlparse(url)
+    if u.scheme != "https" or not u.hostname or u.username or (hosts and u.hostname not in hosts):
+        return None
+    return url
 
 
 def _message(sid, mid):

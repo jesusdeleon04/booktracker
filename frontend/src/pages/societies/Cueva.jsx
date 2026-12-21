@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { CAVE_IMG, CAVE_OBJECTS, caveCards, cavePath, polyBox } from '../../lib/societies/cave'
+import { Link } from 'react-router'
+import Room from '../../components/room/Room'
+import { CAVE_GROUPS, CAVE_IMG, CAVE_OBJECTS, caveCards, cavePath } from '../../lib/societies/cave'
 import { DayVerse, useSociety } from './shared'
 
 const WIDE = '(min-width: 760px)'
@@ -18,63 +19,30 @@ function useWide() {
   return wide
 }
 
-const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
-
-/** One object of the picture: a real link (keyboard, touch, focus), lit while pointed at. */
-function Spot({ obj, to, hot, onHot, unread }) {
-  const navigate = useNavigate()
-  const label = `${obj.label}: ${obj.hint}${obj.soon ? ' (pronto)' : ''}${unread ? `, ${unread} sin leer` : ''}`
-  return (
-    <a
-      href={to}
-      className={`soc-spot${hot ? ' is-hot' : ''}${obj.soon ? ' is-soon' : ''}`}
-      aria-label={label}
-      onPointerEnter={() => onHot(obj.id)}
-      onPointerLeave={() => onHot((cur) => (cur === obj.id ? null : cur))}
-      onFocus={() => onHot(obj.id)}
-      onBlur={() => onHot((cur) => (cur === obj.id ? null : cur))}
-      onClick={(e) => {
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-        e.preventDefault()
-        navigate(to)
-      }}
-    >
-      {obj.polys.map((poly, i) => (
-        <polygon key={i} points={pts(poly)} className="soc-poly" />
-      ))}
-    </a>
-  )
+/** The cave as a room like the others: the pointed object lights up in its own shape, with sparks. */
+function caveScene(name) {
+  const label = `La cueva de ${name}: cada objeto abre una pantalla`
+  return { img: CAVE_IMG, copy: { sceneLabel: label, groups: CAVE_GROUPS }, className: 'soc-cave-room' }
 }
 
-/** Pantalla 3 · La cueva: la portada de la sociedad. Cada objeto es una puerta. */
+/** La cueva: la portada de la sociedad. Cada objeto es una puerta. */
 export default function Cueva() {
   const { society } = useSociety()
   const wide = useWide()
-  const [hotId, setHot] = useState(null)
-  const to = (o) => cavePath(society.id, o.screen === '' && !o.soon ? 'corrillo' : o.screen)
-  const hot = CAVE_OBJECTS.find((o) => o.id === hotId)
-  const box = hot ? polyBox(hot.polys) : null
+  const to = (o) => cavePath(society.id, o.screen === '' ? 'corrillo' : o.screen)
   const unread = society.unread || 0
   const cardUnread = (o) => (o.id === 'table' ? unread : 0)
+  // one zone per contour; only the first of each object is in the keyboard order
+  const objects = CAVE_OBJECTS.flatMap((o) => o.polys.map((poly, i) => ({
+    id: `${o.id}-${i}`, label: o.label, poly, to: to(o), group: o.group, extra: i > 0 || !!o.hidden,
+    hint: cardUnread(o) ? `${o.hint} · ${cardUnread(o)} sin leer` : o.hint,
+  })))
   return wide ? (
     <>
-    <div className="soc-cave-frame" role="group" aria-label={`La cueva de ${society.name}: cada objeto abre una pantalla`}>
-      <img className="soc-cave-img" src={CAVE_IMG.src} alt="" width={CAVE_IMG.w} height={CAVE_IMG.h} draggable="false" />
-      {society.motto && <p className="soc-motto">{society.motto}</p>}
-      <svg className="soc-cave-svg" viewBox={`0 0 ${CAVE_IMG.w} ${CAVE_IMG.h}`} preserveAspectRatio="none">
-        {CAVE_OBJECTS.map((o) => (
-          <Spot key={o.id} obj={o} to={to(o)} hot={hotId === o.id} onHot={setHot} unread={cardUnread(o)} />
-        ))}
-      </svg>
-      {hot && box && (
-        <div className={`soc-plaque${hot.soon ? ' is-soon' : ''}`} style={{ left: `${((box.x0 + box.x1) / 2 / CAVE_IMG.w) * 100}%`, top: `${Math.max(6, (box.y0 / CAVE_IMG.h) * 100 - 1)}%` }}>
-          {hot.label}
-          <small>{hot.hint}</small>
-        </div>
-      )}
-      {!hot && <p className="soc-cave-note">Toca un objeto de la cueva{unread ? ` · ${unread} mensajes sin leer en el corrillo` : ''}</p>}
-    </div>
-    <DayVerse verse={society.dayVerse} />
+      {society.motto && <p className="soc-cave-motto">{society.motto}</p>}
+      <Room objects={objects} scene={caveScene(society.name)} head={false} />
+      <p className="soc-cave-hint">Toca un objeto de la cueva{unread ? ` · ${unread} mensajes sin leer en el corrillo` : ''}</p>
+      <DayVerse verse={society.dayVerse} />
     </>
   ) : (
     <>
@@ -84,9 +52,9 @@ export default function Cueva() {
         <DayVerse verse={society.dayVerse} />
         <div className="soc-cards">
           {caveCards().map((o) => (
-            <Link key={o.id} to={to(o)} className={`soc-door${o.soon ? ' is-soon' : ''}${o.primary ? ' is-primary' : ''}`}>
+            <Link key={o.id} to={to(o)} className={`soc-door${o.primary ? ' is-primary' : ''}`}>
               <strong>{o.label}{cardUnread(o) ? ` · ${cardUnread(o)}` : ''}</strong>
-              <span>{o.soon ? 'Pronto · ' : ''}{o.hint}</span>
+              <span>{o.hint}</span>
             </Link>
           ))}
         </div>

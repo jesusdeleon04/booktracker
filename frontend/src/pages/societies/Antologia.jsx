@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { societiesApi } from '../../lib/societies/api'
 import { SEALS } from '../../lib/societies/cave'
+import { BookLine } from './BookPicker'
 import { Head, shortDate, useSociety } from './shared'
 
 const source = (p) => (p.meta ? [p.meta.title, p.meta.author].filter(Boolean).join(', ') : '')
@@ -48,7 +49,8 @@ export default function Antologia({ initial = 'pieces' }) {
             {(pieces || []).map((p) => (
               <article key={p.id} className="soc-piece">
                 <p className="soc-letter-body">{p.body}</p>
-                <p className="soc-label">— {p.author}{source(p) ? ` · ${source(p)}` : ''}</p>
+                <p className="soc-label">— {p.author}</p>
+                <BookLine meta={p.meta} />
                 <p className="soc-label">{SEALS.filter((s) => p.seals[s.id]).map((s) => `${s.glyph} ${p.seals[s.id]}`).join('   ')}</p>
               </article>
             ))}
