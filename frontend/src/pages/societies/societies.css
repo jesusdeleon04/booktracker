@@ -1,0 +1,156 @@
+/* Secret Societies · la cueva.
+   Todo vive bajo .soc-root: nada del resto de la app cambia.
+   Penumbra, madera, piedra y velas. Cormorant para lo literario, Courier Prime para lo mecanografiado.
+   Papel sepia para lo que escriben las personas; oro viejo para lo que se puede tocar. */
+.soc-root {
+  --bg: #120b07;
+  --surface: rgba(44, 28, 18, 0.9);
+  --surface-2: rgba(60, 39, 24, 0.92);
+  --line: rgba(243, 231, 211, 0.16);
+  --line-strong: rgba(243, 231, 211, 0.34);
+  --text: #f3e7d3;
+  --text-2: #d6c4a6;
+  --text-3: #ae9a7a;
+  --gold: #dbb571;
+  --gold-ink: #2b1b0f;
+  --ember: #e0894a;
+  --paper: #f1e4c8;
+  --paper-2: #e7d6b2;
+  --paper-ink: #2b1b0f;
+  --paper-ink-2: #5b4429;
+  --danger: #e57a63;
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: radial-gradient(120% 80% at 50% 0%, #2a1a10 0%, #120b07 60%);
+  color: var(--text);
+  color-scheme: dark;
+  font-family: 'EB Garamond Variable', 'EB Garamond', Georgia, serif;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.soc-root :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.soc-root a { color: inherit; }
+.soc-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; letter-spacing: -0.01em; line-height: 1.05; margin: 0; }
+.soc-kicker { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-3); }
+.soc-mono { font-family: 'Courier Prime', ui-monospace, monospace; }
+.soc-wrap { width: 100%; max-width: 64rem; margin: 0 auto; padding: 20px 16px 72px; }
+@media (min-width: 768px) { .soc-wrap { padding: 32px 32px 72px; } }
+.soc-wrap.is-narrow { max-width: 40rem; }
+.soc-muted { color: var(--text-3); }
+.soc-error { color: var(--danger); margin: 8px 0 0; }
+
+/* ── top bar ── */
+.soc-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 14px; background: linear-gradient(rgba(18, 11, 7, 0.96), rgba(18, 11, 7, 0.82)); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }
+.soc-top-name { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; line-height: 1; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-crest { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); background: var(--surface-2); flex: none; display: grid; place-items: center; color: var(--gold); font-size: 14px; overflow: hidden; }
+.soc-crest img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.soc-crest.is-big { width: 72px; height: 72px; font-size: 28px; border-width: 2px; }
+.soc-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-2); text-decoration: none; font-family: 'Courier Prime', ui-monospace, monospace; font-size: 13px; }
+.soc-link:hover { color: var(--gold); }
+
+/* ── buttons & fields ── */
+.soc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--gold); background: var(--gold); color: var(--gold-ink); font: 600 15px 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+.soc-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.soc-btn:disabled { opacity: 0.5; cursor: default; }
+.soc-btn.is-ghost { background: transparent; color: var(--gold); }
+.soc-btn.is-quiet { background: transparent; color: var(--text-2); border-color: var(--line-strong); }
+.soc-btn.is-danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.soc-btn.is-small { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.soc-field { display: grid; gap: 6px; margin: 0 0 16px; }
+.soc-field > span { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+.soc-input, .soc-textarea, .soc-select { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, 0.28); color: var(--text); font: inherit; }
+.soc-textarea { min-height: 96px; resize: vertical; }
+.soc-input::placeholder, .soc-textarea::placeholder { color: var(--text-3); }
+.soc-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: 0 14px 34px -22px #000; }
+.soc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.soc-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font: 500 14px 'Instrument Sans Variable', system-ui, sans-serif; cursor: pointer; }
+.soc-chip[aria-pressed='true'], .soc-chip.is-on { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+
+/* ── mis sociedades ── */
+.soc-seals { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 20px; }
+.soc-seal-card { position: relative; display: grid; justify-items: center; gap: 10px; padding: 24px 16px 18px; text-align: center; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; transition: transform 0.2s, border-color 0.2s; }
+.soc-seal-card:hover { transform: translateY(-3px); border-color: var(--gold); }
+.soc-seal-card .soc-title { font-size: 26px; }
+.soc-badge { position: absolute; top: 12px; right: 12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--ember); color: #1b0f06; font: 700 12px 'Instrument Sans Variable', sans-serif; display: grid; place-items: center; }
+.soc-empty { margin-top: 28px; padding: 40px 20px; text-align: center; border: 1px dashed var(--line-strong); border-radius: 18px; }
+
+/* ── la cueva (portada) ── */
+.soc-cave-frame { position: relative; width: min(100%, calc((100dvh - 56px) * 16 / 9)); margin: 0 auto; aspect-ratio: 16 / 9; overflow: hidden; background: #0d0704; }
+.soc-cave-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.soc-cave-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.soc-spot { cursor: pointer; outline: none; }
+.soc-poly { fill: rgba(255, 200, 120, 0); stroke: rgba(255, 214, 150, 0); stroke-width: 3; transition: fill 0.2s, stroke 0.2s; }
+.soc-spot.is-hot .soc-poly, .soc-spot:focus-visible .soc-poly { fill: rgba(255, 200, 120, 0.2); stroke: rgba(255, 214, 150, 0.95); }
+.soc-spot.is-soon .soc-poly { stroke-dasharray: 8 6; }
+.soc-plaque { position: absolute; transform: translate(-50%, -100%); padding: 6px 12px; border-radius: 6px; background: var(--paper); color: var(--paper-ink); font-family: 'Courier Prime', ui-monospace, monospace; font-size: 13px; line-height: 1.2; text-align: center; pointer-events: none; white-space: nowrap; box-shadow: 0 8px 20px -8px #000; z-index: 3; }
+.soc-plaque small { display: block; font-size: 11px; color: var(--paper-ink-2); }
+.soc-plaque.is-soon::after { content: ' · pronto'; color: var(--paper-ink-2); }
+.soc-cave-note { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(18, 11, 7, 0.72); border: 1px solid var(--line); font-size: 14px; color: var(--text-2); pointer-events: none; }
+.soc-motto { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: 80%; padding: 6px 16px; border-radius: 999px; background: rgba(18, 11, 7, 0.62); border: 1px solid var(--line); font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 19px; text-align: center; pointer-events: none; }
+.soc-cards { display: grid; gap: 10px; grid-template-columns: repeat(2, 1fr); margin-top: 16px; }
+.soc-door { display: grid; gap: 2px; min-height: 76px; padding: 12px 14px; text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.soc-door strong { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; font-weight: 600; }
+.soc-door span { font-size: 14px; color: var(--text-3); line-height: 1.3; }
+.soc-door.is-soon { opacity: 0.7; border-style: dashed; }
+.soc-door.is-primary { grid-column: 1 / -1; border-color: var(--gold); }
+.soc-cave-mobile-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+
+/* ── el corrillo (chat) ── */
+.soc-chat { display: grid; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - 53px); }
+@media (min-width: 900px) { .soc-chat { grid-template-columns: 200px minmax(0, 1fr) 220px; grid-template-rows: minmax(0, 1fr); } }
+.soc-marks { display: flex; gap: 6px; overflow-x: auto; min-height: 0; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+@media (min-width: 900px) { .soc-marks { flex-direction: column; overflow: visible; padding: 18px 12px; border-bottom: 0; border-right: 1px solid var(--line); } }
+.soc-mark { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 4px 14px 14px 4px; border: 0; border-left: 4px solid transparent; background: var(--surface); color: var(--text-2); font-family: 'Courier Prime', monospace; font-size: 14px; cursor: pointer; text-align: left; }
+.soc-mark[aria-current='true'] { border-left-color: var(--gold); background: var(--surface-2); color: var(--text); }
+.soc-mark i { font-style: normal; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--ember); color: #1b0f06; font: 700 11px sans-serif; display: grid; place-items: center; }
+.soc-board { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.soc-board-head { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.soc-pinned { margin: 12px 16px 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: rgba(219, 181, 113, 0.1); border-radius: 4px 12px 12px 4px; font-size: 15px; }
+.soc-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.soc-note { position: relative; align-self: flex-start; max-width: min(100%, 38rem); padding: 12px 16px 10px; background: var(--paper); color: var(--paper-ink); border-radius: 3px 14px 14px 14px; box-shadow: 0 10px 22px -16px #000; }
+.soc-note.is-mine { align-self: flex-end; background: var(--paper-2); border-radius: 14px 3px 14px 14px; }
+.soc-note-head { display: flex; gap: 8px; align-items: baseline; font-family: 'Courier Prime', monospace; font-size: 12px; color: var(--paper-ink-2); }
+.soc-note-head b { color: var(--paper-ink); font-size: 14px; }
+.soc-note-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.soc-note.is-verse .soc-note-body, .soc-note.is-poem .soc-note-body { font-family: 'Courier Prime', monospace; font-size: 16px; line-height: 1.6; }
+.soc-note.is-quote .soc-note-body { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 21px; border-left: 3px solid #a8391f; padding-left: 12px; }
+.soc-note-meta { margin-top: 4px; font-family: 'Courier Prime', monospace; font-size: 12px; color: var(--paper-ink-2); }
+.soc-reply { margin: 4px 0; padding: 4px 8px; border-left: 2px solid rgba(43, 27, 15, 0.35); font-size: 14px; color: var(--paper-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-note-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.soc-sealbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(43, 27, 15, 0.3); background: transparent; color: var(--paper-ink); font-size: 14px; cursor: pointer; }
+.soc-sealbtn[aria-pressed='true'] { background: #a8391f; color: #fff6e6; border-color: #a8391f; }
+.soc-sealbtn.is-tool { border-color: transparent; font-family: 'Courier Prime', monospace; font-size: 12px; color: var(--paper-ink-2); }
+.soc-system { align-self: center; font-family: 'Courier Prime', monospace; font-size: 12px; color: var(--text-3); text-align: center; padding: 2px 10px; }
+.soc-gone { align-self: flex-start; font-style: italic; color: var(--text-3); font-size: 14px; }
+.soc-composer { flex: none; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(18, 11, 7, 0.96); display: grid; gap: 8px; }
+.soc-composer .soc-textarea { min-height: 56px; background: var(--paper); color: var(--paper-ink); border-color: transparent; font-family: 'Courier Prime', monospace; }
+.soc-composer.is-verse .soc-textarea { min-height: 120px; }
+.soc-replying { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text-2); }
+.soc-typing { font-family: 'Courier Prime', monospace; font-size: 12px; color: var(--text-3); padding: 0 16px 6px; min-height: 18px; }
+.soc-side { display: none; padding: 18px 14px; border-left: 1px solid var(--line); overflow-y: auto; }
+@media (min-width: 900px) { .soc-side { display: block; } }
+.soc-side h3 { margin: 0 0 8px; font: 600 12px 'Courier Prime', monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-3); }
+.soc-person { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 15px; }
+
+/* ── listas internas ── */
+.soc-list { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
+.soc-item { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.soc-oath { margin: 18px 0; padding: 22px 24px; background: var(--paper); color: var(--paper-ink); border-radius: 4px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; line-height: 1.45; font-style: italic; white-space: pre-wrap; box-shadow: 0 16px 30px -20px #000; }
+.soc-envelope { position: relative; display: grid; gap: 6px; padding: 16px 18px 14px 64px; background: var(--paper-2); color: var(--paper-ink); border-radius: 6px; box-shadow: 0 10px 22px -16px #000; }
+.soc-envelope::before { content: ''; position: absolute; left: 16px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c4472b, #7d1f12); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
+.soc-envelope code { font-family: 'Courier Prime', monospace; font-size: 13px; word-break: break-all; }
+.soc-envelope .soc-btn { justify-self: start; }
+.soc-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: 16px; }
+.soc-entry { position: relative; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.soc-entry.is-winner { border-color: var(--gold); }
+.soc-entry img.soc-art { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; margin-bottom: 8px; background: rgba(0, 0, 0, 0.3); }
+.soc-bar { height: 6px; border-radius: 3px; background: rgba(243, 231, 211, 0.12); overflow: hidden; margin: 8px 0; }
+.soc-bar i { display: block; height: 100%; background: var(--gold); }
+.soc-timeline { position: relative; margin: 20px 0 0; padding: 0 0 0 22px; list-style: none; border-left: 1px solid var(--line-strong); }
+.soc-timeline li { position: relative; padding: 0 0 18px; }
+.soc-timeline li::before { content: ''; position: absolute; left: -28px; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px rgba(219, 181, 113, 0.7); }
+.soc-soon { margin: 40px auto; max-width: 30rem; text-align: center; }
+.soc-dialog { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.7); }
+.soc-dialog > div { width: 100%; max-width: 30rem; max-height: 90dvh; overflow: auto; }
+@media (prefers-reduced-motion: reduce) { .soc-root * { transition: none !important; } }

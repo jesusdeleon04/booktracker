@@ -69,6 +69,7 @@ const Notices = lazy(() => import('./pages/social/Notices'))
 const MyCard = lazy(() => import('./pages/social/MyCard'))
 const PersonPage = lazy(() => import('./pages/social/PersonPage'))
 const Pareja = lazy(() => import('./pages/pareja/Pareja'))
+const Societies = lazy(() => import('./pages/societies/Societies'))
 
 function Splash({ error, onRetry }) {
   return (
@@ -172,6 +173,7 @@ export default function App() {
         <Route path="/leer/:tipo/:id" element={<ReadPage />} />
         {cfg.authRequired && <Route path="/tertulia/cartas/:id" element={<LetterView />} />}
         {cfg.authRequired && <Route path="/tertulia/pareja/*" element={<Pareja />} />}
+        {cfg.authRequired && <Route path="/tertulia/sociedades/*" element={<Societies />} />}
         <Route element={<AppShell />}>
           <Route index element={<RoomPage />} />
           <Route path="lectura" element={<Home />} />
