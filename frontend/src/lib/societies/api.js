@@ -80,6 +80,8 @@ export const societiesApi = {
   removeChallenge: (id, cid) => api.del(`${base(id)}/challenges/${cid}`),
   library: (id) => api.get(`${base(id)}/library`),
   anthology: (id) => api.get(`${base(id)}/anthology`),
+  myWritings: (id, q) => api.get(`${base(id)}/my-writings`, { q }),
+  myWriting: (id, wid) => api.get(`${base(id)}/my-writings/${wid}`),
   events: (id) => api.get(`${base(id)}/events`),
   searchSongs: (q) => api.get('/sociedades/music/search', { q }),
 }

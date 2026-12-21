@@ -5,6 +5,7 @@ import { KINDS, ROLE_LABEL, SEALS } from '../../lib/societies/cave'
 import { societiesApi } from '../../lib/societies/api'
 import { useSociety } from './shared'
 import BookPicker, { BookLine } from './BookPicker'
+import PoemPicker, { PieceBody } from './PoemPicker'
 
 const POLL_MS = 4000
 const fmtTime = (iso) => {
@@ -21,7 +22,7 @@ function Note({ m, byId, canModerate, onSeal, onReply, onDelete, onPin }) {
     <article className={`soc-note is-${m.kind}${m.mine ? ' is-mine' : ''}`} aria-label={`${m.author}, ${fmtTime(m.createdAt)}`}>
       <div className="soc-note-head"><b>{m.author}</b><span>{fmtTime(m.createdAt)}</span>{m.pinned && <Pin size={12} aria-label="Anclado" />}</div>
       {m.replyTo && <p className="soc-reply">↩ {parent ? (parent.deleted ? 'mensaje borrado' : `${parent.author}: ${parent.body}`) : 'mensaje anterior'}</p>}
-      <p className="soc-note-body">{m.body}</p>
+      <PieceBody text={m.body} meta={m.meta} />
       <BookLine meta={m.meta} />
       <div className="soc-note-foot">
         {SEALS.map((s) => (
@@ -45,16 +46,21 @@ export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, o
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const key = useRef(null)
+  const [byHand, setByHand] = useState(false)
+  const [piece, setPiece] = useState(null) // a poem picked from Poesía or from my writings
+  const importing = (kind === 'poem' || kind === 'verse') && !byHand
+  const ready = importing ? !!piece && (kind === 'poem' || piece.lines?.length > 0) : !!body.trim()
   const send = async () => {
-    if (!body.trim() || busy) return
+    if (!ready || busy) return
     setBusy(true)
     setError(null)
     key.current = key.current || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
     try {
-      const sent = await societiesApi.send(society.id, { topicId, kind, body, meta: kind === 'text' || kind === 'verse' ? undefined : meta, replyTo: replyTo?.id, clientKey: key.current })
+      const sent = await societiesApi.send(society.id, { topicId, kind, body: importing ? '' : body, meta: importing ? piece : kind === 'text' || kind === 'verse' ? undefined : meta, replyTo: replyTo?.id, clientKey: key.current })
       key.current = null
       setBody('')
       setMeta({ title: '', author: '', page: '' })
+      setPiece(null)
       onSent?.(sent)
     } catch (e) {
       setError(e.message)
@@ -67,14 +73,14 @@ export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, o
     <div className={`soc-composer is-${kind}`}>
       {replyTo && <div className="soc-replying"><span>Respondiendo a {replyTo.author}</span><button type="button" className="soc-sealbtn is-tool" style={{ color: 'var(--text-2)' }} onClick={onCancelReply}>Cancelar</button></div>}
       <div className="soc-row" role="group" aria-label="Tipo de mensaje">
-        {KINDS.map((k) => <button key={k.id} type="button" className="soc-chip" aria-pressed={kind === k.id} onClick={() => { if ((k.id === 'poem') !== (kind === 'poem')) setMeta({ title: '', author: '', page: '' }); setKind(k.id) }} disabled={!!fixedKind && fixedKind !== k.id && fixedKind !== 'reading'}>{k.label}</button>)}
+        {KINDS.map((k) => <button key={k.id} type="button" className="soc-chip" aria-pressed={kind === k.id} onClick={() => { if ((k.id === 'poem') !== (kind === 'poem')) setMeta({ title: '', author: '', page: '' }); setPiece(null); setKind(k.id) }} disabled={!!fixedKind && fixedKind !== k.id && fixedKind !== 'reading'}>{k.label}</button>)}
         {topics && (
           <select className="soc-select" style={{ width: 'auto', minHeight: 36, padding: '4px 10px' }} value={topicId} onChange={(e) => onTopic(Number(e.target.value))} aria-label="Tema">
             {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         )}
       </div>
-      {richer && (
+      {richer && !(kind === 'poem' && !byHand) && (
         <div className="soc-row">
           {kind === 'poem' ? (
             <>
@@ -87,13 +93,23 @@ export function Composer({ society, topicId, topics, onTopic, onSent, replyTo, o
           {kind === 'quote' && <input className="soc-input" style={{ flex: '1 1 70px' }} placeholder="Página" value={meta.page} maxLength={20} onChange={(e) => setMeta({ ...meta, page: e.target.value })} aria-label="Página" />}
         </div>
       )}
-      <textarea className="soc-textarea" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} aria-label="Escribe tu mensaje"
+      {(kind === 'poem' || kind === 'verse') && (
+        <div className="soc-row">
+          {importing
+            ? <PoemPicker key={kind} societyId={society.id} verse={kind === 'verse'} value={piece} onChange={setPiece} />
+            : null}
+          <button type="button" className="soc-btn is-quiet" onClick={() => { setByHand(!byHand); setPiece(null) }}>{byHand ? 'Buscar en Poesía' : 'Escribirlo a mano'}</button>
+        </div>
+      )}
+      {!importing && (
+        <textarea className="soc-textarea" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} aria-label="Escribe tu mensaje"
         placeholder={kind === 'verse' || kind === 'poem' ? 'Un verso por línea…' : kind === 'quote' ? 'La cita…' : kind === 'book' ? '¿Qué opinas de este libro?' : 'Escribe en el corrillo…'}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send() } }} />
+      )}
       {error && <p className="soc-error" role="alert" style={{ margin: 0 }}>{error}</p>}
       <div className="soc-row" style={{ justifyContent: 'space-between' }}>
         <span className="soc-muted soc-mono" style={{ fontSize: 12 }}>Ctrl + Enter para enviar</span>
-        <button type="button" className="soc-btn" disabled={!body.trim() || busy} onClick={send}>{busy ? 'Enviando…' : 'Enviar'}</button>
+        <button type="button" className="soc-btn" disabled={!ready || busy} onClick={send}>{busy ? 'Enviando…' : 'Enviar'}</button>
       </div>
     </div>
   )

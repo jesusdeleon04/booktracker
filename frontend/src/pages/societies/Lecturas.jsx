@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { societiesApi } from '../../lib/societies/api'
 import { SEALS } from '../../lib/societies/cave'
 import { BookLine } from './BookPicker'
+import { PieceBody } from './PoemPicker'
 import { Head, useSociety } from './shared'
 
 const LABEL = { poem: 'Poema', quote: 'Cita', book: 'Libro o reseña', verse: 'Verso' }
@@ -34,7 +35,7 @@ export default function Lecturas() {
         {shown.map((m) => (
           <article key={m.id} className={`soc-note soc-reading is-${m.kind}`}>
             <div className="soc-note-head"><b>{LABEL[m.kind]}</b><span>{m.author} · {topicName(m.topicId)}</span></div>
-            <p className="soc-note-body">{m.body}</p>
+            <PieceBody text={m.body} meta={m.meta} />
             <BookLine meta={m.meta} />
             <div className="soc-note-foot">
               {SEALS.filter((s) => m.seals[s.id]).map((s) => <span key={s.id} className="soc-sealbtn" title={s.hint}>{s.glyph} {m.seals[s.id]}</span>)}

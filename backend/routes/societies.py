@@ -10,11 +10,14 @@ from urllib.parse import urlparse
 from datetime import timedelta
 
 from flask import Blueprint, Response, abort, request
-from models import Book, User, db
+from models import Book, User, db, Writing
 from services import pareja_music as M
 from services import social as S
 from services import anthem_sources as A
 from services import societies as X
+from services.http_client import SourceUnavailable
+from services.poetry import catalog
+from services.poetry.index import fold
 from societies_models import (Society, SocietyBallot, SocietyEvent, SocietyInvite, SocietyMember, SocietyMessage,
                               SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote, SocietyDayVerse, SocietyTopicProposal,
                              SocietyAnthemAudio, SocietyMemberVerse)
@@ -390,9 +393,17 @@ def post_message(sid):
     if not topic or topic.society_id != sid:
         return fail("Elige un tema para escribir.")
     kind = data.get("kind") if data.get("kind") in X.KINDS else "text"
-    body = X.long_text(data.get("body"), X.MAX_MESSAGE_CHARS)
-    if not body:
-        return fail("Escribe algo antes de enviarlo.")
+    raw = data.get("meta")
+    # a poem picked from Poesía or from the sender's own writings: the server loads its text, the browser's is ignored
+    imported = isinstance(raw, dict) and kind in ("poem", "verse") and (raw.get("poemId") or raw.get("writingId"))
+    if imported:
+        body, imported_meta, problem = _imported_piece(user, kind, raw)
+        if problem:
+            return problem
+    else:
+        body = X.long_text(data.get("body"), X.MAX_MESSAGE_CHARS)
+        if not body:
+            return fail("Escribe algo antes de enviarlo.")
     key = X.short(data.get("clientKey"), 64) or None
     if key:
         dup = SocietyMessage.query.filter_by(society_id=sid, author_id=user.id, client_key=key).first()
@@ -400,8 +411,9 @@ def post_message(sid):
             return ok(X.messages_dicts([dup], user.id, sid)[0])
     S.rate_limit(SocietyMessage.query.filter_by(author_id=user.id), SocietyMessage.created_at, "society_message")
     meta = None
-    raw = data.get("meta")
-    if isinstance(raw, dict) and kind in ("poem", "quote", "book"):
+    if imported:
+        meta = imported_meta
+    elif isinstance(raw, dict) and kind in ("poem", "quote", "book"):
         meta, problem = _message_meta(user, kind, raw)
         if problem:
             return problem
@@ -452,6 +464,78 @@ def _cover(url, hosts=None):
     if u.scheme != "https" or not u.hostname or u.username or (hosts and u.hostname not in hosts):
         return None
     return url
+
+
+# an imported poem keeps its whole text, so it may be longer than a typed message; it is never cut
+MAX_POEM_CHARS = 20000
+
+
+def _own_writing(user, wid):
+    row = db.session.get(Writing, _int(wid, 0))
+    return row if row and row.user_id == user.id and row.deleted_at is None else None
+
+
+def _imported_piece(user, kind, raw):
+    """(text exactly as stored, meta, error). Nothing of the original writing or poem is changed."""
+    none = (None, None)
+    if raw.get("poemId"):
+        pid = str(raw["poemId"])[:600]
+        try:
+            rec = catalog.get_poem(pid, "intl")
+        except (catalog.NotFound, ValueError):
+            return *none, fail("No encontré ese poema en Poesía.", 404)
+        except SourceUnavailable:
+            return *none, fail("La fuente de ese poema no responde ahora. Inténtalo en un rato.", 503)
+        if not rec.get("lines"):
+            return *none, fail("Ese poema está protegido: solo puede leerse en su fuente.", 403)
+        lines, meta = rec["lines"], {"title": rec.get("title") or "", "author": (rec.get("author") or {}).get("name") or "", "poemId": pid}
+    else:
+        row = _own_writing(user, raw.get("writingId"))
+        if not row:
+            return *none, fail("Ese escrito no es tuyo.", 404)
+        lines, meta = (row.content or "").split("\n"), {"title": row.title or "", "author": _name(user), "own": True}
+    if kind == "verse":
+        chosen = sorted({i for i in raw.get("lines") or [] if isinstance(i, int) and 0 <= i < len(lines) and lines[i].strip()})
+        if not chosen or len(chosen) > 40:
+            return *none, fail("Elige de 1 a 40 versos del poema.")
+        lines = [lines[i] for i in chosen]
+    text = "\n".join(lines)
+    if not text.strip():
+        return *none, fail("Ese escrito está en blanco.")
+    if len(text) > MAX_POEM_CHARS:
+        return *none, fail(f"El poema es demasiado largo para compartirlo entero (más de {MAX_POEM_CHARS} caracteres). Elige unos versos.", 413)
+    comment = X.long_text(raw.get("comment"), 1000)
+    if comment:
+        meta["comment"] = comment
+    return text, {k: v for k, v in meta.items() if v}, None
+
+
+@bp.get("/<int:sid>/my-writings")
+def my_writings(sid):
+    """The sender's own texts, to pick one to share. Only theirs, and only to them."""
+    user = _me()
+    X.my_society(user, sid)
+    q = fold((request.args.get("q") or "").strip()[:100])
+    rows = Writing.query.filter_by(user_id=user.id, deleted_at=None).order_by(Writing.updated_at.desc()).limit(500).all()
+    out = []
+    for w in rows:
+        if not (w.content or "").strip() or (q and q not in fold(f"{w.title}\n{w.content}")):
+            continue
+        first = next(line.strip() for line in w.content.split("\n") if line.strip())
+        out.append({"id": w.id, "title": w.title or "", "firstLine": first[:120]})
+        if len(out) == 12:
+            break
+    return ok(out)
+
+
+@bp.get("/<int:sid>/my-writings/<int:wid>")
+def my_writing(sid, wid):
+    user = _me()
+    X.my_society(user, sid)
+    row = _own_writing(user, wid)
+    if not row:
+        abort(404, description="Escrito no encontrado.")
+    return ok({"id": row.id, "title": row.title or "", "text": row.content or ""})
 
 
 def _message(sid, mid):

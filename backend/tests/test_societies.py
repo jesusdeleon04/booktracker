@@ -463,3 +463,57 @@ def test_a_library_book_is_copied_from_the_senders_own_shelf_only(c):
     for bad in ("https://evil.example/x.png", "javascript:alert(1)", "data:image/png;base64,AA"):
         got = data(c.post(BEA, url, json={**body, "meta": {"title": "A mano", "coverUrl": bad}}), 201)
         assert "coverUrl" not in got["meta"], bad
+
+
+POEM = ["Primer verso", "    segundo, con sangría", "", "Tercero: «comillas» y ñ"]
+
+
+def test_a_poem_from_poesia_arrives_exactly_as_stored(c, monkeypatch):
+    from services.poetry import catalog
+
+    long = [f"verso {i}" for i in range(900)]
+    poems = {"es.a": POEM, "es.largo": long, "es.cerrado": None, "es.enorme": ["x" * 30000]}
+
+    def get_poem(pid, jurisdiction="intl"):
+        if pid not in poems:
+            raise catalog.NotFound("no")
+        return {"title": "Rima", "author": {"name": "Bécquer"}, "lines": poems[pid]}
+
+    monkeypatch.setattr(catalog, "get_poem", get_poem)
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/messages"
+    base = {"topicId": general(c, sid), "kind": "poem", "body": "texto del navegador, que se ignora"}
+    sent = data(c.post(ANA, url, json={**base, "meta": {"poemId": "es.a", "comment": "Léelo despacio"}}), 201)
+    assert sent["body"] == "\n".join(POEM)
+    assert sent["meta"] == {"title": "Rima", "author": "Bécquer", "poemId": "es.a", "comment": "Léelo despacio"}
+    assert data(c.post(ANA, url, json={**base, "meta": {"poemId": "es.largo"}}), 201)["body"] == "\n".join(long)
+    verse = data(c.post(ANA, url, json={**base, "kind": "verse", "meta": {"poemId": "es.a", "lines": [3, 1, 2, 99]}}), 201)
+    assert verse["body"] == POEM[1] + "\n" + POEM[3]
+    assert c.post(ANA, url, json={**base, "kind": "verse", "meta": {"poemId": "es.a", "lines": []}}).status_code == 400
+    assert c.post(ANA, url, json={**base, "meta": {"poemId": "es.cerrado"}}).status_code == 403
+    assert c.post(ANA, url, json={**base, "meta": {"poemId": "es.nada"}}).status_code == 404
+    assert c.post(ANA, url, json={**base, "meta": {"poemId": "es.enorme"}}).status_code == 413
+    assert c.post(CARO, f"/api/sociedades/{found(c, CARO)['id'] + 99}/messages", json=base).status_code == 404
+
+
+def test_only_the_writer_shares_their_writing_and_the_original_stays(c):
+    sid = with_members(c)
+    text = "Mi poema\n\n    con sangría  "
+    res = c.post(ANA, "/api/studio/writings", json={"title": "Propio", "content": text})
+    wid = data(res, res.status_code)["id"]
+    mine = f"/api/sociedades/{sid}/my-writings"
+    assert [w["id"] for w in data(c.get(ANA, mine + "?q=SANGRIA"))] == [wid] and data(c.get(BEA, mine)) == []
+    assert c.get(BEA, f"{mine}/{wid}").status_code == 404
+    before = data(c.get(ANA, f"/api/studio/writings/{wid}"))
+    body = {"topicId": general(c, sid), "kind": "poem", "body": "", "meta": {"writingId": wid}}
+    assert c.post(BEA, f"/api/sociedades/{sid}/messages", json=body).status_code == 404
+    sent = data(c.post(ANA, f"/api/sociedades/{sid}/messages", json=body), 201)
+    assert sent["body"] == before["content"] and sent["meta"]["own"] is True and "writingId" not in sent["meta"]
+    assert data(c.get(ANA, f"/api/studio/writings/{wid}")) == before
+
+
+def test_a_preset_challenge_is_pinned_as_edited(c):
+    sid = with_members(c)
+    url = f"/api/sociedades/{sid}/challenges"
+    ch = data(c.post(ANA, url, json={"title": "12 poemas sobre Muerte y mar", "goal": 9, "unit": "poemas"}), 201)
+    assert (ch["title"], ch["goal"], ch["unit"]) == ("12 poemas sobre Muerte y mar", 9, "poemas")

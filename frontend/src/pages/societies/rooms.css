@@ -178,3 +178,30 @@
 .soc-bookline { display: flex; gap: 10px; align-items: center; margin: 6px 0; font: 13px/1.35 'Courier Prime', ui-monospace, monospace; }
 .soc-bookline > span { min-width: 0; overflow-wrap: anywhere; }
 img.soc-tome { display: block; padding: 0; width: 130px; height: 190px; object-fit: cover; border-left: 0; }
+
+/* el poema elegido */
+.soc-poem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; border-radius: 6px; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-poem-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.soc-poem-head > span { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-poem .soc-btn { color: #5b3a12; border-color: #8a6a2f; }
+.soc-poem-text { max-height: 260px; overflow-y: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.55 'Courier Prime', ui-monospace, monospace; }
+.soc-lines { max-height: 300px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.soc-line { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.45 'Courier Prime', ui-monospace, monospace; cursor: pointer; }
+.soc-line[aria-pressed='true'] { background: rgba(141, 36, 16, 0.18); box-shadow: inset 3px 0 0 #8d2410; }
+.soc-line-gap { height: 12px; }
+.soc-poem .soc-textarea { background: rgba(255, 252, 242, 0.7); color: var(--paper-ink); border-color: rgba(90, 56, 22, 0.45); min-height: 56px; }
+.soc-note .soc-comment { font-style: italic; }
+.soc-note .soc-more { min-height: 44px; padding: 0; border: 0; background: none; color: #7d2a14; font: 13px 'Courier Prime', ui-monospace, monospace; text-decoration: underline; cursor: pointer; }
+
+/* desafíos: retos preparados, palotes y muescas */
+.soc-board-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 460px)); justify-content: center; }
+.soc-presets { display: grid; gap: 8px; margin-bottom: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.soc-preset { display: grid; gap: 4px; align-content: center; min-height: 66px; padding: 10px 12px; border: 2px solid transparent; font: inherit; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.soc-preset[aria-pressed='true'] { border-color: #8d2410; box-shadow: 0 0 14px rgba(255, 196, 110, 0.55); }
+.soc-preset:disabled { opacity: 0.55; cursor: default; }
+.soc-progress { position: relative; height: 12px; }
+.soc-progress b { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(43, 27, 15, 0.55); }
+.soc-tally { display: flex; flex-wrap: wrap; gap: 12px; min-height: 24px; }
+.soc-tally span { position: relative; display: inline-flex; gap: 4px; }
+.soc-tally i { width: 2px; height: 22px; background: var(--paper-ink); rotate: 4deg; }
+.soc-tally span.is-five::after { content: ''; position: absolute; left: -4px; right: -4px; top: 10px; height: 2px; background: var(--paper-ink); rotate: -20deg; }
