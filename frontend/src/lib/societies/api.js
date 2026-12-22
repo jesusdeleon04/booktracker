@@ -38,6 +38,10 @@ export const societiesApi = {
   createInvite: (id, body) => api.post(`${base(id)}/invites`, body),
   revokeInvite: (id, inviteId) => api.del(`${base(id)}/invites/${inviteId}`),
   addTopic: (id, name) => api.post(`${base(id)}/topics`, { name }),
+  proposeTopic: (id, name) => api.post(`${base(id)}/topic-proposals`, { name }),
+  approveTopic: (id, pid) => api.post(`${base(id)}/topic-proposals/${pid}/approve`),
+  dropTopicProposal: (id, pid) => api.del(`${base(id)}/topic-proposals/${pid}`),
+  setDayVerse: (id, body, author) => api.put(`${base(id)}/verse`, { body, author }),
   removeTopic: (id, topicId) => api.del(`${base(id)}/topics/${topicId}`),
   messages: (id, params) => api.get(`${base(id)}/messages`, params),
   send: (id, body) => api.post(`${base(id)}/messages`, body),
@@ -57,6 +61,27 @@ export const societiesApi = {
   vote: (id, kind, proposalId) => api.post(`${base(id)}/ballots/${kind}/vote`, { proposalId }),
   closeBallot: (id, kind) => api.post(`${base(id)}/ballots/${kind}/close`),
   resolveTie: (id, kind, proposalId) => api.post(`${base(id)}/ballots/${kind}/resolve`, { proposalId }),
+  proposeAnthemLink: (id, body) => api.post(`${base(id)}/ballots/anthem/proposals`, body),
+  proposeAnthemFile: (id, file, title, artist) => {
+    const form = new FormData()
+    form.append('file', file, file.name || 'himno.mp3')
+    form.append('title', title)
+    form.append('artist', artist)
+    return sendForm(`${base(id)}/ballots/anthem/proposals`, form)
+  },
+  myVerse: (id, body) => api.put(`${base(id)}/me/verse`, { body }),
+  letters: (id) => api.get(`${base(id)}/letters`),
+  sendLetter: (id, to, body) => api.post(`${base(id)}/letters`, { to, body }),
+  openLetter: (id, lid) => api.post(`${base(id)}/letters/${lid}/open`),
+  challenges: (id) => api.get(`${base(id)}/challenges`),
+  createChallenge: (id, body) => api.post(`${base(id)}/challenges`, body),
+  mark: (id, cid, note) => api.post(`${base(id)}/challenges/${cid}/marks`, { note }),
+  unmark: (id, cid) => api.del(`${base(id)}/challenges/${cid}/marks`),
+  removeChallenge: (id, cid) => api.del(`${base(id)}/challenges/${cid}`),
+  library: (id) => api.get(`${base(id)}/library`),
+  anthology: (id) => api.get(`${base(id)}/anthology`),
+  myWritings: (id, q) => api.get(`${base(id)}/my-writings`, { q }),
+  myWriting: (id, wid) => api.get(`${base(id)}/my-writings/${wid}`),
   events: (id) => api.get(`${base(id)}/events`),
   searchSongs: (q) => api.get('/sociedades/music/search', { q }),
 }

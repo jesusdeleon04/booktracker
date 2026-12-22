@@ -43,7 +43,7 @@ export const OFFICE_OBJECTS = [
   { id: 'cork', label: 'Avisos', hint: 'Notificaciones, solicitudes y novedades', to: '/tertulia/avisos', group: 'people',
     poly: [[1187, 150], [1297, 150], [1297, 190], [1344, 190], [1344, 455], [1122, 455], [1122, 190], [1187, 190]] },
   { id: 'pigeonholes', label: 'Para ti', hint: 'Lo que publican los lectores que sigues', to: '/tertulia/feed', group: 'read',
-    poly: [[572, 268], [715, 268], [715, 455], [572, 455]] },
+    poly: [[572, 268], [640, 268], [640, 455], [572, 455]] },
   { id: 'papers', label: 'Escritos', hint: 'Escritos publicados y compartidos', to: '/tertulia/escritos', group: 'read',
     poly: [[945, 545], [1100, 545], [1100, 590], [1230, 590], [1230, 610], [1344, 610], [1344, 700], [1180, 700], [1130, 697], [1012, 665], [1012, 632], [945, 605]] },
   { id: 'books', label: 'Libros', hint: 'Libros compartidos en la Tertulia', to: '/tertulia/libros', group: 'read',
@@ -52,9 +52,21 @@ export const OFFICE_OBJECTS = [
     poly: [[900, 207], [1022, 207], [1022, 325], [1000, 325], [1000, 355], [922, 355], [922, 325], [900, 325]] },
   { id: 'keys', label: 'Editar perfil', hint: 'Tu ficha, privacidad y visibilidad', to: '/tertulia/ficha', group: 'me',
     poly: [[975, 380], [1052, 380], [1052, 500], [880, 500], [880, 400], [975, 400]] },
+  // La entrada oculta a las Secret Societies: el hueco entreabierto del casillero (con su vela) y el lacre
+  // del sobre. Sin placa pintada ni tarjeta en móvil (`secret`). Van al final: ganan a lo que tienen debajo.
+  { id: 'niche', label: 'Secret Societies', hint: 'Tengo una invitación', secret: true,
+    poly: [[640, 285], [708, 285], [708, 450], [640, 450]] },
+  { id: 'seal', label: 'Secret Societies', hint: 'Tengo una invitación', secret: true,
+    poly: [[664, 512], [700, 512], [700, 532], [664, 532]] },
 ]
 
+/** Where the candle burns, in the coordinates of the picture. */
+export const OFFICE_CANDLE = { x: 662, y: 381 }
+
 /** Objects for this session. «Mi perfil» opens the reader's page once the username is known; until then, the card editor. */
-export function officeObjects({ username = null } = {}) {
-  return OFFICE_OBJECTS.map((o) => (o.id === 'certificate' && username ? { ...o, to: `/tertulia/lector/${username}` } : o))
+export function officeObjects({ username = null, onSecret } = {}) {
+  return OFFICE_OBJECTS.map((o) => {
+    if (o.secret) return { ...o, onActivate: onSecret }
+    return o.id === 'certificate' && username ? { ...o, to: `/tertulia/lector/${username}` } : o
+  })
 }

@@ -4,7 +4,7 @@ import { ROLE_LABEL } from '../../lib/societies/cave'
 import { societiesApi } from '../../lib/societies/api'
 import { useSociety } from './shared'
 
-/** Pantalla 18 · Ajustes y salida: tu seudónimo, el nombre y el lema de la casa, salir o disolver. */
+/** Ajustes y salida: tu seudónimo, el nombre y el lema de la casa, salir o disolver. */
 export default function Ajustes() {
   const { society, reload, setSociety } = useSociety()
   const navigate = useNavigate()
@@ -18,7 +18,6 @@ export default function Ajustes() {
   const run = async (fn, ok) => { setError(null); setNote(null); try { await fn(); if (ok) setNote(ok) } catch (e) { setError(e.message) } }
   return (
     <main className="soc-wrap is-narrow">
-      <p className="soc-kicker">Pantalla 18</p>
       <h1 className="soc-title" style={{ fontSize: 'clamp(2rem, 6vw, 3rem)' }}>Ajustes</h1>
       <p className="soc-muted">Tu cargo: {ROLE_LABEL[society.role]}.</p>
       {note && <p role="status" style={{ color: 'var(--gold)' }}>{note}</p>}

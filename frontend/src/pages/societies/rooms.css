@@ -1,0 +1,207 @@
+/* Secret Societies · las salas de la cueva: piedra y penumbra al fondo, roble, pergamino, latón y lacre. */
+.soc-root:not(.soc-drawer-layer)::before {
+  content: ''; position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(38% 34% at 8% 62%, rgba(255, 160, 70, 0.2), transparent 70%),
+    radial-gradient(30% 30% at 94% 30%, rgba(255, 160, 70, 0.16), transparent 70%),
+    linear-gradient(rgba(14, 8, 4, 0.62), rgba(14, 8, 4, 0.86)),
+    url('/sociedades/cueva.jpg') center / cover;
+}
+/* nada se sale de la pantalla en el móvil */
+.soc-root { overflow-x: clip; }
+.soc-root .soc-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.soc-head { text-align: center; margin: 4px auto 18px; max-width: 40rem; text-shadow: 0 2px 10px #000; }
+.soc-head h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); }
+.soc-head p { margin: 6px 0 0; color: var(--text-2); }
+.soc-center { justify-content: center; text-align: center; }
+.soc-stack { display: grid; gap: 10px; justify-items: stretch; grid-template-columns: minmax(0, 1fr); }
+.soc-stack > .soc-btn { justify-self: start; }
+
+/* pergamino: todo lo que se lee va sobre marfil, con tinta oscura */
+.soc-parch, .soc-sheet, .soc-book {
+  color: var(--paper-ink);
+  background:
+    radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(120, 78, 30, 0.28)),
+    linear-gradient(170deg, #f4e8cd, #e6d3ab);
+  box-shadow: 0 18px 34px -20px #000, inset 0 0 0 1px rgba(90, 56, 22, 0.25);
+}
+.soc-parch { position: relative; padding: 16px 18px; border-radius: 5px; min-width: 0; }
+.soc-parch p, .soc-sheet p, .soc-book p { margin: 6px 0; }
+.soc-root .soc-parch a.soc-link, .soc-root .soc-sheet a.soc-link { color: #7d2a14; }
+.soc-parch .soc-input, .soc-parch .soc-textarea, .soc-parch .soc-select, .soc-sheet .soc-select { background: rgba(255, 252, 242, 0.7); color: var(--paper-ink); border-color: rgba(90, 56, 22, 0.45); }
+.soc-parch .soc-input::placeholder, .soc-parch .soc-textarea::placeholder { color: #6d573a; }
+.soc-label { font-family: 'Courier Prime', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.soc-parch .soc-label, .soc-sheet .soc-label, .soc-book .soc-label { color: var(--paper-ink-2); }
+.soc-parch .soc-btn.is-ghost, .soc-sheet .soc-btn.is-ghost { color: #5b3a12; border-color: #8a6a2f; }
+.soc-parch .soc-btn.is-danger, .soc-sheet .soc-btn.is-danger { color: #8d2410; border-color: #8d2410; }
+.soc-nailed::before, .soc-nailed::after { content: ''; position: absolute; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f6dfa4, #8a6425); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); }
+.soc-nailed::before { left: 7px; }
+.soc-nailed::after { right: 7px; }
+.soc-note-small { font-size: 14px; font-style: italic; }
+
+/* roble */
+.soc-wood {
+  position: relative; margin: 18px 0 0; padding: 22px 16px; border-radius: 10px; border: 1px solid #6d4a26;
+  background: repeating-linear-gradient(91deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 13px, rgba(255, 210, 150, 0.05) 13px 15px, transparent 15px 31px), linear-gradient(180deg, #47291a, #2a170d);
+  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.25), 0 24px 40px -26px #000;
+}
+.soc-plate { display: table; margin: -6px auto 14px; padding: 5px 18px; border-radius: 4px; border: 1px solid #f0d596; background: linear-gradient(180deg, #d9b56a, #9c7433); color: #24150a; font: 600 15px 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.14em; text-transform: uppercase; }
+.soc-brass { display: inline-block; margin: 12px auto 4px; padding: 8px 16px; border-radius: 4px; background: linear-gradient(180deg, #e2c47e, #a37b38); color: #24150a; line-height: 1.3; }
+
+/* lacre */
+.soc-wax { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c4472b, #7d1f12); box-shadow: 0 3px 7px rgba(0, 0, 0, 0.5), inset 0 0 0 5px rgba(60, 8, 2, 0.25); color: #f5d6c4; font: italic 600 24px 'Cormorant Garamond', Georgia, serif; }
+.soc-wax.is-small { width: 26px; height: 26px; }
+.soc-btn.is-wax { background: linear-gradient(180deg, #a9391f, #7b2112); border-color: #d9825f; color: #fff3e4; }
+.soc-root a.soc-btn.is-wax { color: #fff3e4; }
+.soc-tab { min-height: 40px; padding: 0 16px; border-radius: 4px; border: 1px solid #8a6a2f; background: linear-gradient(180deg, #3d2416, #27160c); color: var(--text); font: 600 16px 'Cormorant Garamond', Georgia, serif; cursor: pointer; }
+.soc-tab[aria-pressed='true'] { background: linear-gradient(180deg, #f4e8cd, #dfc99c); color: var(--paper-ink); }
+.soc-parch .soc-bar, .soc-progress { background: rgba(90, 56, 22, 0.2); }
+.soc-parch .soc-bar i { background: #8d2410; }
+
+/* portada: sellos heráldicos */
+.soc-hall { text-align: center; }
+.soc-hall > .soc-muted { margin-inline: auto; }
+.soc-invite-form .soc-input { flex: 1 1 250px; max-width: 340px; min-width: 0; }
+.soc-root a.soc-seal-card { border: 0; border-radius: 6px 6px 40% 40% / 6px 6px 18% 18%; padding-bottom: 34px; color: var(--paper-ink); }
+.soc-seal-card .soc-crest.is-big { width: 88px; height: 88px; background: radial-gradient(circle at 35% 30%, #c4472b, #7d1f12); color: #f5d6c4; border: 3px solid #d9b56a; }
+.soc-motto-line { font-style: italic; }
+
+/* el himno */
+.soc-stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px; }
+.soc-prop { display: block; max-width: min(100%, 360px); height: auto; border-radius: 16px; -webkit-mask-image: radial-gradient(closest-side, #000 76%, transparent); mask-image: radial-gradient(closest-side, #000 76%, transparent); }
+.soc-clip { width: min(100%, 320px); }
+.soc-clip::before { content: ''; position: absolute; left: 50%; top: -9px; width: 54px; height: 18px; margin-left: -27px; border-radius: 4px; background: linear-gradient(#e2c47e, #8a6425); }
+.soc-record { display: grid; gap: 8px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.soc-record-top { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.soc-disc { flex: none; position: relative; width: 62px; height: 62px; border-radius: 50%; overflow: hidden; background: repeating-radial-gradient(circle, #17110d 0 2px, #2a211b 2px 4px); display: grid; place-items: center; }
+.soc-disc img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.soc-disc:not(:has(img))::after { content: ''; width: 20px; height: 20px; border-radius: 50%; background: #8d2410; }
+.soc-record-name { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-record-name strong { font-size: 20px; }
+.soc-record-name small { font-family: 'Courier Prime', monospace; font-size: 11px; text-transform: uppercase; }
+.soc-audio { width: 100%; min-width: 0; }
+.soc-embed { width: 100%; border: 0; border-radius: 12px; }
+.soc-proposer { display: grid; gap: 12px; margin: 12px 0; grid-template-columns: minmax(0, 1fr); }
+.soc-proposer input[type='file'] { width: 100%; min-width: 0; max-width: 100%; white-space: normal; }
+.soc-wood .soc-grid > .soc-parch { align-content: start; }
+
+/* miembros */
+.soc-members { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .soc-members { grid-template-columns: minmax(0, 1fr) 260px; } }
+.soc-credentials { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); list-style: none; }
+.soc-credential { display: grid; justify-items: center; align-content: start; gap: 8px; text-align: center; overflow-wrap: anywhere; }
+.soc-credential > strong { font: 600 26px 'Cormorant Garamond', Georgia, serif; }
+.soc-credential .soc-plate { margin: 0; }
+.soc-verse-own { white-space: pre-wrap; font-style: italic; }
+.soc-invite-slot { display: grid; place-items: center; min-height: 190px; border: 1px dashed #c9a66a; border-radius: 6px; }
+.soc-invite-slot a { display: grid; justify-items: center; gap: 10px; padding: 20px; text-decoration: none; font: 600 19px 'Cormorant Garamond', Georgia, serif; }
+.soc-chair { text-align: center; }
+.soc-chair .soc-prop { margin: 0 auto; max-width: 215px; width: 100%; -webkit-mask-image: none; mask-image: none; border-radius: 108px 108px 6px 6px; }
+
+/* cartas */
+.soc-desk { display: grid; gap: 18px; margin-top: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 900px) { .soc-desk { grid-template-columns: 320px minmax(0, 1fr); } }
+.soc-desk > section { min-width: 0; }
+.soc-envelopes { display: grid; gap: 10px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.soc-env { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer; padding-right: 52px; }
+.soc-env .soc-wax { position: absolute; right: 14px; top: 50%; margin-top: -13px; }
+.soc-env:not(.is-sealed) .soc-wax { opacity: 0.35; }
+.soc-env-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.soc-sheet { border-radius: 4px; padding: 22px clamp(16px, 4vw, 34px); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.soc-typewriter .soc-sheet { max-width: 34rem; margin: 0 auto; border-radius: 4px 4px 0 0; }
+.soc-typed { width: 100%; min-height: 260px; resize: vertical; border: 0; background: repeating-linear-gradient(transparent 0 27px, rgba(90, 56, 22, 0.14) 27px 28px); color: var(--paper-ink); font: 16px/28px 'Courier Prime', ui-monospace, monospace; }
+.soc-typewriter .tw-machine { max-width: 100%; overflow: hidden; }
+.soc-letter-body { white-space: pre-wrap; overflow-wrap: anywhere; font: 17px/1.65 'Courier Prime', ui-monospace, monospace; }
+.soc-center-img { margin: 0 auto; width: min(100%, 320px); }
+
+/* biblioteca */
+.soc-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 26px 16px; margin: 24px 0 0; padding: 0 0 14px; list-style: none; border-bottom: 14px solid #3b2113; box-shadow: 0 16px 20px -16px #000; align-items: end; }
+.soc-shelf li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.soc-tome { justify-self: center; width: 130px; min-height: 180px; display: grid; align-content: center; gap: 10px; padding: 14px 12px; text-align: center; overflow-wrap: anywhere; border-radius: 3px 8px 8px 3px; border-left: 8px solid rgba(0, 0, 0, 0.35); background: linear-gradient(135deg, #7a3b22, #48200f); color: #f3dfb2; box-shadow: inset 0 0 0 4px rgba(233, 196, 120, 0.25), 0 14px 18px -10px #000; font: 600 19px/1.15 'Cormorant Garamond', Georgia, serif; }
+.soc-shelf li:nth-child(3n+2) .soc-tome { background: linear-gradient(135deg, #3f4a2c, #222a16); }
+.soc-shelf li:nth-child(3n) .soc-tome { background: linear-gradient(135deg, #2d3a4f, #172030); }
+.soc-tome span { font-size: 15px; font-weight: 400; font-style: italic; }
+.soc-tag { display: grid; gap: 4px; padding: 10px; text-align: center; justify-items: center; overflow-wrap: anywhere; }
+.soc-counts { width: fit-content; margin-left: auto; display: grid; grid-template-columns: auto auto; gap: 4px 20px; }
+.soc-counts dd { margin: 0; text-align: right; font-weight: 600; }
+
+/* antología y actas: un tomo abierto */
+.soc-book { margin: 0 auto 18px; padding: 26px clamp(16px, 4vw, 40px); border-radius: 8px; border: 10px solid #4a2416; columns: 2 280px; column-gap: 46px; column-rule: 1px solid rgba(90, 56, 22, 0.3); }
+.soc-book.is-single { columns: 1; max-width: 40rem; }
+.soc-piece { break-inside: avoid; margin-bottom: 24px; }
+.soc-book-empty { column-span: all; text-align: center; font-style: italic; }
+.soc-acts { list-style: none; margin: 0; padding: 0; }
+.soc-acts li { padding: 8px 0; border-bottom: 1px solid rgba(90, 56, 22, 0.25); overflow-wrap: anywhere; }
+
+/* desafíos */
+.soc-board-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.soc-challenge { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; }
+.soc-challenge h3 { margin: 0; font: 600 23px/1.15 'Cormorant Garamond', Georgia, serif; overflow-wrap: anywhere; }
+.soc-challenge > .soc-btn { justify-self: start; }
+.soc-progress { height: 9px; border-radius: 5px; overflow: hidden; }
+.soc-progress i { display: block; height: 100%; background: linear-gradient(90deg, #7b2112, #b8452a); }
+.soc-hands { font-style: italic; }
+.soc-stamp { justify-self: end; padding: 2px 10px; border: 2px solid #8d2410; border-radius: 999px; color: #8d2410; font: 700 11px 'Courier Prime', monospace; text-transform: uppercase; rotate: -5deg; }
+.soc-board-foot { display: grid; gap: 16px; margin-top: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); align-items: start; }
+
+/* mesa de lecturas */
+.soc-table { columns: 2 300px; column-gap: 16px; }
+.soc-table > p { column-span: all; }
+.soc-reading { display: block; max-width: none; margin: 0 0 16px; break-inside: avoid; }
+
+/* el corrillo: temas en tiras de pergamino, roble a los lados, cuero en el compositor */
+.soc-root .soc-marks, .soc-root .soc-side { background: repeating-linear-gradient(91deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 17px), linear-gradient(#3b2214, #24140b); }
+.soc-root .soc-mark { background: linear-gradient(170deg, #dcc89c, #c7ae7d); color: var(--paper-ink); border-radius: 2px; }
+.soc-root .soc-mark[aria-current='true'], .soc-root .soc-mark[aria-pressed='true'], .soc-root .soc-mark.is-on { background: linear-gradient(170deg, #fbf1da, #eddcb4); color: var(--paper-ink); box-shadow: 0 0 14px rgba(255, 196, 110, 0.55); }
+.soc-root .soc-composer { border: 2px solid #7a5530; border-bottom: 0; border-radius: 12px 12px 0 0; background: linear-gradient(#3a1f12, #23130a); box-shadow: inset 0 0 0 5px rgba(0, 0, 0, 0.2); }
+.soc-root .soc-composer .soc-chip[aria-pressed='true'] { background: #8d2410; border-color: #d9825f; color: #fff3e4; }
+
+@media print {
+  body * { visibility: hidden; }
+  .soc-book, .soc-book * { visibility: visible; }
+  .soc-book { position: absolute; left: 0; top: 0; width: 100%; border: 0; box-shadow: none; background: #fff; columns: 1; }
+  .soc-root::before, .soc-root::after, .soc-noprint { display: none !important; }
+}
+
+/* el buscador de libros y las portadas */
+.soc-picker { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.soc-results { max-height: 320px; overflow-y: auto; border-radius: 6px; padding: 6px; margin: 0; list-style: none; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-results > li[role='presentation'] { padding: 8px 8px 4px; font: 12px 'Courier Prime', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-ink-2); }
+.soc-result { display: flex; gap: 10px; align-items: center; min-height: 64px; padding: 6px 8px; border-radius: 4px; cursor: pointer; }
+.soc-result.is-active, .soc-result:hover { background: rgba(141, 36, 16, 0.14); }
+.soc-result > span { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-result small { color: var(--paper-ink-2); }
+.soc-thumb { flex: none; display: block; width: 38px; height: 56px; object-fit: cover; border-radius: 2px; background: linear-gradient(135deg, #7a3b22, #48200f); box-shadow: 0 4px 8px -4px #000; }
+.soc-picked { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px; border-radius: 6px; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-picked > span { display: grid; flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-picked .soc-btn { color: #5b3a12; border-color: #8a6a2f; }
+.soc-bookline { display: flex; gap: 10px; align-items: center; margin: 6px 0; font: 13px/1.35 'Courier Prime', ui-monospace, monospace; }
+.soc-bookline > span { min-width: 0; overflow-wrap: anywhere; }
+img.soc-tome { display: block; padding: 0; width: 130px; height: 190px; object-fit: cover; border-left: 0; }
+
+/* el poema elegido */
+.soc-poem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 14px; border-radius: 6px; color: var(--paper-ink); background: linear-gradient(170deg, #f4e8cd, #e6d3ab); }
+.soc-poem-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.soc-poem-head > span { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.soc-poem .soc-btn { color: #5b3a12; border-color: #8a6a2f; }
+.soc-poem-text { max-height: 260px; overflow-y: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.55 'Courier Prime', ui-monospace, monospace; }
+.soc-lines { max-height: 300px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.soc-line { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.45 'Courier Prime', ui-monospace, monospace; cursor: pointer; }
+.soc-line[aria-pressed='true'] { background: rgba(141, 36, 16, 0.18); box-shadow: inset 3px 0 0 #8d2410; }
+.soc-line-gap { height: 12px; }
+.soc-poem .soc-textarea { background: rgba(255, 252, 242, 0.7); color: var(--paper-ink); border-color: rgba(90, 56, 22, 0.45); min-height: 56px; }
+.soc-note .soc-comment { font-style: italic; }
+.soc-note .soc-more { min-height: 44px; padding: 0; border: 0; background: none; color: #7d2a14; font: 13px 'Courier Prime', ui-monospace, monospace; text-decoration: underline; cursor: pointer; }
+
+/* desafíos: retos preparados, palotes y muescas */
+.soc-board-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 460px)); justify-content: center; }
+.soc-presets { display: grid; gap: 8px; margin-bottom: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.soc-preset { display: grid; gap: 4px; align-content: center; min-height: 66px; padding: 10px 12px; border: 2px solid transparent; font: inherit; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.soc-preset[aria-pressed='true'] { border-color: #8d2410; box-shadow: 0 0 14px rgba(255, 196, 110, 0.55); }
+.soc-preset:disabled { opacity: 0.55; cursor: default; }
+.soc-progress { position: relative; height: 12px; }
+.soc-progress b { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(43, 27, 15, 0.55); }
+.soc-tally { display: flex; flex-wrap: wrap; gap: 12px; min-height: 24px; }
+.soc-tally span { position: relative; display: inline-flex; gap: 4px; }
+.soc-tally i { width: 2px; height: 22px; background: var(--paper-ink); rotate: 4deg; }
+.soc-tally span.is-five::after { content: ''; position: absolute; left: -4px; right: -4px; top: 10px; height: 2px; background: var(--paper-ink); rotate: -20deg; }

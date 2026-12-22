@@ -62,6 +62,15 @@ function Photos({ scene, photo, hotId, objects }) {
   )
 }
 
+/** The warm light a scene may paint over its picture (the office's hidden candle). */
+const CandleLight = () => (
+  <radialGradient id="office-candle-light">
+    <stop offset="0" stopColor="#ffd08a" stopOpacity="0.95" />
+    <stop offset="0.45" stopColor="#ff9d3c" stopOpacity="0.45" />
+    <stop offset="1" stopColor="#ff9d3c" stopOpacity="0" />
+  </radialGradient>
+)
+
 const pts = (poly) => poly.map((p) => p.join(',')).join(' ')
 
 /** A zone over an object of the picture: a real link (focus, keyboard, touch), lit and lifted while pointed at.
@@ -73,6 +82,8 @@ function Spot({ obj, hot, down, onHot, onDown }) {
   const common = {
     className: `room-spot${hot ? ' is-hot' : ''}`,
     'aria-label': `${obj.label}: ${obj.hint}`,
+    // the extra pieces of an object (one more chair, the other candlestick) are pointed at, not tabbed to
+    ...(obj.extra ? { tabIndex: -1, 'aria-hidden': true } : null),
     onPointerEnter: on,
     onPointerLeave: () => {
       off()
@@ -153,7 +164,7 @@ function Scene({ objects, scene, photo, layer }) {
   const sparks = useMemo(() => (hot ? sparkPoints(hot.poly) : []), [hot])
   const cx = box ? box.x + box.w / 2 : 0
   const cy = box ? box.y + box.h / 2 : 0
-  const below = box && box.y / ROOM_IMG.h < 0.3 // objects near the ceiling show the plaque underneath
+  const below = box && box.y / ROOM_IMG.h < 0.18 // objects near the ceiling show the plaque underneath
 
   return (
     <nav ref={ref} className="room-scene" aria-label={roomCopy.sceneLabel} onPointerMove={onMove} onPointerLeave={onLeave}>
@@ -161,6 +172,7 @@ function Scene({ objects, scene, photo, layer }) {
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" fetchPriority="high" draggable="false" />
         <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} role="group" aria-label={roomCopy.sceneLabel}>
           <defs>
+            <CandleLight />
             <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
               <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
               <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
@@ -212,8 +224,8 @@ function Scene({ objects, scene, photo, layer }) {
         </svg>
         {hot && (
           <p
-            className={`room-pop${below ? ' is-below' : ''}`}
-            style={{ left: `${(cx / ROOM_IMG.w) * 100}%`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
+            className={`room-pop${below ? ' is-below' : ''}${hot.secret ? ' is-secret' : ''}`}
+            style={{ left: `clamp(124px, ${(cx / ROOM_IMG.w) * 100}%, calc(100% - 124px))`, top: `${((below ? box.y + box.h : box.y) / ROOM_IMG.h) * 100}%` }}
             aria-hidden="true"
           >
             <strong>{hot.label}</strong>
@@ -227,25 +239,32 @@ function Scene({ objects, scene, photo, layer }) {
 }
 
 /** Mobile: the room as a small picture, then big cards cropped from it, with every label always visible. */
-function Cards({ objects, scene, photo }) {
+function Cards({ objects, scene, photo, layer }) {
   const { img: ROOM_IMG, copy: roomCopy } = scene
+  // hidden doors have no card and no label: they are touched on the little picture itself
+  const secrets = objects.filter((o) => o.secret)
   return (
     <>
-      <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden="true">
+      <div className="room-frame room-mini" style={{ aspectRatio: `${ROOM_IMG.w} / ${ROOM_IMG.h}` }} aria-hidden={secrets.length ? undefined : true}>
         <img className="room-img" src={ROOM_IMG.src} alt="" width={ROOM_IMG.w} height={ROOM_IMG.h} decoding="async" draggable="false" />
-        <svg className="room-hs" viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} aria-hidden="true">
+        <svg className={`room-hs${secrets.length ? ' has-secrets' : ''}`} viewBox={`0 0 ${ROOM_IMG.w} ${ROOM_IMG.h}`} aria-hidden={secrets.length ? undefined : true}>
           <defs>
+            <CandleLight />
             <radialGradient id="room-photo-shade" cx="0.5" cy="0.5" r="0.72">
               <stop offset="0.4" stopColor="#2b1b11" stopOpacity="0" />
               <stop offset="1" stopColor="#2b1b11" stopOpacity="0.6" />
             </radialGradient>
           </defs>
+          {layer?.({ lit: false, hotId: null })}
           <Photos scene={scene} photo={photo} hotId={null} objects={objects} />
+          {secrets.map((o) => (
+            <Spot key={o.id} obj={o} hot={false} down={false} onHot={() => {}} onDown={() => {}} />
+          ))}
         </svg>
         <div className="room-light" />
       </div>
       <nav className="room-list" aria-label={roomCopy.sceneLabel}>
-        {roomGroups(objects, roomCopy.groups).map((g) => (
+        {roomGroups(objects.filter((o) => !o.secret), roomCopy.groups).map((g) => (
           <section key={g.key} aria-label={g.title} className="room-group">
             <p className="kicker room-group-title">{g.title}</p>
             <div className="room-grid">
@@ -283,7 +302,7 @@ export default function Room({ objects, scene = ROOM_SCENE, photo = null, layer 
           <p className="room-sub">{roomCopy.sub}</p>
         </header>
       )}
-      {wide ? <Scene objects={objects} scene={scene} photo={shown} layer={layer} /> : cards || <Cards objects={objects} scene={scene} photo={shown} />}
+      {wide ? <Scene objects={objects} scene={scene} photo={shown} layer={layer} /> : cards || <Cards objects={objects} scene={scene} photo={shown} layer={layer} />}
     </div>
   )
 }

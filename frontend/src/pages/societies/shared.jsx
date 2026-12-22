@@ -49,3 +49,26 @@ export function TopBar({ to, label, children }) {
   )
 }
 
+
+/** The verse a Guardian pinned by hand, exactly as they typed it. */
+export function DayVerse({ verse }) {
+  if (!verse) return null
+  return (
+    <blockquote className="soc-verse soc-verse-pin" aria-label="Verso del día">
+      {verse.body}
+      {verse.author && <small>{verse.author}</small>}
+    </blockquote>
+  )
+}
+
+/** The heading of a room of the cave: its name and one line, no numbering. */
+export function Head({ title, children }) {
+  return (
+    <header className="soc-head">
+      <h1 className="soc-title">{title}</h1>
+      {children && <p>{children}</p>}
+    </header>
+  )
+}
+
+export const shortDate = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })

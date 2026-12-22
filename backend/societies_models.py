@@ -164,3 +164,85 @@ class SocietyEvent(db.Model):
     kind = db.Column(db.String(16), nullable=False)  # founded | joined | left | anthem | emblem | oath | role
     text = db.Column(db.String(300), nullable=False)
     created_at = db.Column(db.DateTime, default=_now, index=True)
+
+
+class SocietyTopicProposal(db.Model):
+    """A topic a member wishes for; a Guardian approves it (it becomes a SocietyTopic) or discards it."""
+
+    __tablename__ = "society_topic_proposals"
+    id = db.Column(db.Integer, primary_key=True)
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(db.String(40), nullable=False)
+    proposer_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    proposer_name = db.Column(db.String(120), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+
+
+class SocietyDayVerse(db.Model):
+    """The verso del día: typed by a Guardian, kept exactly as written. Nothing generates or rewrites it."""
+
+    __tablename__ = "society_day_verses"
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), primary_key=True)
+    body = db.Column(db.Text, nullable=False)
+    author = db.Column(db.String(120))
+    set_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
+class SocietyLetter(db.Model):
+    """A sealed letter from one member to another, inside one society. Only those two can read it."""
+
+    __tablename__ = "society_letters"
+    id = db.Column(db.Integer, primary_key=True)
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    sender_name = db.Column(db.String(120), nullable=False)
+    recipient_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_name = db.Column(db.String(120), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=_now)
+    opened_at = db.Column(db.DateTime)
+
+
+class SocietyChallenge(db.Model):
+    """A goal the whole society reaches together: no streaks, no ranking."""
+
+    __tablename__ = "society_challenges"
+    id = db.Column(db.Integer, primary_key=True)
+    society_id = db.Column(db.Integer, db.ForeignKey("societies.id", ondelete="CASCADE"), nullable=False, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    unit = db.Column(db.String(40), nullable=False, default="")
+    goal = db.Column(db.Integer, nullable=False)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime, default=_now)
+    completed_at = db.Column(db.DateTime)
+
+
+class SocietyChallengeMark(db.Model):
+    """One contribution to a challenge."""
+
+    __tablename__ = "society_challenge_marks"
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(db.Integer, db.ForeignKey("society_challenges.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    note = db.Column(db.String(160))
+    created_at = db.Column(db.DateTime, default=_now)
+
+
+class SocietyMemberVerse(db.Model):
+    """The verse a member chose on arriving, shown on their credential exactly as they typed it."""
+
+    __tablename__ = "society_member_verses"
+    member_id = db.Column(db.Integer, db.ForeignKey("society_members.id", ondelete="CASCADE"), primary_key=True)
+    body = db.Column(db.String(300), nullable=False)
+    updated_at = db.Column(db.DateTime, default=_now)
+
+
+class SocietyAnthemAudio(db.Model):
+    """The MP3 behind an anthem proposal; served only to members."""
+
+    __tablename__ = "society_anthem_audio"
+    proposal_id = db.Column(db.Integer, db.ForeignKey("society_proposals.id", ondelete="CASCADE"), primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+    size = db.Column(db.Integer, nullable=False)

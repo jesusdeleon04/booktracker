@@ -5,15 +5,22 @@ By invitation only. Roles: Capitán, Guardianes, Miembros. Inside: a chat by top
 (el corrillo), shared readings, votes for the anthem and the emblem, and the
 cuaderno de actas. Everything is private to the members.
 """
+import hashlib
+from urllib.parse import urlparse
 from datetime import timedelta
 
 from flask import Blueprint, Response, abort, request
-from models import User, db
+from models import Book, User, db, Writing
 from services import pareja_music as M
 from services import social as S
+from services import anthem_sources as A
 from services import societies as X
+from services.http_client import SourceUnavailable
+from services.poetry import catalog
+from services.poetry.index import fold
 from societies_models import (Society, SocietyBallot, SocietyEvent, SocietyInvite, SocietyMember, SocietyMessage,
-                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote)
+                              SocietyProposal, SocietyReaction, SocietyTopic, SocietyVote, SocietyDayVerse, SocietyTopicProposal,
+                             SocietyAnthemAudio, SocietyMemberVerse)
 
 from .common import fail, ok
 from .social import _int, _payload, people
@@ -35,7 +42,9 @@ def _roster(society_id, viewer):
     rows = SocietyMember.query.filter_by(society_id=society_id).order_by(SocietyMember.joined_at, SocietyMember.id).all()
     cards = people([m.user_id for m in rows])
     order = {"captain": 0, "guardian": 1, "member": 2}
-    return [X.member_dict(m, cards, viewer) for m in sorted(rows, key=lambda m: (order[m.role], m.joined_at or X.now()))]
+    verses = {v.member_id: v.body for v in SocietyMemberVerse.query.filter(SocietyMemberVerse.member_id.in_([m.id for m in rows])).all()}
+    return [{**X.member_dict(m, cards, viewer), "verse": verses.get(m.id, ""), "mine": m.id == viewer.id}
+            for m in sorted(rows, key=lambda m: (order[m.role], m.joined_at or X.now()))]
 
 
 def _full(society, member, user):
@@ -49,6 +58,12 @@ def _full(society, member, user):
     out = X.society_dict(society, member, SocietyMember.query.filter_by(society_id=society.id).count(), sum(unread.values()))
     out["topics"] = [{"id": t.id, "name": t.name, "general": t.is_general, "unread": unread[t.id]} for t in topics]
     out["roster"] = _roster(society.id, member)
+    wishes = SocietyTopicProposal.query.filter_by(society_id=society.id).order_by(SocietyTopicProposal.id)
+    if member.role == "member":
+        wishes = wishes.filter_by(proposer_id=user.id)
+    out["topicProposals"] = [{"id": p.id, "name": p.name, "by": p.proposer_name, "mine": p.proposer_id == user.id} for p in wishes.all()]
+    verse = db.session.get(SocietyDayVerse, society.id)
+    out["dayVerse"] = {"body": verse.body, "author": verse.author or ""} if verse else None
     ballots = {}
     for kind in X.BALLOT_KINDS:
         b = SocietyBallot.query.filter_by(society_id=society.id, kind=kind).order_by(SocietyBallot.id.desc()).first()
@@ -88,10 +103,16 @@ def found():
     member = SocietyMember(society_id=society.id, user_id=user.id, role="captain", name=_name(user))
     db.session.add(member)
     X.add_topic(society.id, X.GENERAL, general=True)
-    topics = [t for t in (data.get("topics") or []) if isinstance(t, str)][:6]
+    topics, seen = [], {X.GENERAL.lower()}
+    for t in (data.get("topics") or []):
+        clean = X.short(t, 40) if isinstance(t, str) else ""
+        if clean and clean.lower() not in seen:
+            seen.add(clean.lower())
+            topics.append(clean)
+    if not 3 <= len(topics) <= 6:
+        return fail("Elige de 3 a 6 temas de la casa.")
     for t in topics:
-        if X.short(t, 40).lower() != X.GENERAL.lower():
-            X.add_topic(society.id, t)
+        X.add_topic(society.id, t)
     X.log(society.id, "founded", f"{_name(user)} fundó la sociedad.")
     db.session.add(SocietyEvent(society_id=society.id, kind="founded", text=f"user:{user.id}"))  # rate-limit marker, hidden from the actas
     db.session.commit()
@@ -372,9 +393,17 @@ def post_message(sid):
     if not topic or topic.society_id != sid:
         return fail("Elige un tema para escribir.")
     kind = data.get("kind") if data.get("kind") in X.KINDS else "text"
-    body = X.long_text(data.get("body"), X.MAX_MESSAGE_CHARS)
-    if not body:
-        return fail("Escribe algo antes de enviarlo.")
+    raw = data.get("meta")
+    # a poem picked from Poesía or from the sender's own writings: the server loads its text, the browser's is ignored
+    imported = isinstance(raw, dict) and kind in ("poem", "verse") and (raw.get("poemId") or raw.get("writingId"))
+    if imported:
+        body, imported_meta, problem = _imported_piece(user, kind, raw)
+        if problem:
+            return problem
+    else:
+        body = X.long_text(data.get("body"), X.MAX_MESSAGE_CHARS)
+        if not body:
+            return fail("Escribe algo antes de enviarlo.")
     key = X.short(data.get("clientKey"), 64) or None
     if key:
         dup = SocietyMessage.query.filter_by(society_id=sid, author_id=user.id, client_key=key).first()
@@ -382,9 +411,12 @@ def post_message(sid):
             return ok(X.messages_dicts([dup], user.id, sid)[0])
     S.rate_limit(SocietyMessage.query.filter_by(author_id=user.id), SocietyMessage.created_at, "society_message")
     meta = None
-    raw = data.get("meta")
-    if isinstance(raw, dict) and kind in ("poem", "quote", "book"):
-        meta = {k: X.short(raw.get(k), 200) for k in ("title", "author", "page") if raw.get(k)} or None
+    if imported:
+        meta = imported_meta
+    elif isinstance(raw, dict) and kind in ("poem", "quote", "book"):
+        meta, problem = _message_meta(user, kind, raw)
+        if problem:
+            return problem
     reply = db.session.get(SocietyMessage, _int(data.get("replyTo"), 0))
     msg = SocietyMessage(society_id=sid, topic_id=topic.id, author_id=user.id, author_name=_name(user), kind=kind, body=body, meta=meta,
                          reply_to_id=reply.id if reply and reply.society_id == sid else None, client_key=key)
@@ -393,6 +425,117 @@ def post_message(sid):
     me.last_read_id = max(me.last_read_id, msg.id)
     db.session.commit()
     return ok(X.messages_dicts([msg], user.id, sid)[0], 201)
+
+
+# hosts of the catalog's covers (services/sources.py)
+CATALOG_COVERS = ("covers.openlibrary.org", "books.google.com", "books.googleusercontent.com")
+
+
+def _message_meta(user, kind, raw):
+    """(meta, error). A book taken from the library is copied from the sender's own row: title, author, cover and
+    year, nothing else of it (no notes, rating or status) and not its id."""
+    meta = {k: X.short(raw.get(k), 200) for k in ("title", "author", "page") if raw.get(k)}
+    if kind == "poem":
+        return meta or None, None
+    if raw.get("bookId") is not None:
+        book = db.session.get(Book, _int(raw.get("bookId"), 0))
+        if not book or book.user_id != user.id:
+            return None, fail("Ese libro no está en tu biblioteca.", 404)
+        meta["title"] = X.short(book.title, 200)
+        meta.pop("author", None)
+        if book.authors:
+            meta["author"] = X.short(", ".join(book.authors[:3]), 200)
+        if book.year:
+            meta["year"] = str(book.year)
+        cover = _cover(book.cover_url) or _cover(book.cover_alt_url)
+    else:
+        cover = _cover(raw.get("coverUrl"), CATALOG_COVERS)
+    if cover and meta.get("title"):
+        meta["coverUrl"] = cover
+    return meta or None, None
+
+
+def _cover(url, hosts=None):
+    """An https image address other members can load, or None (private uploads and odd schemes stay out)."""
+    if not isinstance(url, str) or len(url) > 1000:
+        return None
+    url = url.replace("http://books.google.com/", "https://books.google.com/", 1)
+    u = urlparse(url)
+    if u.scheme != "https" or not u.hostname or u.username or (hosts and u.hostname not in hosts):
+        return None
+    return url
+
+
+# an imported poem keeps its whole text, so it may be longer than a typed message; it is never cut
+MAX_POEM_CHARS = 20000
+
+
+def _own_writing(user, wid):
+    row = db.session.get(Writing, _int(wid, 0))
+    return row if row and row.user_id == user.id and row.deleted_at is None else None
+
+
+def _imported_piece(user, kind, raw):
+    """(text exactly as stored, meta, error). Nothing of the original writing or poem is changed."""
+    none = (None, None)
+    if raw.get("poemId"):
+        pid = str(raw["poemId"])[:600]
+        try:
+            rec = catalog.get_poem(pid, "intl")
+        except (catalog.NotFound, ValueError):
+            return *none, fail("No encontré ese poema en Poesía.", 404)
+        except SourceUnavailable:
+            return *none, fail("La fuente de ese poema no responde ahora. Inténtalo en un rato.", 503)
+        if not rec.get("lines"):
+            return *none, fail("Ese poema está protegido: solo puede leerse en su fuente.", 403)
+        lines, meta = rec["lines"], {"title": rec.get("title") or "", "author": (rec.get("author") or {}).get("name") or "", "poemId": pid}
+    else:
+        row = _own_writing(user, raw.get("writingId"))
+        if not row:
+            return *none, fail("Ese escrito no es tuyo.", 404)
+        lines, meta = (row.content or "").split("\n"), {"title": row.title or "", "author": _name(user), "own": True}
+    if kind == "verse":
+        chosen = sorted({i for i in raw.get("lines") or [] if isinstance(i, int) and 0 <= i < len(lines) and lines[i].strip()})
+        if not chosen or len(chosen) > 40:
+            return *none, fail("Elige de 1 a 40 versos del poema.")
+        lines = [lines[i] for i in chosen]
+    text = "\n".join(lines)
+    if not text.strip():
+        return *none, fail("Ese escrito está en blanco.")
+    if len(text) > MAX_POEM_CHARS:
+        return *none, fail(f"El poema es demasiado largo para compartirlo entero (más de {MAX_POEM_CHARS} caracteres). Elige unos versos.", 413)
+    comment = X.long_text(raw.get("comment"), 1000)
+    if comment:
+        meta["comment"] = comment
+    return text, {k: v for k, v in meta.items() if v}, None
+
+
+@bp.get("/<int:sid>/my-writings")
+def my_writings(sid):
+    """The sender's own texts, to pick one to share. Only theirs, and only to them."""
+    user = _me()
+    X.my_society(user, sid)
+    q = fold((request.args.get("q") or "").strip()[:100])
+    rows = Writing.query.filter_by(user_id=user.id, deleted_at=None).order_by(Writing.updated_at.desc()).limit(500).all()
+    out = []
+    for w in rows:
+        if not (w.content or "").strip() or (q and q not in fold(f"{w.title}\n{w.content}")):
+            continue
+        first = next(line.strip() for line in w.content.split("\n") if line.strip())
+        out.append({"id": w.id, "title": w.title or "", "firstLine": first[:120]})
+        if len(out) == 12:
+            break
+    return ok(out)
+
+
+@bp.get("/<int:sid>/my-writings/<int:wid>")
+def my_writing(sid, wid):
+    user = _me()
+    X.my_society(user, sid)
+    row = _own_writing(user, wid)
+    if not row:
+        abort(404, description="Escrito no encontrado.")
+    return ok({"id": row.id, "title": row.title or "", "text": row.content or ""})
 
 
 def _message(sid, mid):
@@ -542,16 +685,9 @@ def propose(sid, kind):
         return fail(f"Ya hay {X.MAX_PROPOSALS} propuestas.", 409)
     S.rate_limit(SocietyProposal.query.filter_by(proposer_id=user.id), SocietyProposal.created_at, "society_proposal")
     if kind == "anthem":
-        data = _payload()
-        try:
-            card = M.provider.lookup(data.get("trackId"))
-        except M.MusicUnavailable:
-            return fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
-        if not card:
-            return fail("No encontré esa canción.", 404)
-        if any((p.song or {}).get("id") == card["id"] for p in SocietyProposal.query.filter_by(ballot_id=ballot.id, removed_at=None)):
-            return fail("Esa canción ya está propuesta.", 409)
-        prop = SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, song=card)
+        prop, audio, problem = _anthem_proposal(ballot, user)
+        if problem:
+            return problem
     else:
         from .studio import _sniff
 
@@ -567,8 +703,83 @@ def propose(sid, kind):
         prop = SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, image_data=blob, image_mime=mime,
                                caption=X.short(request.form.get("caption"), 120) or None)
     db.session.add(prop)
+    if kind == "anthem" and audio:
+        db.session.flush()
+        db.session.add(SocietyAnthemAudio(proposal_id=prop.id, data=audio, size=len(audio)))
+        # reassigned, not mutated: the JSON column only notices a new object
+        prop.song = {**prop.song, "audioUrl": f"/api/sociedades/{sid}/proposals/{prop.id}/audio", "sync_state": "ok"}
     db.session.commit()
     return ok(X.ballot_dict(ballot, user.id, sid), 201)
+
+
+def _anthem_proposal(ballot, user):
+    """(proposal, mp3 bytes or None, error response or None) from any of the four sources."""
+    data = request.form if request.files else _payload()
+    source = data.get("source") or ("mp3" if request.files else "itunes")
+    title, artist = X.short(data.get("title"), 200), X.short(data.get("artist"), 200)
+    audio = None
+    try:
+        if source == "itunes":
+            found = M.provider.lookup(data.get("trackId"))
+            if not found:
+                return None, None, fail("No encontré esa canción.", 404)
+            song = A.from_catalog(found)
+        elif source == "spotify":
+            tid = A.spotify_id(data.get("url"))
+            if not tid:
+                return None, None, fail("Pega el enlace o la URI de una canción de Spotify.")
+            info = A.spotify_oembed(tid)
+            title = title or info.get("title", "")
+            if not title:
+                return None, None, fail("No pude leer el título: escríbelo.")
+            song = A.card("spotify", tid, title, artist, info.get("cover"), storeUrl=f"https://open.spotify.com/track/{tid}",
+                          embedUrl=f"https://open.spotify.com/embed/track/{tid}")
+        elif source == "apple":
+            ids = A.apple_ids(data.get("url"))
+            if not ids:
+                return None, None, fail("Pega el enlace de una canción de Apple Music.")
+            country, album, track = ids
+            try:
+                found = M.provider.lookup(track) or {}
+            except M.MusicUnavailable:
+                found = {}
+            title, artist = title or found.get("title", ""), artist or found.get("artist", "")
+            if not title:
+                return None, None, fail("No pude leer el título: escríbelo.")
+            tail = f"album/{album}?i={track}" if album else f"song/{track}"
+            song = A.card("apple", track, title, artist, found.get("artworkUrl"), previewUrl=found.get("previewUrl"),
+                          storeUrl=f"https://music.apple.com/{country}/{tail}", embedUrl=f"https://embed.music.apple.com/{country}/{tail}")
+        elif source == "mp3":
+            file = request.files.get("file")
+            if not file:
+                return None, None, fail("Elige el archivo MP3.")
+            audio = file.read(A.MAX_AUDIO_BYTES + 1)
+            if len(audio) > A.MAX_AUDIO_BYTES:
+                return None, None, fail(f"El MP3 pesa más de {A.MAX_AUDIO_BYTES // (1024 * 1024)} MB.", 413)
+            if not A.is_mp3(audio[:4]):
+                return None, None, fail("Ese archivo no es un MP3.", 415)
+            if not title:
+                return None, None, fail("Escribe el título.")
+            song = A.card("mp3", hashlib.sha256(audio).hexdigest()[:32], title, artist)
+        else:
+            return None, None, fail("Fuente no reconocida.")
+    except M.MusicUnavailable:
+        return None, None, fail("No se pudo consultar el catálogo de música. Inténtalo en un rato.", 503)
+    if any((p.song or {}).get("id") == song["id"] for p in SocietyProposal.query.filter_by(ballot_id=ballot.id, removed_at=None)):
+        return None, None, fail("Esa canción ya está propuesta.", 409)
+    return SocietyProposal(ballot_id=ballot.id, proposer_id=user.id, song=song), audio, None
+
+
+@bp.get("/<int:sid>/proposals/<int:pid>/audio")
+def proposal_audio(sid, pid):
+    user = _me()
+    X.my_society(user, sid)
+    prop = db.session.get(SocietyProposal, pid)
+    ballot = db.session.get(SocietyBallot, prop.ballot_id) if prop else None
+    row = db.session.get(SocietyAnthemAudio, pid) if ballot and ballot.society_id == sid else None
+    if not row:
+        abort(404, description="Audio no encontrado.")
+    return _image(row.data, "audio/mpeg")
 
 
 @bp.get("/<int:sid>/proposals/<int:pid>/image")
@@ -593,6 +804,7 @@ def remove_proposal(sid, kind, pid):
     if prop.proposer_id != user.id and me.role not in ("captain", "guardian"):
         return fail("Solo quien la propuso o un Guardián puede retirarla.", 403)
     prop.removed_at = X.now()
+    SocietyAnthemAudio.query.filter_by(proposal_id=pid).delete()
     SocietyVote.query.filter_by(ballot_id=ballot.id, proposal_id=pid).delete()
     db.session.commit()
     return ok(X.ballot_dict(ballot, user.id, sid))
@@ -657,3 +869,81 @@ def events(sid):
     X.my_society(user, sid)
     rows = SocietyEvent.query.filter(SocietyEvent.society_id == sid, ~SocietyEvent.text.like("user:%")).order_by(SocietyEvent.id.desc()).limit(200).all()
     return ok([{"id": e.id, "kind": e.kind, "text": e.text, "at": X.iso(e.created_at)} for e in rows])
+
+
+# ── topics the members wish for, and the verso del día ────────────────────
+
+
+@bp.post("/<int:sid>/topic-proposals")
+def propose_topic(sid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    name = X.short(_payload().get("name"), 40)
+    if not name:
+        return fail("Escribe el nombre del tema.")
+    if SocietyTopic.query.filter(SocietyTopic.society_id == sid, db.func.lower(SocietyTopic.name) == name.lower()).first():
+        return fail("Ese tema ya está en la casa.", 409)
+    pending = SocietyTopicProposal.query.filter_by(society_id=sid).all()
+    if any(p.name.lower() == name.lower() for p in pending):
+        return fail("Ese tema ya está propuesto.", 409)
+    if sum(1 for p in pending if p.proposer_id == user.id) >= 3:
+        return fail("Ya tienes 3 temas esperando respuesta.", 409)
+    row = SocietyTopicProposal(society_id=sid, name=name, proposer_id=user.id, proposer_name=me.alias or me.name)
+    db.session.add(row)
+    db.session.commit()
+    return ok({"id": row.id, "name": row.name}, 201)
+
+
+def _wish(sid, pid):
+    row = db.session.get(SocietyTopicProposal, pid)
+    if not row or row.society_id != sid:
+        abort(404, description="Propuesta no encontrada.")
+    return row
+
+
+@bp.post("/<int:sid>/topic-proposals/<int:pid>/approve")
+def approve_topic(sid, pid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    X.need_guardian(me)
+    row = _wish(sid, pid)
+    if SocietyTopic.query.filter_by(society_id=sid).count() >= X.MAX_TOPICS:
+        return fail(f"Ya hay {X.MAX_TOPICS} temas.", 409)
+    topic = X.add_topic(sid, row.name)
+    db.session.delete(row)
+    db.session.commit()
+    return ok({"id": topic.id, "name": topic.name})
+
+
+@bp.delete("/<int:sid>/topic-proposals/<int:pid>")
+def drop_topic_proposal(sid, pid):
+    user = _me()
+    _, me = X.my_society(user, sid)
+    row = _wish(sid, pid)
+    if row.proposer_id != user.id:
+        X.need_guardian(me)
+    db.session.delete(row)
+    db.session.commit()
+    return ok({"deleted": True})
+
+
+@bp.put("/<int:sid>/verse")
+def set_day_verse(sid):
+    """A Guardian pins a verse by hand; an empty one takes it down."""
+    user = _me()
+    _, me = X.my_society(user, sid)
+    X.need_guardian(me)
+    body = X.long_text(_payload().get("body"), 600)
+    verse = db.session.get(SocietyDayVerse, sid)
+    if not body:
+        if verse:
+            db.session.delete(verse)
+    else:
+        verse = verse or SocietyDayVerse(society_id=sid)
+        verse.body, verse.author, verse.set_by, verse.updated_at = body, X.short(_payload().get("author"), 120) or None, user.id, X.now()
+        db.session.add(verse)
+    db.session.commit()
+    return ok({"saved": bool(body)})
+
+
+from routes import societies_rooms  # noqa: E402,F401  letters, challenges, library, anthology (same blueprint)

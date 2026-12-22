@@ -8,6 +8,7 @@ import Fundar from './Fundar'
 import Invitacion from './Invitacion'
 import Cueva from './Cueva'
 import './societies.css'
+import './rooms.css'
 
 const Corrillo = lazy(() => import('./Corrillo'))
 const Lecturas = lazy(() => import('./Lecturas'))
@@ -16,9 +17,12 @@ const Temas = lazy(() => import('./Temas'))
 const Votacion = lazy(() => import('./Votacion'))
 const Juramento = lazy(() => import('./Juramento'))
 const Miembros = lazy(() => import('./Miembros'))
-const Actas = lazy(() => import('./Actas'))
+const Himno = lazy(() => import('./Himno'))
+const Cartas = lazy(() => import('./Cartas'))
+const Biblioteca = lazy(() => import('./Biblioteca'))
+const Antologia = lazy(() => import('./Antologia'))
+const Desafios = lazy(() => import('./Desafios'))
 const Ajustes = lazy(() => import('./Ajustes'))
-const Pronto = lazy(() => import('./Pronto'))
 
 function Waiting({ error }) {
   return (
@@ -80,13 +84,16 @@ function SocietyRoutes() {
           <Route path="lecturas" element={<Lecturas />} />
           <Route path="escribir" element={<Escribir />} />
           <Route path="temas" element={<Temas />} />
-          <Route path="himno" element={<Votacion kind="anthem" />} />
-          <Route path="escudo" element={<Votacion kind="emblem" />} />
+          <Route path="himno" element={<Himno />} />
+          <Route path="cartas" element={<Cartas />} />
+          <Route path="biblioteca" element={<Biblioteca />} />
+          <Route path="antologia" element={<Antologia />} />
+          <Route path="desafios" element={<Desafios />} />
+          <Route path="escudo" element={<Votacion />} />
           <Route path="juramento" element={<Juramento />} />
           <Route path="miembros" element={<Miembros />} />
-          <Route path="actas" element={<Actas />} />
+          <Route path="actas" element={<Antologia initial="actas" />} />
           <Route path="ajustes" element={<Ajustes />} />
-          <Route path=":screen" element={<Pronto />} />
           <Route path="*" element={<Cueva />} />
         </Routes>
       </Suspense>

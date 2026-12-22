@@ -290,3 +290,46 @@
     opacity: 0.8;
   }
 }
+
+/* ─── La entrada oculta de la oficina: vela y nota manuscrita ─────────── */
+.office-candle {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.22;
+  animation: office-flicker 3.6s ease-in-out infinite;
+}
+.office-candle.is-hot {
+  opacity: 0.75;
+  animation-duration: 1.8s;
+}
+@keyframes office-flicker {
+  0%, 100% { filter: brightness(1); }
+  35% { filter: brightness(1.25); }
+  60% { filter: brightness(0.85); }
+}
+.room-pop.is-secret {
+  color: #2b1b0f;
+  background: #f1e4c8;
+  border: 0;
+  border-radius: 3px;
+  rotate: -1.5deg;
+}
+.room-pop.is-secret strong {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: #2b1b0f;
+}
+.room-mini .room-hs.has-secrets .room-spot {
+  pointer-events: auto;
+}
+/* a finger is bigger than a wax seal */
+.room-mini .room-hs.has-secrets .room-poly {
+  stroke-width: 22;
+  pointer-events: all;
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-candle { animation: none; }
+}
