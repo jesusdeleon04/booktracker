@@ -12,7 +12,7 @@ import requests
 
 from services import pareja_music as M
 
-MAX_AUDIO_BYTES = 8 * 1024 * 1024
+MAX_AUDIO_BYTES = 4 * 1024 * 1024  # Vercel rejects request bodies over ~4.5 MB
 _SPOTIFY_ID = r"[A-Za-z0-9]{22}"
 
 

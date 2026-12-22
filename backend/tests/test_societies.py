@@ -436,7 +436,7 @@ def test_mp3_anthems_are_checked_by_content_and_size_and_stay_private(c, monkeyp
     assert send(ANA, MP3, title="").status_code == 400
     monkeypatch.setattr(A, "MAX_AUDIO_BYTES", 100)
     assert send(ANA, MP3).status_code == 413
-    monkeypatch.setattr(A, "MAX_AUDIO_BYTES", 8 * 1024 * 1024)
+    monkeypatch.setattr(A, "MAX_AUDIO_BYTES", 4 * 1024 * 1024)
     out = data(send(ANA, MP3), 201)
     prop = out["proposals"][0]
     assert prop["song"]["source_type"] == "mp3" and prop["song"]["sync_state"] == "ok"

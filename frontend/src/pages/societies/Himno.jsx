@@ -4,7 +4,7 @@ import { Head, shortDate, useSociety } from './shared'
 
 const SOURCES = [['itunes', 'Catálogo'], ['spotify', 'Spotify'], ['apple', 'Apple Music'], ['mp3', 'Archivo MP3']]
 const NAME = { itunes: 'iTunes', spotify: 'Spotify', apple: 'Apple Music', mp3: 'MP3' }
-const MAX_MB = 8
+const MAX_MB = 4
 const closes = (iso) => new Date(iso).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 /** An MP3 behind the login: fetched with the session only when somebody wants to hear it. */
@@ -104,7 +104,10 @@ function Proposer({ societyId, busy, run }) {
       ) : (
         <form className="soc-stack" onSubmit={submit}>
           {source === 'mp3' ? (
+            <>
             <input ref={picker} type="file" accept=".mp3,audio/mpeg" aria-label="Archivo MP3" onChange={(e) => choose(e.target.files[0])} />
+            <small className="soc-muted">Solo MP3, de hasta {MAX_MB} MB.</small>
+          </>
           ) : (
             <input className="soc-input" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={`Enlace de ${NAME[source]}`}
               placeholder={source === 'spotify' ? 'Enlace o URI de la canción' : 'Enlace de la canción'} />
