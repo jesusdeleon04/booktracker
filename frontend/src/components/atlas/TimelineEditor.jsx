@@ -77,7 +77,10 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           return (
             <li key={m.id}>
               <div className="atlas-tl-row">
-                <span className="atlas-tl-n">{axis !== 'historia' ? i + 1 : rank(m) === Infinity ? '·' : rank(m) + 1}</span>
+                {axis !== 'historia'
+                  ? <PositionBadge key={`${m.id}-${i}`} n={i + 1} max={told.length} label={e.name}
+                      onSet={(n) => run(() => atlasApi.place(bookId, m.id, { axis: 'relato', where: 'posicion', n }), `«${e.name}» ahora es el hito ${n} del relato.`)} />
+                  : <span className="atlas-tl-n">{rank(m) === Infinity ? '·' : rank(m) + 1}</span>}
                 <b>{e.name}</b>
                 <OriginTag row={e} />
                 {m.method && <Method value={m.method} />}
@@ -204,6 +207,26 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       </Board>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
     </section>
+  )
+}
+
+/**
+ * The milestone's number, editable in place: type the number you want and press Enter (or leave the field) and the
+ * milestone takes that position in the telling; the others shift. It is the same "en la posición N" the control uses,
+ * so what it fixes is the author's.
+ */
+export function PositionBadge({ n, max, label, onSet }) {
+  const [v, setV] = useState(String(n))
+  const commit = () => {
+    const k = Math.round(Number(v))
+    if (!Number.isFinite(k) || k < 1 || k === n) return setV(String(n))
+    onSet(Math.min(k, max))
+  }
+  return (
+    <input className="atlas-tl-n is-editable" type="number" min="1" max={max} value={v} inputMode="numeric"
+      aria-label={`Número de hito de ${label}: escribe otro para moverlo`} title="Escribe un número para colocarlo en esa posición del relato"
+      onChange={(ev) => setV(ev.target.value)} onBlur={commit}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur() } else if (ev.key === 'Escape') { setV(String(n)); ev.currentTarget.blur() } }} />
   )
 }
 
