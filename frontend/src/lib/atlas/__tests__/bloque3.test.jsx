@@ -97,4 +97,12 @@ describe('colocar un hito', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Colocar A' }))
     expect(atlasApi.place).toHaveBeenCalledWith(3, 1, { axis: 'relato', where: 'inicio' })
   })
+  it('el número de la tarjeta se escribe y coloca el hito en esa posición del relato', () => {
+    const tl = { narrative: told.map((m, i) => ({ ...m, position: i, origin: 'author_written' })), constraints: [] }
+    render(<TimelineEditor bookId={3} timeline={tl} entities={[]} />)
+    const box = screen.getByLabelText(/Número de hito de A/)
+    fireEvent.change(box, { target: { value: '3' } })
+    fireEvent.blur(box)
+    expect(atlasApi.place).toHaveBeenCalledWith(3, 1, { axis: 'relato', where: 'posicion', n: 3 })
+  })
 })

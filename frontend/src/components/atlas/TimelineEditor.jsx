@@ -4,6 +4,8 @@ import { scanSummary } from '../../lib/atlas/scan'
 import { values } from '../../lib/atlas/vocab'
 import { Basis, CorpusScore, useCorpus } from './Basis'
 import { Method, OriginTag } from './Origin'
+import AtlasSelect from './AtlasSelect'
+import Board from './Board'
 
 const MARKS = { age: 'edad', season: 'estación', weekday: 'día', cycle: 'ciclo' }
 export const REL_TEXT = { antes: 'ocurre antes que', simultaneo: 'ocurre a la vez que', durante: 'ocurre durante', solapa: 'se solapa con', incomparable: 'no tiene orden con' }
@@ -26,8 +28,12 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
   const [editing, setEditing] = useState(null)
   const [sure, setSure] = useState(null)
   const [placing, setPlacing] = useState(null)
+  const [axis, setAxis] = useState('relato') // the list below shows the order being worked on
   const byId = Object.fromEntries(entities.map((e) => [e.id, e]))
   const told = timeline?.narrative || []
+  const rank = (m) => timeline?.story?.layer?.[m.id] ?? Infinity
+  const listed = axis === 'historia' ? [...told].sort((a, b) => rank(a) - rank(b) || 0) : told
+  const listName = axis === 'historia' ? 'Hitos en el orden de la historia' : 'Hitos en el orden del relato'
   const name = (id) => byId[id]?.name || told.find((m) => m.id === id)?.name || `#${id}`
   const stored = (timeline?.constraints || []).filter((c) => c.orderId)
   const onTheFly = (timeline?.constraints || []).filter((c) => !c.orderId && ['regla', 'derivada'].includes(c.source))
@@ -54,23 +60,27 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           <div className="atlas-sec" style={{ marginTop: 0 }}>Ordenar o colocar</div>
           <p className="atlas-hint" style={{ margin: '0 0 6px' }}>Un solo control para los dos órdenes: el del relato (cómo lo cuenta el libro) y el de la historia (cuándo ocurre). Lo que fijas aquí es tuyo.</p>
           <OrderControl key={placing ? `${placing.preset ?? ''}-${placing.editing?.orderId ?? ''}-${placing.at ?? ''}` : 'base'} told={told} name={name}
-            preset={placing?.preset} editing={placing?.editing}
+            preset={placing?.preset} editing={placing?.editing} start={axis} onAxis={setAxis}
             onCancel={placing ? () => setPlacing(null) : undefined}
             onPlace={(id, body) => run(() => atlasApi.place(bookId, id, body), body.axis === 'relato' ? 'Colocado en el relato: posición fijada por ti.' : 'Orden de la historia fijado por ti.')}
             onOrder={(body) => run(() => atlasApi.createOrder(bookId, body), 'Orden fijado.')}
             onUpdate={(orderId, body) => run(() => atlasApi.updateOrder(bookId, orderId, body), 'Orden cambiado: ahora es tuyo.')} />
         </div>
       )}
-      <div className="atlas-sec">Hitos en el orden del relato</div>
+      <div className="atlas-sec">{listName}</div>
       {told.length === 0 && <p className="atlas-hint">Sin hitos todavía.</p>}
-      <ol className="atlas-tl-list">
-        {told.map((m, i) => {
+      <Board title={listName}>
+      <ol className="atlas-notes-grid is-wide atlas-tl-list">
+        {listed.map((m, i) => {
           const e = byId[m.id] || { id: m.id, name: m.name, origin: m.origin, attrs: {} }
           const open = editing === m.id
           return (
             <li key={m.id}>
               <div className="atlas-tl-row">
-                <span className="atlas-tl-n">{i + 1}</span>
+                {axis !== 'historia'
+                  ? <PositionBadge key={`${m.id}-${i}`} n={i + 1} max={told.length} label={e.name}
+                      onSet={(n) => run(() => atlasApi.place(bookId, m.id, { axis: 'relato', where: 'posicion', n }), `«${e.name}» ahora es el hito ${n} del relato.`)} />
+                  : <span className="atlas-tl-n">{rank(m) === Infinity ? '·' : rank(m) + 1}</span>}
                 <b>{e.name}</b>
                 <OriginTag row={e} />
                 {m.method && <Method value={m.method} />}
@@ -92,10 +102,10 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
                   else delete attrs.fecha
                   if (relato) attrs.relato = Number(relato)
                   else delete attrs.relato
-                  run(() => atlasApi.updateEntity(bookId, m.id, { name: field(f, 'name') || e.name, attrs }), 'Hito guardado: ahora es tuyo.')
+                  run(() => atlasApi.updateEntity(bookId, m.id, { name: field(f, 'titulo') || e.name, attrs }), 'Hito guardado: ahora es tuyo.')
                 }}>
-                  <label>Nombre <input name="name" defaultValue={e.name} maxLength={200} /></label>
-                  <label>Fecha <input name="fecha" defaultValue={e.attrs?.fecha || ''} placeholder="AAAA, AAAA-MM o AAAA-MM-DD" maxLength={10} /></label>
+                  <label>Nombre <input autoComplete="off" name="titulo" defaultValue={e.name} maxLength={200} /></label>
+                  <label>Fecha <input autoComplete="off" name="fecha" defaultValue={e.attrs?.fecha || ''} placeholder="AAAA, AAAA-MM o AAAA-MM-DD" maxLength={10} /></label>
                   <label>Posición en el relato <input name="relato" type="number" step="0.1" defaultValue={e.attrs?.relato ?? ''} placeholder="automática" /></label>
                   <button type="submit" className="atlas-btn is-primary is-sm">Guardar</button>
                   <button type="button" className="atlas-btn is-sm" onClick={() => setEditing(null)}>Cancelar</button>
@@ -121,6 +131,7 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           )
         })}
       </ol>
+      </Board>
       {(timeline?.unanchored || []).length > 0 && (
         <div className="atlas-diagnostic" role="status">
           <p style={{ margin: 0 }}>Marcas de tiempo sin ancla: el Atlas no inventa a qué escena se refieren.</p>
@@ -134,15 +145,15 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       <form className="atlas-tl-form" aria-label="Nuevo hito" onSubmit={(ev) => {
         ev.preventDefault()
         const f = ev.currentTarget
-        const n = field(f, 'name')
+        const n = field(f, 'titulo')
         if (!n) return
         const fecha = field(f, 'fecha')
         atlasApi.createEntity(bookId, { name: n, kind: 'hito', attrs: fecha ? { fecha } : {} })
           .then((saved) => { setMsg(scanSummary(n, saved?.scan)); f.reset(); onChanged?.() })
           .catch((err) => setMsg(err?.message || 'No se pudo.'))
       }}>
-        <label>Nuevo hito <input name="name" placeholder="Lo que ocurre" maxLength={200} /></label>
-        <label>Fecha <input name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
+        <label>Nuevo hito <input autoComplete="off" name="titulo" placeholder="Lo que ocurre" maxLength={200} /></label>
+        <label>Fecha <input autoComplete="off" name="fecha" placeholder="opcional · AAAA-MM-DD" maxLength={10} /></label>
         <button type="submit" className="atlas-btn is-sm">Añadir hito</button>
       </form>
 
@@ -159,7 +170,8 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
       <div className="atlas-sec">Lo que ordena la historia</div>
       <CorpusScore corpus={corpus} method="tiempo" />
       {stored.length === 0 && onTheFly.length === 0 && <p className="atlas-hint">Ningún orden guardado todavía.</p>}
-      <ul className="atlas-tl-list">
+      <Board title="Lo que ordena la historia">
+      <ul className="atlas-notes-grid is-wide atlas-tl-list">
         {stored.map((c) => (
           <li key={c.id}>
             <div className="atlas-tl-row">
@@ -192,8 +204,29 @@ export default function TimelineEditor({ bookId, timeline, entities = [], onChan
           </li>
         ))}
       </ul>
+      </Board>
       <p className="atlas-hint" role="status" aria-live="polite">{msg}</p>
     </section>
+  )
+}
+
+/**
+ * The milestone's number, editable in place: type the number you want and press Enter (or leave the field) and the
+ * milestone takes that position in the telling; the others shift. It is the same "en la posición N" the control uses,
+ * so what it fixes is the author's.
+ */
+export function PositionBadge({ n, max, label, onSet }) {
+  const [v, setV] = useState(String(n))
+  const commit = () => {
+    const k = Math.round(Number(v))
+    if (!Number.isFinite(k) || k < 1 || k === n) return setV(String(n))
+    onSet(Math.min(k, max))
+  }
+  return (
+    <input className="atlas-tl-n is-editable" type="number" min="1" max={max} value={v} inputMode="numeric"
+      aria-label={`Número de hito de ${label}: escribe otro para moverlo`} title="Escribe un número para colocarlo en esa posición del relato"
+      onChange={(ev) => setV(ev.target.value)} onBlur={commit}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur() } else if (ev.key === 'Escape') { setV(String(n)); ev.currentTarget.blur() } }} />
   )
 }
 
@@ -208,8 +241,8 @@ const WHERE = {
  * the story (the order of time: the author's own order rows). Placing at the start, the end, before, after, with, at
  * position N, or with a precise relation (days, a cycle); and editing a stored order. Nothing else orders milestones.
  */
-export function OrderControl({ told, name, preset = null, editing = null, onPlace, onOrder, onUpdate, onCancel }) {
-  const [axis, setAxis] = useState(editing ? 'historia' : 'relato')
+export function OrderControl({ told, name, preset = null, editing = null, onPlace, onOrder, onUpdate, onCancel, start = 'relato', onAxis }) {
+  const [axis, setAxis] = useState(editing ? 'historia' : start)
   const [where, setWhere] = useState(editing ? 'relacion' : 'inicio')
   const [who, setWho] = useState(String(editing?.a ?? preset ?? told[0]?.id ?? ''))
   const others = told.filter((x) => String(x.id) !== who)
@@ -220,6 +253,7 @@ export function OrderControl({ told, name, preset = null, editing = null, onPlac
   const pickAxis = (a) => {
     setAxis(a)
     setWhere('inicio')
+    onAxis?.(a)
   }
   return (
     <form className="atlas-tl-form atlas-order-control" aria-label={editing ? `Editar orden de ${label}` : `Colocar ${label}`} onSubmit={(ev) => {
@@ -243,30 +277,30 @@ export function OrderControl({ told, name, preset = null, editing = null, onPlac
           <button type="button" aria-pressed={axis === 'historia'} onClick={() => pickAxis('historia')}>Historia · orden del tiempo</button>
         </div>
       )}
-      <select aria-label="Hito" value={who} onChange={(e) => setWho(e.target.value)}>
+      <AtlasSelect aria-label="Hito" value={who} onChange={(e) => setWho(e.target.value)}>
         {told.map((m) => <option key={m.id} value={m.id}>{name(m.id)}</option>)}
-      </select>
+      </AtlasSelect>
       {!editing && (
-        <select aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
+        <AtlasSelect aria-label="Dónde" value={where} onChange={(e) => setWhere(e.target.value)}>
           {WHERE[axis].map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {where === 'relacion' && (
-        <select name="rel" aria-label="Relación temporal" defaultValue={editing?.rel || 'antes'}>
+        <AtlasSelect name="rel" aria-label="Relación temporal" defaultValue={editing?.rel || 'antes'}>
           {values('order_rel').map((r) => <option key={r} value={r}>{REL_TEXT[r] || r}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {needsRef && (
-        <select name="ref" aria-label="Respecto a qué hito" defaultValue={editing?.b ?? others[0]?.id}>
+        <AtlasSelect name="ref" aria-label="Respecto a qué hito" defaultValue={editing?.b ?? others[0]?.id}>
           {others.map((x) => <option key={x.id} value={x.id}>{name(x.id)}</option>)}
-        </select>
+        </AtlasSelect>
       )}
       {where === 'posicion' && <label>Posición <input name="n" type="number" min="1" max={told.length} defaultValue="1" /></label>}
       {where === 'relacion' && (
         <>
           <label>Días, mínimo <input name="min" type="number" min="0" defaultValue={lo ?? ''} /></label>
           <label>máximo <input name="max" type="number" min="0" defaultValue={hi ?? ''} /></label>
-          <label>Ciclo <input name="ciclo" placeholder="opcional" maxLength={40} defaultValue={editing?.cycle_group || ''} /></label>
+          <label>Ciclo <input autoComplete="off" name="ciclo" placeholder="opcional" maxLength={40} defaultValue={editing?.cycle_group || ''} /></label>
         </>
       )}
       <button type="submit" className="atlas-btn is-primary is-sm">{editing ? 'Guardar orden' : where === 'relacion' ? 'Fijar orden' : 'Colocar'}</button>
